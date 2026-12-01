@@ -108,6 +108,8 @@ export class MechAvatar {
   private readonly owned: (THREE.Material | THREE.BufferGeometry)[] = [];
   private cloaked = false;
   private wreck = -1;
+  /** How far the hot metal of a wreck glows over its whole hull: less where the fire itself lights it. */
+  embers = 1;
   private time = 0;
   private lastState = 'none';
   private readonly ally: boolean;
@@ -364,7 +366,8 @@ export class MechAvatar {
    * `pos`, `yaw` and `pitch` are the drawn (interpolated) values; `show` hides the
    * model for the pilot looking out of it while everything keeps animating.
    */
-  update(dt: number, k: Mech, pos: Vec3, yaw: number, pitch: number, show: boolean): void {
+  update(dt: number, k: Mech, pos: Vec3, yaw: number, pitch: number, show: boolean, shadow = false): void {
+    this.rig.userData.unseen = shadow && !show && k.state !== 'none';
     this.time += dt;
     const b = this.bones;
     const s = this.bend;
@@ -399,7 +402,7 @@ export class MechAvatar {
     // It accelerates all the way down and arrives exactly when the zone closes.
     const height = dropping ? DROP_HEIGHT * (1 - fall * fall) : 0;
     this.rig.position.y = height;
-    this.rig.visible = show;
+    this.rig.visible = show || shadow;
 
     this.zone.visible = dropping;
     if (dropping) {
@@ -572,7 +575,7 @@ export class MechAvatar {
     this.body.color.lerpColors(WHITE, SOOT, u);
     // Hot metal glows a dull red under the soot while it burns.
     const glow = this.wreckHeat * (0.8 + 0.2 * Math.sin(this.time * 9) * Math.sin(this.time * 2.3));
-    this.body.emissive.setRGB(0.07 * glow, 0.01 * glow, 0);
+    this.body.emissive.setRGB(0.07, 0.01, 0).multiplyScalar(glow * this.embers);
     this.setPower(0);
     b.crew.visible = false;
     this.ventMat.color.setScalar(1.6 * Math.max(1 - u, this.wreckHeat * 0.6) * (0.5 + Math.random() * 0.5));

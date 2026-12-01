@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Standing } from './touch';
 import { LEVEL_AT, LEVEL_SLACK, LEVELS, type Block } from './blocks';
 
 /** One thing that is drawn or skipped as a whole: a block of the map, or a copy of a part standing in one. */
@@ -83,6 +84,16 @@ export class Batch {
         this.items.push({ id, geo, tris, box: box.clone().applyMatrix4(a.matrix), block: a.block, level: 0 });
       }
     }
+  }
+
+  /** Every piece where it stands, in one level. */
+  standing(level: number): Standing[] {
+    const { position } = this.mesh.geometry.attributes, index = this.mesh.geometry.index!;
+    return this.items.flatMap((i) => {
+      if (i.geo[level] < 0) return [];
+      const { start, count } = this.mesh.getGeometryRangeAt(i.geo[level])!;
+      return [{ position: position as THREE.BufferAttribute, index, start, count, matrix: this.mesh.getMatrixAt(i.id, new THREE.Matrix4()), box: i.box }];
+    });
   }
 
   /** Every piece in one level, wherever it is: for the sun's shadow. */

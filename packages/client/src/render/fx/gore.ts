@@ -405,6 +405,11 @@ export class Gore {
    * pool that spreads to `size` over that many seconds, after `delay`.
    */
   private stain(kind: StainKind, fluid: number, pos: Vec3, normal: Vec3, size: number, along: Vec3 | null = null, grow = 0, delay = 0): void {
+    if (this.surfaces?.drawn) {
+      const on = this.surfaces.drawn(pos, normal);
+      if (!on) return;
+      pos = on.pos;
+    }
     const S = this.stains[fluid][kind];
     const index = S.next++ % S.mesh.count;
     n3.set(normal.x, normal.y, normal.z);

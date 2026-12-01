@@ -10,11 +10,17 @@ import type { QualityPreset } from '../quality';
 export interface World {
   /** Everything it adds to the scene. */
   readonly group: THREE.Object3D;
-  /** Light for what the world does not light itself yet: pilots, mechs, effects. */
+  /** Where its sun stands, for the shadow of what moves. */
   readonly env: Partial<MapEnv>;
   /** Brightens the finished picture, on top of the look's own exposure. */
   readonly exposure: number;
   setQuality(q: QualityPreset): void;
+  /** Put one of the game's own materials (pilots, mechs, the arm, effects) in the world's light, before it is first drawn. `near` is the first-person scene. */
+  adopt(m: THREE.Material, near: boolean): void;
+  /** The surface drawn at or near a point of a solid one, and which way it faces; null where nothing is drawn. */
+  touch(pos: THREE.Vector3Like, normal: THREE.Vector3Like): { pos: THREE.Vector3; normal: THREE.Vector3 } | null;
+  /** Before `prepare`: what casts light and shadow and moves. The lamps of the scene, those of the first-person one, and the sun with the shadow of what moves (null: no shadows). */
+  moving(camera: THREE.Camera, lamps: readonly THREE.PointLight[], near: readonly THREE.PointLight[], sun: THREE.DirectionalLight | null): void;
   /** Before a frame: what to draw of it from here, and its reflection. */
   prepare(camera: THREE.PerspectiveCamera, width: number, height: number, dt: number, layered: boolean): void;
   /** The fog in front of the solid picture: added light and what gets through. Null to use the scene's own fog. */

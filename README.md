@@ -410,9 +410,42 @@ workers and with a card that lacks the block formats, which gets plain textures 
 half the size). A test fails when the map, its building code, the tracer, the painter
 or a sign changed after the last bake.
 
-Not done yet: pilots and mechs are lit by the old lights and leave no shadow on
-the new ground, muzzle flashes do not light the new walls, and marks may float
-(part 5). Medium and Low are not tuned (part 6).
+Part 5 puts everything else in that light (`lit.ts`). The game's own materials keep
+their colours and wear, but what falls on them comes from the map: baked light, the
+sun and its shadow, the sky, the fog. So a pilot is warm in the Transit Hall, cold and
+red under the Z.E.R.O visor, and cut in two by a shadow's edge. The arm and the
+cockpits read the light where the player stands, with a small floor so the hands are
+never lost, and pilots and mechs get 1.7 times the light around them that a wall
+would, so that they can be made out in the shade. Smoke, dust and blood are lit once per puff, from above and below.
+
+- Moving things cast shadows with the old sun's shadow map, which now holds only
+  them, 44 m round the player and at their height. The player's own body or mech is
+  in it too, though first person does not draw it. Low has soft dark spots
+  instead (`fx/blobs.ts`).
+- Up to eight moving lamps light the map and everything on it: five shots (two in
+  the old look), a blast and the strongest fire.
+- Holes, scorches, blood, dust and blasts sit on what is drawn. A quarter of all
+  shots hit a box more than 3 cm behind the drawn surface, 5% more than 32 cm.
+  A short ray against the drawn shapes (`touch.ts`) finds that surface within 40 cm:
+  it took 0.1 ms or less for 99 in 100, 1.4 ms at worst for the first in a place. Where
+  only a clip stops the shot, there is no mark.
+- A burning wreck's hull glows a fifth as much here (the fire itself lights it), and
+  lit things that also shine have 1.3 times their old brightness instead of 2.
+
+Looked at in fixed shots in the sun, in shade, in the hall and in both yards on High:
+both suits, the three frames, arm, scope, cockpits, shots, blasts, smoke, wounds,
+blood, bodies, wrecks, shield, cloak and marks; a smaller set on Medium and Low.
+Two things are as they were in the old look: a cloaked Lynx's orange vent can be made
+out, and a big mark may hang over the edge of a narrow pillar.
+
+Frame times, measured as for part 4 (100 pictures became 60): 2.6 to 3.4 ms on High,
+1.8 to 2.4 on Medium and 1.1 to 1.5 on Low with nobody about; 2.9 to 3.5, 2.6 and 2.2 with
+six pilots and six mechs in view, most of which is the processor drawing their parts
+one by one. Graphics memory is 334 MB, 229 MB and 113 MB; 105 s into a bot match High
+stood at 338. That match ran at 130 to 135 fps with one frame over 60 ms (122 ms) and one
+shader more than at its start. The nine views are the same as part 4's but for the grain.
+
+Not done yet: Medium and Low are not tuned (part 6).
 
 ## Settings
 
@@ -857,7 +890,7 @@ packages/
     src/render/fx/        Particle sprites and the effects' painted textures
     src/audio/            Sound: the recorded sound bank, effects, pilots' footsteps and movement, map ambience, music
     src/ui/               HUD, coaching lines, error cards, start screen, settings screen, pad menu navigation
-    tests/                Settings, bindings, stick, sound, coaching, look, new map, bake, fit and bug report tests
+    tests/                Settings, bindings, stick, sound, coaching, look, new map, bake, fit, mark and bug report tests
   server/             Dedicated game server (Node, WebSocket)
     src/index.ts          Sockets, the tick loop, /health
     src/rooms/room.ts     One match: seats, command queues, snapshots, reconnects
@@ -1041,5 +1074,6 @@ packages/
    2. The map's shapes (done)
    3. Solid where it looks solid (done)
    4. Light, surfaces and signs baked ahead (done)
-   5. Parts 5 to 8
+   5. Pilots, mechs and effects in that light (done)
+   6. Parts 6 to 8
 7. Deployment

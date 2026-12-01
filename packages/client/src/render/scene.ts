@@ -34,6 +34,8 @@ export interface Environment {
   hemi: THREE.HemisphereLight;
   /** Keeps the shadow area and sky centred on the player. */
   follow(x: number, y: number, z: number): void;
+  /** The shadow is of what moves only, this far round the player (and at their height): the map has its own. */
+  moving(reach: number): void;
 }
 
 /** `skyGain` brightens the sky dome, for a picture drawn in high range. */
@@ -104,16 +106,25 @@ export function createEnvironment(scene: THREE.Scene, mapEnv?: MapEnv, skyGain =
   scene.add(sun, sun.target);
   (sky.material as THREE.ShaderMaterial).uniforms.sunDir.value.copy(sunOffset).normalize();
 
+  let level = false;
   return {
     sky,
     sun,
     hemi,
+    moving(reach) {
+      level = true;
+      cam.left = cam.bottom = -reach;
+      cam.right = cam.top = reach;
+      cam.far = 120 + reach * 2;
+      cam.updateProjectionMatrix();
+    },
     follow(x, y, z) {
       // Snap to whole meters so shadow edges do not shimmer while moving.
       const sx = Math.round(x);
       const sz = Math.round(z);
-      sun.target.position.set(sx, 0, sz);
-      sun.position.set(sx + sunOffset.x, sunOffset.y, sz + sunOffset.z);
+      const sy = level ? Math.round(y) : 0;
+      sun.target.position.set(sx, sy, sz);
+      sun.position.set(sx + sunOffset.x, sy + sunOffset.y, sz + sunOffset.z);
       sky.position.set(x, y, z);
     },
   };

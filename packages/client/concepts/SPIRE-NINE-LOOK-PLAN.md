@@ -178,6 +178,15 @@ showed.
 indoors and both yards) has been looked at and looks right, and no effect is
 invisible or blown out.
 
+*Done:* looked at on High in five places (sun, shade, hall, both yards), with a
+smaller set on Medium and Low; nothing invisible or blown out. Wrecks had to be
+toned down (they glowed like clay) and Low's dark spots made darker. Marks move onto
+the drawn surface by up to 40 cm: before, a quarter of them would have been buried.
+Seven moving lamps of the eight allowed. Frame times with nobody about are part 4's
+(High 2.6 to 3.4 ms); with six pilots and six mechs in view High 2.9 to 3.5, Medium
+2.6 and Low 2.2, over budget on Medium and Low, which is part 6's. Memory 334, 229 and
+113 MB. All on the RTX 4070 Ti.
+
 ### 6. Speed (medium)
 
 - The three settings from the table, plus auto resolution as today.

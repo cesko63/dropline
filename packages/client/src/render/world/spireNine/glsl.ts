@@ -4,6 +4,9 @@ import * as THREE from 'three';
 
 export const SUN_DIR = new THREE.Vector3(-70, 37, 34).normalize();
 
+/** The most moving lamps there can be at a time. */
+export const LAMPS = 8;
+
 /** One object, shared by reference: set it once and every material sees it. */
 export const G = {
   uTime: { value: 0 },
@@ -14,6 +17,21 @@ export const G = {
   uShadowPx: { value: new THREE.Vector2(1, 1) },
   /** How far the shadow's edge is blurred, in texels: about 7 cm. */
   uShadowR: { value: 1 },
+  /** The shadow of what moves: follows the player, read on top of the fixed one. */
+  uMove: { value: null as THREE.Texture | null },
+  uMoveMat: { value: new THREE.Matrix4() },
+  uMovePx: { value: new THREE.Vector2(1, 1) },
+  uMoveOn: { value: 0 },
+  /** Shots, blasts and fires: where and how far they reach, and their light. */
+  uLampP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) },
+  uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
+  uLampN: { value: 0 },
+  /** The same for the first-person scene: the flash of the player's own weapon. */
+  uNearP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) },
+  uNearC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
+  uNearN: { value: 0 },
+  /** Where the eye is and how it is turned. */
+  uEyeMat: { value: new THREE.Matrix4() },
   /** The bounced light (`light.ts`): how much of each colour, and from where with the open sky. */
   uGiL: { value: null as THREE.Texture | null },
   uGiD: { value: null as THREE.Texture | null },
@@ -79,6 +97,8 @@ vec3 skyBase(vec3 d){
 export const LIGHT_UNIFORMS = /* glsl */ `
 uniform float uTime; uniform vec3 uSun; uniform vec3 uSunCol;
 uniform highp sampler2DShadow uShadow; uniform mat4 uShadowMat; uniform vec2 uShadowPx; uniform float uShadowR;
+uniform highp sampler2DShadow uMove; uniform mat4 uMoveMat; uniform vec2 uMovePx; uniform float uMoveOn;
+uniform vec4 uLampP[${LAMPS}]; uniform vec3 uLampC[${LAMPS}]; uniform int uLampN;
 uniform highp sampler3D uGiL; uniform highp sampler3D uGiD;
 uniform vec3 uGiOrg; uniform vec3 uGiDim; uniform float uGiOn;
 uniform samplerCube uEnv;
@@ -86,12 +106,12 @@ uniform float uClip;
 `;
 
 /**
- * Air in front of a surface. Solid things take theirs from the pipeline; what is
- * see-through is drawn after that and takes the same here. On Low everything does,
- * from a plain sum.
+ * Air in front of a thing. Solid things take theirs from the pipeline; what is
+ * see-through is drawn after that and takes it here, from a plain sum (`airOwn`:
+ * as much as there is up to the thing itself). On Low everything does.
  */
-export const AIR = /* glsl */ `
-uniform sampler2D uAirFog; uniform sampler2D uAirAo; uniform vec2 uAirPx; uniform float uAirMode; uniform float uAirShade;
+export const AIR_PLAIN = /* glsl */ `
+uniform float uAirMode;
 vec4 airPlain(vec3 p){
   vec3 d=p-cameraPosition; float z=length(d); d/=max(z,1e-3);
   float h=exp(-max((p.y+cameraPosition.y)*.5,0.)/9.);
@@ -100,6 +120,14 @@ vec4 airPlain(vec3 p){
   vec3 c=mix(vec3(.20,.23,.34),vec3(1.05,.60,.34),az*az*az); c=mix(c,vec3(.34,.07,.08),n*.8);
   return vec4(c*(1.-tr),tr);
 }
+vec3 airOwn(vec3 c, vec3 p){ if(uAirMode<.5) return c; vec4 a=airPlain(p); return c*a.a+a.rgb; }
+vec3 airOwnAdd(vec3 c, vec3 p){ return uAirMode<.5?c:c*airPlain(p).a; }
+`;
+
+/** The same for what lies on a surface or far off: the fog of the solid thing behind it. */
+export const AIR = /* glsl */ `
+${AIR_PLAIN}
+uniform sampler2D uAirFog; uniform sampler2D uAirAo; uniform vec2 uAirPx; uniform float uAirShade;
 vec4 airAt(vec3 p){ return uAirMode<.5?vec4(0.,0.,0.,1.):uAirMode<1.5?texture2D(uAirFog,gl_FragCoord.xy*uAirPx):airPlain(p); }
 vec3 airOver(vec3 c, vec3 p){ if(uAirMode<.5) return c; vec4 a=airAt(p); return c*a.a+a.rgb; }
 vec3 airShaded(vec3 c, vec3 p){ if(uAirMode<.5) return c; if(uAirMode<1.5&&uAirShade>0.){ float l=dot(c,vec3(.3,.6,.1)); c*=mix(1.,texture2D(uAirAo,gl_FragCoord.xy*uAirPx).r,uAirShade*smoothstep(3.,.6,l)); } vec4 a=airAt(p); return c*a.a+a.rgb; }
@@ -107,6 +135,17 @@ vec3 airSolid(vec3 c, vec3 p){ if(uAirMode<1.5) return c; vec4 a=airPlain(p); re
 `;
 
 export const LIGHT = /* glsl */ `
+#ifndef GI_LIFT
+#define GI_LIFT .7
+#define GI_GAIN 1.
+#endif
+// the shadow of what moves: crisp, and gone where its picture ends
+float moveAt(vec3 p, vec3 n, float an){
+  vec3 q=(uMoveMat*vec4(p+n*.05,1.)).xyz; vec2 e=abs(q.xy-.5)*2.; float m=max(e.x,e.y);
+  if(m>=1.||q.z<=0.||q.z>=1.) return 1.;
+  float s=0.; for(int i=0;i<4;i++){ float t=float(i)*1.5708+an; s+=texture(uMove,vec3(q.xy+vec2(cos(t),sin(t))*(i<2?.6:1.4)*uMovePx,q.z-.0004)); }
+  return mix(s*.25,1.,smoothstep(.85,1.,m));
+}
 float shadowAt(vec3 p, vec3 n, vec2 frag, int taps){
   vec4 c=uShadowMat*vec4(p+n*.07,1.); vec3 q=c.xyz/c.w;
   if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.)))) return 1.;
@@ -115,6 +154,7 @@ float shadowAt(vec3 p, vec3 n, vec2 frag, int taps){
     float r=sqrt((float(i)+.5)/float(taps))*uShadowR; float t=float(i)*2.39996+an;
     s+=texture(uShadow,vec3(q.xy+vec2(cos(t),sin(t))*r*uShadowPx,q.z));
   }
+  if(s>0.&&uMoveOn>.5) s*=moveAt(p,n,an);
   return s/float(taps);
 }
 float gm(vec4 s, vec3 n){
@@ -146,11 +186,28 @@ vec3 envBrdf(vec3 f0, float ro, float nv){
   vec4 r=ro*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);
   float a=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y; vec2 ab=vec2(-1.04,1.04)*a+r.zw; return f0*ab.x+ab.y;
 }
-vec3 sunSpec(vec3 N, vec3 V, vec3 f0, float ro){
-  vec3 H=normalize(uSun+V); float nh=sat(dot(N,H)),nl=sat(dot(N,uSun)),nv=clamp(dot(N,V),.03,1.),vh=sat(dot(V,H));
+vec3 specOf(vec3 N, vec3 V, vec3 L, vec3 f0, float ro){
+  vec3 H=normalize(L+V); float nh=sat(dot(N,H)),nl=sat(dot(N,L)),nv=clamp(dot(N,V),.03,1.),vh=sat(dot(V,H));
   float a=max(ro*ro,.004),a2=a*a; float d=nh*nh*(a2-1.)+1.; float D=a2/(PI*d*d);
   float k=(ro+1.)*(ro+1.)/8.; float g=1./((nl*(1.-k)+k)*(nv*(1.-k)+k))*.25;
   vec3 F=f0+(1.-f0)*pow(sat(1.-vh),5.); return D*g*F;
+}
+vec3 sunSpec(vec3 N, vec3 V, vec3 f0, float ro){ return specOf(N,V,uSun,f0,ro); }
+// what the moving lamps throw on a surface
+vec3 lampAt(vec3 P, vec3 N, vec3 V, vec3 df, vec3 f0, float ro){
+  vec3 c=vec3(0.);
+  for(int i=0;i<uLampN;i++){
+    vec3 l=uLampP[i].xyz-P; float d2=dot(l,l), k=d2/(uLampP[i].w*uLampP[i].w); if(k>=1.) continue;
+    l/=sqrt(max(d2,1e-4)); float nl=dot(N,l); if(nl<=0.) continue;
+    float w=1.-k*k; c+=uLampC[i]*(w*w*nl/max(d2,.04))*(df/PI+min(specOf(N,V,l,f0,max(ro,.15)),vec3(4.)));
+  }
+  return c;
+}
+// the same through smoke: from all sides
+vec3 lampGlow(vec3 P){
+  vec3 c=vec3(0.);
+  for(int i=0;i<uLampN;i++){ vec3 l=uLampP[i].xyz-P; float d2=dot(l,l), k=d2/(uLampP[i].w*uLampP[i].w); if(k>=1.) continue; float w=1.-k*k; c+=uLampC[i]*(w*w*.08/max(d2,.6)); }
+  return c;
 }
 // refl.a = 1 replaces the sky reflection with refl.rgb
 vec3 shade(vec3 P, vec3 Ng, vec3 N, vec3 V, vec3 alb, float ro, float me, float sh, vec4 refl){
@@ -158,8 +215,8 @@ vec3 shade(vec3 P, vec3 Ng, vec3 N, vec3 V, vec3 alb, float ro, float me, float 
   float nl=max(dot(N,uSun),0.);
   vec3 c=vec3(0.);
   if(nl>0.&&sh>0.) c+=(df/PI+min(sunSpec(N,V,f0,ro),vec3(6.)))*uSunCol*nl*sh;
-  vec3 R=reflect(-V,N); vec3 irr,rad; float vis; gi(P+Ng*.7,N,R,irr,rad,vis);
-  c+=df*irr;
+  vec3 R=reflect(-V,N); vec3 irr,rad; float vis; gi(P+Ng*GI_LIFT,N,R,irr,rad,vis);
+  c+=df*irr*GI_GAIN+lampAt(P,N,V,df,f0,ro);
   vec3 env=textureLod(uEnv,R,ro*6.5).rgb;
   float lim=dot(irr,vec3(.33)); env=mix(env,env*min(1.,(lim+.05)/(dot(env,vec3(.33))+.05)*2.),smoothstep(.25,.8,ro));
   float open=smoothstep(.10,.62,vis)*smoothstep(-.25,.15,R.y);

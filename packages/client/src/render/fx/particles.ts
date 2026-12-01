@@ -100,12 +100,35 @@ export interface LayerOptions {
   nearFade: [number, number];
 }
 
+/** The lines of the shaders below that a world with its own light replaces (`world/spireNine/lit.ts`). */
+export const PARTICLE = {
+  light: 'vLit = litColor; vShade = shadeColor;',
+  place: '#include <fog_vertex>',
+  fog: /* glsl */ `
+    #ifdef USE_FOG
+      #ifdef FOG_EXP2
+        float fogF = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+      #else
+        float fogF = smoothstep(fogNear, fogFar, vFogDepth);
+      #endif
+      #ifdef ADDITIVE
+        gl_FragColor.rgb *= 1.0 - fogF;
+      #else
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogF);
+      #endif
+    #endif`,
+};
+
 const vertexShader = /* glsl */ `
   attribute vec4 iPos;
   attribute vec4 iAxis;
   attribute vec4 iColor;
   attribute float iTile;
   uniform vec2 nearFade;
+  uniform vec3 litColor;
+  uniform vec3 shadeColor;
+  varying vec3 vLit;
+  varying vec3 vShade;
   varying vec2 vUv;
   varying vec4 vColor;
   #include <fog_pars_vertex>
@@ -134,15 +157,16 @@ const vertexShader = /* glsl */ `
     mvPosition.xy += offs;
     vUv = (uv + vec2(mod(iTile, 2.0), 1.0 - floor(iTile / 2.0))) * 0.5;
     vColor = iColor;
+    ${PARTICLE.light}
     vColor.a *= smoothstep(nearFade.x, nearFade.y, depth);
     gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
+    ${PARTICLE.place}
   }`;
 
 const fragmentShader = /* glsl */ `
   uniform sampler2D map;
-  uniform vec3 litColor;
-  uniform vec3 shadeColor;
+  varying vec3 vLit;
+  varying vec3 vShade;
   uniform float gain;
   varying vec2 vUv;
   varying vec4 vColor;
@@ -155,20 +179,9 @@ const fragmentShader = /* glsl */ `
     #else
       float a = t.r * vColor.a;
       if (a < 0.004) discard;
-      gl_FragColor = vec4(vColor.rgb * mix(shadeColor, litColor, t.g), a);
+      gl_FragColor = vec4(vColor.rgb * mix(vShade, vLit, t.g), a);
     #endif
-    #ifdef USE_FOG
-      #ifdef FOG_EXP2
-        float fogF = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
-      #else
-        float fogF = smoothstep(fogNear, fogFar, vFogDepth);
-      #endif
-      #ifdef ADDITIVE
-        gl_FragColor.rgb *= 1.0 - fogF;
-      #else
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogF);
-      #endif
-    #endif
+    ${PARTICLE.fog}
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -229,6 +242,7 @@ export class ParticleLayer {
       blending: o.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       fog: true,
     });
+    this.material.userData.particles = true;
     this.material.uniforms.map = { value: o.map };
     this.material.uniforms.nearFade.value.set(o.nearFade[0], o.nearFade[1]);
     this.mesh = new THREE.Mesh(g, this.material);

@@ -24,6 +24,8 @@ import type { World } from './world/world';
 
 /** Layers: 0 holds what is solid, this one what is see-through. Lights are on both. */
 const SEE_THROUGH = 1;
+/** What has `userData.unseen`, with all in it: no picture, only the shadow (the player's own body in first person). */
+const UNSEEN = 2;
 const MIPS = 7;
 /** Seconds the eye takes to adapt most of the way. */
 const ADAPT = 0.9;
@@ -99,6 +101,9 @@ export class Pipeline {
   private readonly size = new THREE.Vector2();
   private readonly known = new WeakSet<THREE.Material>();
   private readonly lit = new WeakSet<THREE.Light>();
+  private readonly lamps: THREE.PointLight[] = [];
+  private readonly nearLamps: THREE.PointLight[] = [];
+  private sun: THREE.DirectionalLight | null = null;
   private contactShade = true;
   private firstEye = true;
   private time = 0;
@@ -285,30 +290,36 @@ export class Pipeline {
   }
 
   /** Meet what was added since last time: its brightness, and the layer it is drawn in. */
-  private sort(root: THREE.Object3D, near = false): void {
-    root.traverse((o) => {
-      if (o instanceof THREE.Light) {
-        o.layers.enable(SEE_THROUGH);
-        if (o instanceof THREE.PointLight && !this.lit.has(o)) {
-          this.lit.add(o);
+  private sort(o: THREE.Object3D, near = false, unseen = false): void {
+    unseen ||= o.userData.unseen === true;
+    const mat = (o as THREE.Mesh).material;
+    if (o instanceof THREE.Light) {
+      o.layers.enable(SEE_THROUGH);
+      if (!this.lit.has(o)) {
+        this.lit.add(o);
+        if (o instanceof THREE.PointLight) {
           o.color.multiplyScalar(this.look.gains.flash);
+          (near ? this.nearLamps : this.lamps).push(o);
+        } else if (o instanceof THREE.DirectionalLight && o.castShadow) {
+          this.sun = o;
+          o.shadow.camera.layers.enable(UNSEEN);
         }
-        return;
       }
-      const mat = (o as THREE.Mesh).material;
-      if (!mat) return;
+    } else if (mat) {
       const one = Array.isArray(mat) ? mat[0] : mat;
       if (Array.isArray(mat)) for (const m of mat) this.meet(m, near);
       else this.meet(mat, near);
-      const layer = one.transparent ? SEE_THROUGH : 0;
+      const layer = unseen ? UNSEEN : one.transparent ? SEE_THROUGH : 0;
       if (!o.layers.isEnabled(layer)) o.layers.set(layer);
-    });
+    }
+    for (const c of o.children) this.sort(c, near, unseen);
   }
 
   private meet(m: THREE.Material, near: boolean): void {
     if (this.known.has(m)) return;
     this.known.add(m);
     setShine(m, this.look.gains, near);
+    this.world?.adopt(m, near);
   }
 
   private run(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void {
@@ -329,7 +340,7 @@ export class Pipeline {
     r.setRenderTarget(this.hdr);
     const fog = scene.fog;
     r.compile(scene, camera);
-    if (this.look.layered) {
+    if (this.look.layered && fog) {
       scene.fog = null;
       r.compile(scene, camera);
       scene.fog = fog;
@@ -347,6 +358,7 @@ export class Pipeline {
     const layered = look.layered && hdr.samples > 0;
     if (this.world) {
       camera.updateMatrixWorld();
+      this.world.moving(camera, this.lamps, this.nearLamps, this.sun);
       this.world.prepare(camera, hdr.width, hdr.height, dt, layered);
     }
 

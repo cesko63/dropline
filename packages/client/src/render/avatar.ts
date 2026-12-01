@@ -387,9 +387,10 @@ export class Avatar {
 
   /**
    * `raise` (0..1) lifts the arm to point its weapon; `show` hides the model in
-   * first person while everything else keeps animating.
+   * first person while everything else keeps animating (`shadow`: all but its shadow).
    */
-  update(dt: number, a: Actor, pos: Vec3, show: boolean, raise: number): void {
+  update(dt: number, a: Actor, pos: Vec3, show: boolean, raise: number, shadow = false): void {
+    this.root.userData.unseen = shadow && !show && a.alive;
     const s = a.p;
     if (a.loadout[a.weapon] !== this.weapon) {
       this.weapon = a.loadout[a.weapon];
@@ -418,7 +419,7 @@ export class Avatar {
         this.wounds.clear();
         this.heading = s.yaw;
       }
-      this.root.visible = show;
+      this.root.visible = show || shadow;
       // Face where the pilot looks, except when momentum decides (wallrun, slide).
       let facing = s.yaw;
       if ((s.wallrun.active || s.sliding) && speed > 1 && raise < 0.5) facing = Math.atan2(-s.vel.x, -s.vel.z);

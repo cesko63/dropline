@@ -10,9 +10,10 @@ import { Air } from './air';
 import { BAKED, load } from './baked';
 import { Batch } from './batch';
 import { MIRROR_LEVEL } from './blocks';
-import { G, SUN_DIR } from './glsl';
+import { G, LAMPS, SUN_DIR } from './glsl';
 import { Kit } from './kit';
 import { ORG, PD, type LightVolumes } from './light';
+import { adopt } from './lit';
 import { compile } from './material';
 import { piecesOf, printPieces } from './pieces';
 import { dress } from './places/dress';
@@ -20,6 +21,7 @@ import { Press } from './press';
 import * as S from './shaders';
 import { Sight } from './sight';
 import sightTable from './sightTable.json';
+import { Touch } from './touch';
 import { LAYERS } from './textures';
 import type { LayerPictures } from './unpack';
 
@@ -82,6 +84,21 @@ const SHADOW = 4096;
 /** How far its edge is blurred, as a share of its width. */
 const SOFT = 2.3 / 8192;
 
+/** How far the drawn surface may be from the solid one, in metres: what the fit check allows (tools/fit.ts). */
+const TOUCH = 0.4;
+
+/** Hand the lit lamps to the shaders. Returns how many. */
+function put(lamps: readonly THREE.PointLight[], at: THREE.Vector4[], colour: THREE.Vector3[]): number {
+  let n = 0;
+  for (const l of lamps) {
+    if (n === LAMPS) break;
+    if (l.intensity < 0.02 || !l.visible) continue;
+    at[n].set(l.position.x, l.position.y, l.position.z, l.distance);
+    colour[n++].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity);
+  }
+  return n;
+}
+
 const never = (): boolean => false;
 
 export class SpireNine implements World {
@@ -98,6 +115,7 @@ export class SpireNine implements World {
   private batches: Batch[] = [];
   private points!: THREE.Points;
   private air: Air | null = null;
+  private touching!: Touch;
   private readonly refl: THREE.WebGLRenderTarget;
   private readonly mirror = new THREE.PerspectiveCamera();
   private memory: Memory;
@@ -195,6 +213,12 @@ export class SpireNine implements World {
       this.points,
     );
     this.group.traverse((o) => (o.matrixAutoUpdate = false));
+    const floor = this.ground.geometry;
+    floor.computeBoundingBox();
+    this.touching = new Touch([
+      ...solid.standing(0),
+      { position: floor.getAttribute('position') as THREE.BufferAttribute, index: floor.index!, start: 0, count: floor.index!.count, matrix: new THREE.Matrix4(), box: floor.boundingBox! },
+    ]);
 
     this.pictures(press, await files, kit.atlas.canvas ?? signs!);
     signs?.close();
@@ -256,6 +280,34 @@ export class SpireNine implements World {
       this.memory = q.memory;
       void this.grow();
     }
+  }
+
+  adopt(m: THREE.Material, near: boolean): void {
+    adopt(m, near);
+  }
+
+  touch(pos: THREE.Vector3Like, normal: THREE.Vector3Like): { pos: THREE.Vector3; normal: THREE.Vector3 } | null {
+    const n = new THREE.Vector3(normal.x, normal.y, normal.z);
+    const from = new THREE.Vector3(pos.x, pos.y, pos.z).addScaledVector(n, TOUCH);
+    const hit = this.touching.ray(from, n.clone().negate(), TOUCH * 2);
+    return hit && { pos: from.addScaledVector(n, -hit.dist), normal: hit.normal };
+  }
+
+  moving(camera: THREE.Camera, lamps: readonly THREE.PointLight[], near: readonly THREE.PointLight[], sun: THREE.DirectionalLight | null): void {
+    G.uEyeMat.value.copy(camera.matrixWorld);
+    G.uLampN.value = put(lamps, G.uLampP.value, G.uLampC.value);
+    G.uNearN.value = put(near, G.uNearP.value, G.uNearC.value);
+    // The first-person scene is seen from its own middle: to where that is in the world.
+    for (let i = 0; i < G.uNearN.value; i++) {
+      const p = G.uNearP.value[i], reach = p.w;
+      p.setW(1).applyMatrix4(camera.matrixWorld).setW(reach);
+    }
+    const picture = this.renderer.shadowMap.enabled && sun ? sun.shadow.map : null;
+    G.uMove.value = picture?.depthTexture ?? null;
+    G.uMoveOn.value = G.uMove.value ? 1 : 0;
+    if (!sun || !picture) return;
+    G.uMoveMat.value = sun.shadow.matrix;
+    G.uMovePx.value.set(1 / picture.width, 1 / picture.height);
   }
 
   prepare(camera: THREE.PerspectiveCamera, width: number, height: number, dt: number, layered: boolean): void {

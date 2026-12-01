@@ -176,6 +176,8 @@ export class Effects {
     scene: THREE.Scene,
     private readonly env: Environment,
     private readonly surfaces: Surfaces | null,
+    /** How many shots can light the surroundings at a time. */
+    flashes = 2,
   ) {
     const smoke = smokeAtlas();
     const fire = fireAtlas();
@@ -210,6 +212,7 @@ export class Effects {
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
       });
+      mat.userData.mark = true;
       marks[kind] = { mesh: new THREE.InstancedMesh(geo, mat, M.count), next: 0 };
     }
     this.marks = marks;
@@ -256,7 +259,7 @@ export class Effects {
     }
 
     // The lights stay in the scene at zero strength, so firing never recompiles shaders.
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < flashes; i++) {
       const light = new THREE.PointLight('#ffc27a', 0, 16, 2);
       this.lights.push(light);
       scene.add(light);
@@ -491,7 +494,8 @@ export class Effects {
   }
 
   /** A round striking the map: sparks off the surface, a puff of grit and a mark. `heavy` is a mech's cannon. */
-  impact(pos: Vec3, normal: Vec3, heavy: boolean): void {
+  impact(hit: Vec3, normal: Vec3, heavy: boolean): void {
+    const pos = this.onto(hit, normal);
     this.sparkShower(pos, normal, heavy ? 10 : 4, heavy ? 7 : 4.5, HOT.spark, HOT.sparkCool);
     col.setRGB(0.5, 0.47, 0.43);
     this.billow(pos, heavy ? 4 : 1, 0.05, heavy ? 2.4 : 1.5, heavy ? 0.4 : 0.18, heavy ? 4 : 3.2, heavy ? 1.1 : 0.7, col, { normal, alpha: heavy ? 0.6 : 0.45, rise: 0.2 });
@@ -503,9 +507,21 @@ export class Effects {
     this.mark(heavy ? 'crater' : 'bullet', pos, normal, heavy ? 1.2 : 0.3);
   }
 
+  /** The point of the drawn surface where a solid one was hit. */
+  private onto(pos: Vec3, normal: Vec3): Vec3 {
+    return this.surfaces?.drawn?.(pos, normal)?.pos ?? pos;
+  }
+
   /** A mark on the surface that was hit, turned at random so no two look alike. */
   mark(kind: MarkKind, pos: Vec3, normal: Vec3, size: number): void {
     const M = this.marks[kind];
+    if (this.surfaces?.drawn) {
+      const on = this.surfaces.drawn(pos, normal);
+      if (!on) return;
+      pos = on.pos;
+      // A small mark lies flat on what it hit; a big one covers more than that.
+      if (size < 1 && on.normal.x * normal.x + on.normal.y * normal.y + on.normal.z * normal.z > 0.5) normal = on.normal;
+    }
     v.set(normal.x, normal.y, normal.z);
     q.setFromUnitVectors(Z, v);
     q2.setFromAxisAngle(Z, Math.random() * Math.PI * 2);
@@ -617,7 +633,8 @@ export class Effects {
    * A rocket is a fireball that rolls up into dark smoke, throws grit and leaves
    * a scorch; a flak shell is a hard white crack and a puff of black.
    */
-  explosion(pos: Vec3, normal: Vec3 | null, radius: number, flak = false): void {
+  explosion(hit: Vec3, normal: Vec3 | null, radius: number, flak = false): void {
+    const pos = normal ? this.onto(hit, normal) : hit;
     const R = radius;
     const ground = normal !== null && normal.y > 0.7;
     this.glow(pos, R * (flak ? 1 : 1.5), flak ? 0.07 : 0.1);

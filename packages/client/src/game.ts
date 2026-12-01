@@ -42,8 +42,9 @@ import { ACTIONS, codeLabel, type Action } from './input/bindings';
 import { Input, PAD_START } from './input/input';
 import type { Connection } from './net/connection';
 import { Avatar, TEAM_LOOK } from './render/avatar';
-import { Effects } from './render/effects';
-import { buildMapMeshes, buildMapShadow } from './render/mapMesh';
+import { Effects, type Surfaces } from './render/effects';
+import { Blobs } from './render/fx/blobs';
+import { buildMapMeshes } from './render/mapMesh';
 import { mechKit } from './render/mech/kit';
 import { ALLY_ZONE, ENEMY_ZONE, MechAvatar } from './render/mechAvatar';
 import { Ragdolls } from './render/pilot/ragdoll';
@@ -153,6 +154,7 @@ export class Game {
   private readonly pipeline: Pipeline | null;
   /** The map drawing itself, or null when it is drawn as its boxes. */
   private readonly place: World | null;
+  private blobs: Blobs | null = null;
   private readonly scene = new THREE.Scene();
   private readonly env: Environment;
   private readonly fx: Effects;
@@ -239,12 +241,19 @@ export class Game {
     this.env = createEnvironment(this.scene, map.env && { ...map.env, ...look?.env, ...this.place?.env }, look?.sky);
     // The fog's colour is the one to see at the end: here it still goes through the tone curve.
     if (look) undoToneCurve(this.scene.fog!.color, look.graded ? look.exposure * 0.55 : look.exposure);
-    if (this.place) {
-      this.pipeline!.setWorld(this.place);
+    const place = this.place;
+    const surfaces: Surfaces = place ? { castRay: (o, d, max) => world.castRay(o, d, max), drawn: (p, n) => place.touch(p, n) } : world;
+    if (place) {
+      this.pipeline!.setWorld(place);
       this.env.sky.visible = false;
-      this.scene.add(this.place.group, buildMapShadow(map));
+      this.scene.add(place.group);
+      // It has air of its own, and its own shadow: the sun's other one is left to what moves.
+      this.scene.fog = null;
+      this.env.moving(44);
+      this.blobs = new Blobs(surfaces, 32);
+      this.scene.add(this.blobs.mesh);
     } else this.scene.add(buildMapMeshes(map, this.renderer));
-    this.fx = new Effects(this.scene, this.env, world);
+    this.fx = new Effects(this.scene, this.env, surfaces, place ? 5 : 2);
     if (look) {
       this.fx.setGains(look.gains.fire, look.gains.smoke);
       this.viewmodel.setLightGain(look.gains.arm);
@@ -767,7 +776,7 @@ export class Game {
       const shouldered = a.ads > 0.2 || m.time - a.lastShotTime < RAISE_HOLD || (b !== null && (b.state === 'engage' || b.state === 'notice'));
       this.raise[a.id] += ((shouldered ? 1 : 0) - this.raise[a.id]) * (1 - Math.exp(-14 * dt));
       // A pilot in a mech is out of sight inside it.
-      avatar.update(dt, a, this.drawn[a.id], (a !== me || rig.showsSelf) && !a.inMech, this.raise[a.id]);
+      avatar.update(dt, a, this.drawn[a.id], (a !== me || rig.showsSelf) && !a.inMech, this.raise[a.id], a === me && !a.inMech && this.place !== null);
       if (a.alive && !a.inMech) this.foley[a.id].update(a.p, a === me ? null : this.drawn[a.id], avatar.footfall);
       // A marksman's laser runs from its muzzle along its view to whatever it meets.
       if (b && b.charge > 0 && a.alive && !a.inMech) avatar.setLaser(b.charge, b.charge >= BOTS.chargeLock, this.aimPoint(a));
@@ -784,11 +793,12 @@ export class Game {
         this.scene.remove(avatar.root);
         avatar.dispose();
         avatar = this.mechAvatars[k.id] = new MechAvatar(k.team, k.team === me.team, frameOf(k));
+        if (this.place) avatar.embers = 0.2;
         this.scene.add(avatar.root);
       }
       const mine = k.id === me.id && me.inMech;
       // The player's own mech turns with the mouse, like their view.
-      avatar.update(dt, k, this.mechDrawn[k.id], mine ? s.yaw : k.yaw, mine ? s.pitch : k.pitch, !mine || rig.showsSelf);
+      avatar.update(dt, k, this.mechDrawn[k.id], mine ? s.yaw : k.yaw, mine ? s.pitch : k.pitch, !mine || rig.showsSelf, mine && this.place !== null);
       this.mechHum(k, mine);
       if (paused) continue;
       // What is left of a destroyed one burns out, cooking off now and then.
@@ -809,6 +819,13 @@ export class Game {
         at.y = k.pos.y + 0.4;
         at.z = k.pos.z;
         this.fx.thrust(at, 0.7);
+      }
+    }
+    if (this.blobs) {
+      this.blobs.begin();
+      if (!this.renderer.shadowMap.enabled) {
+        for (const a of m.actors) if (a.alive && !a.inMech) this.blobs.put(this.drawn[a.id], 1.8);
+        for (const k of m.mechs) if (k.state !== 'none' && k.state !== 'dropping' && k.cloak <= 0) this.blobs.put(this.mechDrawn[k.id], 7.5);
       }
     }
     this.sfx.endFrame();

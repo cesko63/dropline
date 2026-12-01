@@ -67,7 +67,7 @@ export const LOOKS: Record<string, Look> = {
     exposure: 1.2,
     env: { sunColor: '#ffddb7', sunIntensity: 12 },
     sky: 1.5,
-    gains: { led: 2, dash: 1.1, glow: 3, pane: 0.8, ownPane: 0.35, marker: 1.6, film: 0.8, line: 0.4, emissive: 2, fire: 2.8, smoke: 0.5, flash: 2.6, arm: 1.7 },
+    gains: { led: 2, dash: 1.1, glow: 3, pane: 0.8, ownPane: 0.35, marker: 1.6, film: 0.8, line: 0.4, emissive: 1.3, fire: 2.8, smoke: 0.5, flash: 2.6, arm: 1.7 },
   },
 };
 
