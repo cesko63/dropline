@@ -80,6 +80,7 @@ seats with bots.
 | `pnpm map:spire-nine` | Rebuild `data/maps/spire-nine.json` from its generator |
 | `pnpm fit:spire-nine` | List where Spire Nine looks solid and is not, or is solid and does not look it (`pnpm fit:spire-nine 3000000` casts three million rays; a test casts 400,000) |
 | `pnpm sight:spire-nine` | Rebuild the new look's table of what can be seen from where (about 5 minutes; a test says when) |
+| `pnpm bake:spire-nine` | Make the new look's light, surfaces and signs again (`assets/baked/spire-nine`, under a minute; a test says when). Opens an installed Chrome or Edge without a window, on a PC with a graphics card; `BROWSER=` picks another, `light`, `surfaces` or `signs` makes that part only |
 | `pnpm audio` | Rebuild `assets/audio`, `assets/music` and `AUDIO.md` from the CC0 recordings and music listed in `tools/audio/sounds.json` (needs ffmpeg) |
 
 Address options: `?map=gym` loads the test map (online, the server's map wins:
@@ -94,7 +95,9 @@ resolution in the top left. `?fail=boot`, `?fail=frame` or `?fail=async` throws 
 start-up, three seconds into a match, or outside the game loop) to check the
 error cards. `?look=new` draws through the new high-range picture (see
 [The new look](#the-new-look)); `?look=match` does so with today's picture, for
-checking that the pipeline itself changes nothing.
+checking that the pipeline itself changes nothing. With the new look, `?bake=off`
+(or `light`, `surfaces`, `signs`) leaves out what was baked ahead, to check that the
+map does without.
 
 ## Controls
 
@@ -295,7 +298,7 @@ holds one table with the brightness of everything that shines. The hangar and
 the model viewers do not use it.
 
 Part 2 is the map itself (`client/src/render/world/spireNine/`): a map that draws
-itself instead of through `mapMesh.ts`, downloaded only when it is shown (84 KB).
+itself instead of through `mapMesh.ts`, downloaded only when it is shown (88 KB).
 It builds its shapes from the boxes in `data/maps/spire-nine.json` with dice of
 its own, so they come out the same for everyone. They are cut into 20 m blocks
 with three levels of detail by distance and a fourth for the reflection; parts
@@ -327,10 +330,7 @@ runs for that reason):
 | Low | 0.5 ms | 0.75 to 0.8 ms | 1.0 ms |
 
 Choosing what to draw costs the processor under 0.2 ms a frame. A change of
-resolution costs one frame of 8 to 12 ms. From the built game the start screen is
-up after about 2.5 s, of which 1.9 s is building the map. With no shaders in the
-browser's cache, the first picture takes 3.6 s more, behind the start screen.
-Shapes take 75 MB of graphics memory; textures and the sun's shadow are part 4. A
+resolution costs one frame of 8 to 12 ms. Start-up and memory are under part 4. A
 laptop has not been measured yet. Low has no reflections and no lit fog.
 
 Part 3 makes the new shapes solid. The fit check (`client/tools/fit.ts`) casts the
@@ -359,11 +359,60 @@ balconies, rubble, machine growth). The old look draws these boxes as plain bloc
   carriage sound like metal on both sides, the scaffold's planks and the south's
   wooden pallets do not. No new sounds.
 
+Part 4 bakes ahead what the player's card used to work out at every load.
+`pnpm bake:spire-nine` traces the bounced light (with four times the rays it had),
+paints the 18 surfaces and the signs, and writes three files the game only loads:
+
+| File | Size | What becomes of it |
+| --- | --- | --- |
+| `light.bin` | 3.48 MB | Light, where it comes from and open sky for every metre of the map; unpacked into two volumes of 14.5 MB |
+| `surfaces.bin` | 7.54 MB | 36 WebP pictures, pressed on the card into its block formats (BC3, BC5) |
+| `signs.webp` | 2.83 MB | All signs, kept exactly, then pressed the same way |
+
+With the map's code (88 KB) that is 13.9 MB on top of the download; the limit is 15.
+The files are read in workers (`unpack.ts`) while the game builds the shapes and the
+card compiles the shaders. The map's shaders (`material.ts`) leave out everything
+three.js adds: before, each was compiled up to three times, for other lights and fog.
+
+First visit to the built game in a fresh Chrome profile with shaders the driver has
+never seen, on an RTX 4070 Ti, until the start screen runs smoothly. The limit is 10 s:
+
+| | Before | Now |
+| --- | --- | --- |
+| Files from this PC | 26 s | 4.2 s |
+| 50 Mbit line | not measured | 6.0 to 6.5 s |
+| 25 Mbit line | not measured | 8.5 s |
+
+Graphics memory of the whole game at 1920 x 1080 (textures, targets and buffers it
+asks for; the browser's own copies of the finished picture are not counted):
+
+| Graphics | Memory | Limit | What is smaller |
+| --- | --- | --- | --- |
+| High | 334 MB | 350 MB | |
+| Medium | 229 MB | | Surfaces at 512 px |
+| Low | 112 MB | 120 MB | The same, half the signs, a 2048 shadow, no rounded edges |
+
+The sun's shadow is 4096 wide and 16 bits, with no colour picture beside it (17.8 MB
+instead of 285). Going up in the settings loads the rest at once; going down frees the
+memory at the next start. Light without see-through parts is kept in 4 bytes a pixel.
+
+Frame times are what they were: 100 pictures drawn one after another, processor and
+card together, take 2.9 to 3.3 ms on High, 2.0 to 2.4 on Medium and 1.1 to 1.4 on Low
+(Low is over its 1.0 ms that way, as it was before; part 6 tunes it).
+
+The nine views differ from the traced ones by 2.4 to 3.0 of 255 on average, most of it
+the picture's own grain; overall brightness is within 1. The rest is light in corners,
+smoother now because more rays are traced.
+
+Without a file, or with a broken one, the game starts all the same: plain sky light,
+surfaces of one colour, signs painted on the spot (all tried on purpose, also with no
+workers and with a card that lacks the block formats, which gets plain textures at
+half the size). A test fails when the map, its building code, the tracer, the painter
+or a sign changed after the last bake.
+
 Not done yet: pilots and mechs are lit by the old lights and leave no shadow on
 the new ground, muzzle flashes do not light the new walls, and marks may float
-(part 5). The bounced
-light is traced on the player's card at load (part 4). Medium and Low are not
-tuned (part 6).
+(part 5). Medium and Low are not tuned (part 6).
 
 ## Settings
 
@@ -771,6 +820,7 @@ tools/maps/           Map generators (plain Node scripts)
 tools/audio/          The sound and music list (sounds.json) and the script that cuts it from CC0 packs
 assets/audio/         The game's recorded sounds (generated by pnpm audio: do not edit by hand)
 assets/music/         The game's music (generated by pnpm audio: do not edit by hand)
+assets/baked/         Spire Nine's light, surfaces and signs (generated by pnpm bake:spire-nine)
 AUDIO.md              Where every sound and track came from, and its size
 packages/
   shared/             Simulation that runs on both client and server
@@ -802,11 +852,12 @@ packages/
     src/render/           Scene, map, pilots, mechs, first-person weapons, cockpit, effects
     src/render/pipeline.ts, look.ts  The high-range picture and its brightness table (`?look=new`)
     src/render/world/     Maps that draw themselves: Spire Nine in the new look
-    tools/                The fit check, the sight table's maker, and the new Spire Nine without a browser
+    tools/                The fit check, the sight table's maker, the bake, and the new Spire Nine without a browser
+    bake.html             The page the bake opens (`render/world/spireNine/bake/`); not part of the game
     src/render/fx/        Particle sprites and the effects' painted textures
     src/audio/            Sound: the recorded sound bank, effects, pilots' footsteps and movement, map ambience, music
     src/ui/               HUD, coaching lines, error cards, start screen, settings screen, pad menu navigation
-    tests/                Settings, bindings, stick, sound, coaching, look, new map, fit and bug report tests
+    tests/                Settings, bindings, stick, sound, coaching, look, new map, bake, fit and bug report tests
   server/             Dedicated game server (Node, WebSocket)
     src/index.ts          Sockets, the tick loop, /health
     src/rooms/room.ts     One match: seats, command queues, snapshots, reconnects
@@ -989,5 +1040,6 @@ packages/
    1. The picture pipeline (done)
    2. The map's shapes (done)
    3. Solid where it looks solid (done)
-   4. Parts 4 to 8
+   4. Light, surfaces and signs baked ahead (done)
+   5. Parts 5 to 8
 7. Deployment

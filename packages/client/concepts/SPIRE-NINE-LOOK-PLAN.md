@@ -148,6 +148,15 @@ where somebody could be between the two surfaces.
 
 *Done when:* load and memory are inside the limits and the nine views match.
 
+*Done:* 13.9 MB added to the download (13.85 MB of files, 88 KB of code; limit 15).
+First visit 4.2 s from this PC, 6.0 to 6.5 s at 50 Mbit and 8.5 s at 25 Mbit (26 s
+before; limit 10). 334 MB of graphics memory on High and 112 MB on Low (limits 350
+and 120; Medium 229), for the whole game at 1920 × 1080, not counting the browser's
+own copies of the finished picture. The nine views differ by 2.4 to 3.0 of 255, mostly
+grain. All on the RTX 4070 Ti; no laptop yet. Two things beyond the list: every shader
+of the map is compiled once instead of up to three times, and the pictures of light
+are kept in 4 bytes a pixel instead of 8, without which High was 398 MB.
+
 ### 5. Pilots, mechs and effects in that light (large)
 
 This is what makes it look like one game, and it is the part the preview never

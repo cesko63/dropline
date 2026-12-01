@@ -65,6 +65,15 @@ export function highRangeWorks(): boolean {
   }
 }
 
+/**
+ * How a picture of light without see-through parts is kept: 4 bytes a pixel where
+ * the card can draw to that, half the memory of the usual 8. Its steps (1.6%, blue 3%)
+ * are finer than the grain the finished picture gets.
+ */
+export function lightFormat(renderer: THREE.WebGLRenderer): { type: THREE.TextureDataType; format: THREE.PixelFormat } {
+  return renderer.extensions.has('EXT_color_buffer_float') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType, format: THREE.RGBAFormat };
+}
+
 export class Pipeline {
   /** The picture in the light's own range: multisampled while drawn, with a depth picture to read. */
   readonly hdr: THREE.WebGLRenderTarget;
@@ -102,13 +111,14 @@ export class Pipeline {
     patchShaders();
     renderer.toneMapping = THREE.NoToneMapping;
     const half = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false } as const;
-    this.hdr = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+    const light = { ...half, ...lightFormat(renderer) };
+    this.hdr = new THREE.WebGLRenderTarget(4, 4, { ...lightFormat(renderer), samples: 4 });
     this.hdr.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.ao = new THREE.WebGLRenderTarget(4, 4, { ...half, type: THREE.UnsignedByteType });
     this.aoB = this.ao.clone();
     this.ldr = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.UnsignedByteType });
-    for (let i = 0; i < MIPS; i++) this.mips.push(new THREE.WebGLRenderTarget(4, 4, half));
-    for (let i = 0; i < MIPS - 1; i++) this.ups.push(new THREE.WebGLRenderTarget(4, 4, half));
+    for (let i = 0; i < MIPS; i++) this.mips.push(new THREE.WebGLRenderTarget(4, 4, light));
+    for (let i = 0; i < MIPS - 1; i++) this.ups.push(new THREE.WebGLRenderTarget(4, 4, light));
     const eye = (): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(1, 1, { ...half, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.eye = [eye(), eye()];
 

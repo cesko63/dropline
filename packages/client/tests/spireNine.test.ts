@@ -5,7 +5,9 @@ import { Batch } from '../src/render/world/spireNine/batch';
 import { blockOf, LEVEL_AT, LEVEL_SLACK, MIRROR_LEVEL } from '../src/render/world/spireNine/blocks';
 import { mat, Mesher, type Copies } from '../src/render/world/spireNine/build';
 import type { Kit } from '../src/render/world/spireNine/kit';
+import { compile } from '../src/render/world/spireNine/material';
 import { piecesOf, printPieces } from '../src/render/world/spireNine/pieces';
+import { skyMaterial, surfaceMaterial } from '../src/render/world/spireNine/shaders';
 import { cellOf, FLOORS, NX, NZ, printOf, Sight } from '../src/render/world/spireNine/sight';
 import table from '../src/render/world/spireNine/sightTable.json';
 import { L } from '../src/render/world/spireNine/textures';
@@ -178,5 +180,21 @@ describe('the sight table', () => {
     expect(s.unseen(5, 1, 5)).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
+  });
+});
+
+describe('shaders compiled ahead', () => {
+  it('ask for what batches need before the first is compiled', () => {
+    const calls: string[] = [];
+    const renderer = { extensions: { has: (n: string) => calls.push(n) }, compile: () => calls.push('compile') };
+    compile(renderer as unknown as Parameters<typeof compile>[0], [surfaceMaterial(false)]);
+    expect(calls).toEqual(['WEBGL_multi_draw', 'compile']);
+  });
+
+  it('are the same whatever lights and fog they are drawn in', () => {
+    for (const m of [surfaceMaterial(false), surfaceMaterial(true), skyMaterial()]) {
+      expect((m as unknown as { isRawShaderMaterial?: boolean }).isRawShaderMaterial).toBe(true);
+      expect(m.vertexShader.startsWith('#extension GL_ANGLE_multi_draw : enable')).toBe(true);
+    }
   });
 });

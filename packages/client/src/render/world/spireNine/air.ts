@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { compile, material } from './material';
 import { LIGHT_UNIFORMS, NOISE, SKY, uniforms } from './glsl';
 
 /**
@@ -15,7 +16,7 @@ vec3 worldAt(vec2 uv, float d){ vec4 p=uInvVP*vec4(uv*2.-1.,d*2.-1.,1.); return 
 `;
 
 function pass(frag: string, u: Record<string, THREE.IUniform>, defines: Record<string, string> = {}): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT, fragmentShader: frag, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+  return material({ uniforms: u, defines, vertexShader: VERT, fragmentShader: frag, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
 }
 
 export class Air {
@@ -29,6 +30,7 @@ export class Air {
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
     steam: THREE.Vector4[],
+    steps: number,
   ) {
     const half = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false } as const;
     this.rt = new THREE.WebGLRenderTarget(4, 4, half);
@@ -52,7 +54,7 @@ export class Air {
           for(int k=0;k<10;k++){ vec4 s=uSteam[k]; if(s.w<=0.) break; vec3 e=q-s.xyz; float hh=e.y/s.w; if(hh<0.||hh>1.) continue; float rr=(.25+hh*.28*s.w*.35); float m=smoothstep(rr,0.,length(e.xz-vec2(sin(uTime*.7+hh*4.),cos(uTime*.5+hh*3.))*hh*.5)); if(m<=0.) continue; dn+=m*1.1*(1.-hh)*smoothstep(.35,.75,fbm3(q*1.5-vec3(0.,uTime*1.5,0.),3)+.15*(1.-hh)); }
           vec4 sc=uShadowMat*vec4(q,1.); float sh=1.; vec3 sp=sc.xyz/sc.w; if(all(greaterThan(sp,vec3(0.)))&&all(lessThan(sp,vec3(1.)))) sh=texture(uShadow,vec3(sp.xy,sp.z-.0005));
           vec3 amb=vec3(.16,.15,.22);
-          if(uGiOn>.5){ vec3 uv=(q-uGiOrg+.25)/uGiDim; vec3 ed=abs(uv-.5); if(max(ed.x,ed.z)<.49){ uv.y=clamp(uv.y,.02,.98); float w=1./max(texture(uGiA,uv).x,.08); amb=vec3(texture(uGiR,uv).x,texture(uGiG,uv).x,texture(uGiB,uv).x)*w; } }
+          if(uGiOn>.5){ vec3 uv=(q-uGiOrg+.25)/uGiDim; vec3 ed=abs(uv-.5); if(max(ed.x,ed.z)<.49){ uv.y=clamp(uv.y,.02,.98); amb=texture(uGiL,uv).rgb/max(texture(uGiD,vec3(uv.x,(uv.y+2.)/3.,uv.z)).w,.08); } }
           vec3 li=uSunCol*sh*ph*.62+amb*.85;
           float e=exp(-dn*ds); acc+=tr*(1.-e)*li; tr*=e; if(tr<.01) break;
         }
@@ -65,7 +67,7 @@ export class Air {
         gl_FragColor=vec4(safe(acc),tr);
       }`,
       { ...cam, ...uniforms(), uSteam: { value: columns } },
-      { STEPS: '30' },
+      { STEPS: String(steps) },
     );
     this.blur = pass(
       `uniform sampler2D tIn; uniform vec2 uDir; varying vec2 vUv; ${DEPTH}
@@ -73,6 +75,7 @@ export class Air {
       void main(){ float c=ld(vUv); vec4 s=vec4(0.); float w=0.; for(int i=-3;i<=3;i++){ vec2 u=vUv+uDir*float(i); float k=exp(-float(i*i)*.14)*exp(-abs(ld(u)-c)/(c*.10+.2)); s+=texture2D(tIn,u)*k; w+=k; } gl_FragColor=s/w; }`,
       { ...cam, tIn: { value: null }, uDir: { value: new THREE.Vector2() } },
     );
+    compile(renderer, [this.march, this.blur]);
   }
 
   set steps(n: number) {

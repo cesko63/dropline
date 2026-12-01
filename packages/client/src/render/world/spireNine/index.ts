@@ -3,20 +3,25 @@ import type { MapData, MapEnv } from '@dropline/shared';
 import f5 from '../../../../../../assets/fonts/barlow-condensed-latin-500-normal.woff2?url';
 import f6 from '../../../../../../assets/fonts/barlow-condensed-latin-600-normal.woff2?url';
 import f7 from '../../../../../../assets/fonts/barlow-condensed-latin-700-normal.woff2?url';
-import type { QualityPreset } from '../../quality';
-import type { World, WorldMaker } from '../world';
+import { lightFormat } from '../../pipeline';
+import type { Memory, QualityPreset } from '../../quality';
+import type { World } from '../world';
 import { Air } from './air';
+import { BAKED, load } from './baked';
 import { Batch } from './batch';
 import { MIRROR_LEVEL } from './blocks';
-import { GiBake } from './gi';
 import { G, SUN_DIR } from './glsl';
 import { Kit } from './kit';
+import { ORG, PD, type LightVolumes } from './light';
+import { compile } from './material';
 import { piecesOf, printPieces } from './pieces';
 import { dress } from './places/dress';
+import { Press } from './press';
 import * as S from './shaders';
 import { Sight } from './sight';
 import sightTable from './sightTable.json';
-import { makeSurfaceTextures } from './textures';
+import { LAYERS } from './textures';
+import type { LayerPictures } from './unpack';
 
 /**
  * Spire Nine drawn the new way: the same layout as ever (it reads the boxes of
@@ -24,9 +29,40 @@ import { makeSurfaceTextures } from './textures';
  * light, sky, wet ground and air.
  */
 
-/** Wait for what building needs, then hand out the builder. */
-export async function loadSpireNine(map: MapData): Promise<WorldMaker> {
-  // Signs are painted in the game's own font, which has to be there by then. Without it they come out in the fallback.
+/** While the files come in, the card works on the shaders and the shapes are built. */
+export async function loadSpireNine(renderer: THREE.WebGLRenderer, map: MapData, quality: QualityPreset): Promise<World> {
+  const light = load('light');
+  const place = new SpireNine(renderer, map, quality);
+  await place.build(load('surfaces'), load('signs'));
+  const l = await light;
+  if (l) useLight(l);
+  return place;
+}
+
+/** Put the bounced light up for every material. */
+function useLight(v: LightVolumes): void {
+  const volume = (d: Uint32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>, tiers: number): THREE.Data3DTexture => {
+    const t = new THREE.Data3DTexture(d, PD[0], PD[1] * tiers, PD[2]);
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping;
+    t.unpackAlignment = 4;
+    t.needsUpdate = true;
+    // The card has its own copy from then on.
+    t.onUpdate = () => ((t.image as { data: unknown }).data = null);
+    return t;
+  };
+  const light = volume(v.light, 1);
+  light.format = THREE.RGBFormat;
+  light.type = THREE.UnsignedInt5999Type;
+  G.uGiL.value = light;
+  G.uGiD.value = volume(v.dir, 3);
+  G.uGiOrg.value.set(...ORG);
+  G.uGiDim.value.set(...PD);
+  G.uGiOn.value = 1;
+}
+
+/** Signs are painted in the game's own font, which has to be there by then. Without it they come out in the fallback. */
+export async function fonts(): Promise<void> {
   await Promise.all(
     ([[500, f5], [600, f6], [700, f7]] as const).map(async ([w, u]) => {
       try {
@@ -36,13 +72,15 @@ export async function loadSpireNine(map: MapData): Promise<WorldMaker> {
       }
     }),
   );
-  return (renderer) => new SpireNine(renderer, map);
 }
 
 /** Field of view the detail distances are set for. */
 const TAN = Math.tan((31 * Math.PI) / 180);
-/** Slices of the light traced per frame behind the start screen. */
-const SLICES = 40;
+
+/** Texels the sun's shadow is wide: about 4 cm each. */
+const SHADOW = 4096;
+/** How far its edge is blurred, as a share of its width. */
+const SOFT = 2.3 / 8192;
 
 const never = (): boolean => false;
 
@@ -56,34 +94,70 @@ export class SpireNine implements World {
   /** For the checks: draw everything, whatever the sight table says. */
   everything = false;
 
-  private readonly ground: THREE.Mesh;
-  private readonly batches: Batch[];
-  private readonly points: THREE.Points;
-  private readonly bake: GiBake;
-  private readonly air: Air;
-  private readonly refl = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  private ground!: THREE.Mesh;
+  private batches: Batch[] = [];
+  private points!: THREE.Points;
+  private air: Air | null = null;
+  private readonly refl: THREE.WebGLRenderTarget;
   private readonly mirror = new THREE.PerspectiveCamera();
-  private mirrors = true;
+  private memory: Memory;
+  private mirrors: boolean;
+  private fogSteps: number;
   /** Blocks that cannot be seen from where the eye is. */
-  readonly sight: Sight;
+  sight!: Sight;
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
-    map: MapData,
+    private readonly map: MapData,
+    quality: QualityPreset,
   ) {
-    const tex = makeSurfaceTextures(renderer);
-    G.uTexA.value = tex.a;
-    G.uTexB.value = tex.b;
-    const kit = new Kit();
-    dress(kit, map);
-    kit.vox.sunlight();
-    G.uAtlas.value = kit.atlas.texture(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    this.memory = quality.memory;
+    this.mirrors = quality.samples >= 4;
+    this.fogSteps = this.mirrors ? 30 : 15;
+    this.refl = new THREE.WebGLRenderTarget(4, 4, { ...lightFormat(renderer), generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  }
+
+  async build(files: Promise<LayerPictures[] | null>, picture: Promise<ImageBitmap | null>): Promise<void> {
+    const press = new Press(this.renderer);
+    const mat = {
+      solid: S.surfaceMaterial(false),
+      ground: S.surfaceMaterial(true),
+      leaf: S.leafMaterial(),
+      glow: S.glowMaterial(),
+      win: S.windowMaterial(),
+      sky: S.skyMaterial(),
+      point: S.pointMaterial(),
+      tower: S.towerMaterial(),
+      decal: S.signMaterial('decal'),
+      neon: S.signMaterial('neon'),
+      smoke: S.smokeMaterial(),
+      glass: S.glassMaterial(),
+      holo: S.holoMaterial(),
+      cone: S.coneMaterial(),
+    };
+    compile(this.renderer, Object.values(mat));
+
+    let kit = new Kit(BAKED.signs);
+    dress(kit, this.map);
+    // Only while signs are being changed: the test asks for a bake before that is done.
+    const { missing } = kit.atlas;
+    if (missing) console.warn(`${missing} signs are not in the baked picture (pnpm bake:spire-nine): painting them all`);
+    const signs = await picture;
+    if (!signs || missing) {
+      await fonts();
+      kit = new Kit();
+      dress(kit, this.map);
+    }
+    this.air ??= new Air(this.renderer, kit.steam, this.fogSteps);
 
     const pieces = piecesOf(kit);
-    this.sight = new Sight(sightTable, printPieces([...pieces.solid, ...pieces.leaf, ...pieces.glow]));
-    const solid = new Batch(pieces.solid, S.surfaceMaterial(false));
-    const leaf = new Batch(pieces.leaf, S.leafMaterial());
-    const glow = new Batch(pieces.glow, S.glowMaterial());
+    const all = [...pieces.solid, ...pieces.leaf, ...pieces.glow];
+    this.sight = new Sight(sightTable, printPieces(all));
+    // With little memory there are no rounded edges and nothing for reflections, which that setting does not draw.
+    if (this.memory === 'little') for (const p of all) p.levels = [p.levels[1], p.levels[1], p.levels[2], null];
+    const solid = new Batch(pieces.solid, mat.solid);
+    const leaf = new Batch(pieces.leaf, mat.leaf);
+    const glow = new Batch(pieces.glow, mat.glow);
     this.batches = [solid, leaf, glow];
     this.stats.solid = solid.tris;
     this.stats.leaf = leaf.tris;
@@ -92,62 +166,96 @@ export class SpireNine implements World {
     this.stats.bytes = this.batches.reduce((s, b) => s + b.bytes, 0);
 
     // The ground is in no block: it is always in view, and its wet surface is a shader of its own.
-    this.ground = new THREE.Mesh(kit.ground.whole(), S.surfaceMaterial(true));
-    const win = kit.win.mesh(S.windowMaterial());
+    this.ground = new THREE.Mesh(kit.ground.whole(), mat.ground);
+    const win = kit.win.mesh(mat.win);
     const order = <T extends THREE.Object3D>(o: T, n: number): T => {
       o.renderOrder = n;
       return o;
     };
-    const sky = order(new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 32), S.skyMaterial()), 5);
+    const sky = order(new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 32), mat.sky), 5);
     sky.frustumCulled = false;
     const pg = new THREE.BufferGeometry();
     pg.setAttribute('position', new THREE.Float32BufferAttribute(kit.pts.p, 3));
     pg.setAttribute('aPt', new THREE.Float32BufferAttribute(kit.pts.a, 4));
     pg.setAttribute('aTint', new THREE.Float32BufferAttribute(kit.pts.t, 3));
-    this.points = order(new THREE.Points(pg, S.pointMaterial()), 16);
+    this.points = order(new THREE.Points(pg, mat.point), 16);
     this.points.frustumCulled = false;
     this.group.add(
       this.ground,
       ...this.batches.map((b) => b.mesh),
       win,
-      kit.towers.mesh(S.towerMaterial()),
+      kit.towers.mesh(mat.tower),
       sky,
-      order(kit.decals.mesh(S.signMaterial('decal')), 10),
-      order(kit.puffs.mesh(S.smokeMaterial()), 11),
-      order(kit.neons.mesh(S.signMaterial('neon')), 12),
-      order(kit.glasses.mesh(S.glassMaterial()), 13),
-      order(kit.holos.mesh(S.holoMaterial()), 14),
-      order(kit.cones.mesh(S.coneMaterial()), 15),
+      order(kit.decals.mesh(mat.decal), 10),
+      order(kit.puffs.mesh(mat.smoke), 11),
+      order(kit.neons.mesh(mat.neon), 12),
+      order(kit.glasses.mesh(mat.glass), 13),
+      order(kit.holos.mesh(mat.holo), 14),
+      order(kit.cones.mesh(mat.cone), 15),
       this.points,
     );
     this.group.traverse((o) => (o.matrixAutoUpdate = false));
 
-    this.skyCube(sky);
+    this.pictures(press, await files, kit.atlas.canvas ?? signs!);
+    signs?.close();
+    if (!G.uEnv.value) this.skyCube(sky);
     // Rounded edges cast the shadow of a plain box; leaves cast all of theirs.
     solid.all(1);
     leaf.all(0);
     this.shadow([this.ground, solid.mesh, win, leaf.mesh]);
-    this.bake = new GiBake(renderer, kit.vox, kit.lamps);
-    this.air = new Air(renderer, kit.steam);
   }
 
-  get progress(): number {
-    return this.bake.done ? 1 : this.bake.progress;
-  }
-  work(): void {
-    this.bake.step(SLICES);
-  }
-  /** For the checks: finish the light now. */
-  finish(): void {
-    while (!this.bake.done) {
-      this.bake.step(120);
-      this.renderer.getContext().finish();
+  /** More than it was built with: made again, sharper and rounder. (With less it stays as it is until the page is loaded again.) */
+  private async grow(): Promise<void> {
+    const [layers, signs] = await Promise.all([load('surfaces'), load('signs'), fonts()]);
+    for (const b of this.batches) b.mesh.dispose();
+    for (const o of this.group.children as THREE.Mesh[]) {
+      o.geometry.dispose();
+      (o.material as THREE.Material).dispose();
     }
+    this.group.clear();
+    for (const u of [G.uTexA, G.uTexB, G.uTexC, G.uAtlas, G.uShadow]) {
+      Press.drop(this.renderer, u.value);
+      u.value = null;
+    }
+    await this.build(Promise.resolve(layers), Promise.resolve(signs));
+  }
+
+  /** The surfaces and signs, onto the card. Surfaces that cannot be had are plain: one colour each. */
+  private pictures(press: Press, layers: LayerPictures[] | null, signs: TexImageSource): void {
+    press.begin();
+    try {
+      if (layers) {
+        const { a, b, c } = press.surfaces(layers, this.memory === 'full' ? 0 : 1);
+        G.uTexA.value = a;
+        G.uTexB.value = b;
+        G.uTexC.value = c;
+      }
+      G.uAtlas.value = press.picture2d(signs, this.memory === 'little' ? 1 : 0);
+    } catch (e) {
+      console.warn("Spire Nine's pictures could not be pressed; the map does without.", e);
+    }
+    press.done();
+    if (G.uTexA.value) return;
+    const plain = (of: (p: number[]) => number[]): THREE.DataArrayTexture => {
+      const t = new THREE.DataArrayTexture(new Uint8Array(BAKED.plain.flatMap(of)), 1, 1, LAYERS.length);
+      t.needsUpdate = true;
+      return t;
+    };
+    G.uTexA.value = plain((p) => p.slice(0, 4));
+    G.uTexB.value = plain(() => [128, 128, 0, 255]);
+    G.uTexC.value = plain((p) => [p[4], p[5], 0, 255]);
   }
 
   setQuality(q: QualityPreset): void {
     this.mirrors = q.samples >= 4;
-    this.air.steps = q.samples >= 4 ? 30 : 15;
+    this.fogSteps = q.samples >= 4 ? 30 : 15;
+    if (this.air) this.air.steps = this.fogSteps;
+    const order: Memory[] = ['little', 'half', 'full'];
+    if (order.indexOf(q.memory) > order.indexOf(this.memory)) {
+      this.memory = q.memory;
+      void this.grow();
+    }
   }
 
   prepare(camera: THREE.PerspectiveCamera, width: number, height: number, dt: number, layered: boolean): void {
@@ -165,7 +273,7 @@ export class SpireNine implements World {
   }
 
   fog(camera: THREE.PerspectiveCamera, depth: THREE.Texture, width: number, height: number): THREE.Texture {
-    const t = this.air.draw(camera, depth, width, height);
+    const t = this.air!.draw(camera, depth, width, height);
     G.uAirFog.value = t;
     G.uAirPx.value.set(1 / width, 1 / height);
     return t;
@@ -213,7 +321,7 @@ export class SpireNine implements World {
 
   /** The sky, kept as a cube for reflections. */
   private skyCube(sky: THREE.Object3D): void {
-    const cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const cube = new THREE.WebGLCubeRenderTarget(256, { ...lightFormat(this.renderer), generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cam = new THREE.CubeCamera(1, 2000, cube);
     const auto = this.renderer.autoClear;
     this.renderer.autoClear = true;
@@ -239,10 +347,9 @@ export class SpireNine implements World {
     cam.near = -b.max.z - 60;
     cam.far = -b.min.z + 5;
     cam.updateProjectionMatrix();
-    const size = Math.min(8192, this.renderer.capabilities.maxTextureSize);
-    const w = size, h = Math.min(size, Math.ceil((size * (cam.top - cam.bottom)) / (cam.right - cam.left) / 256) * 256);
+    const w = this.memory === 'little' ? SHADOW / 2 : SHADOW, h = Math.ceil((w * (cam.top - cam.bottom)) / (cam.right - cam.left) / 128) * 128;
     const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, format: THREE.RedFormat });
-    const d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+    const d = new THREE.DepthTexture(w, h, THREE.UnsignedShortType);
     d.compareFunction = THREE.LessEqualCompare;
     d.minFilter = d.magFilter = THREE.LinearFilter;
     rt.depthTexture = d;
@@ -255,10 +362,14 @@ export class SpireNine implements World {
     r.clear();
     r.render(s, cam);
     r.setRenderTarget(null);
+    // Nothing reads the colour it had to be drawn with: only the depth stays.
+    rt.depthTexture = null;
+    rt.dispose();
     // `add` took them out of the group.
     this.group.add(...list);
     G.uShadow.value = d;
     G.uShadowPx.value.set(1 / w, 1 / h);
+    G.uShadowR.value = SOFT * w;
     G.uShadowMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
   }
 }

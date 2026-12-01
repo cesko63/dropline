@@ -4,6 +4,8 @@ import { readLayout } from './input/bindings';
 import { Connection, type CloseReason } from './net/connection';
 import { lookFrom } from './render/look';
 import { highRangeWorks } from './render/pipeline';
+import { QUALITY } from './render/quality';
+import { createRenderer } from './render/scene';
 import { loadWorld } from './render/world/world';
 import { LoadoutStore } from './settings/loadout';
 import { SettingsStore, browserStorage } from './settings/settings';
@@ -91,7 +93,9 @@ async function boot(): Promise<void> {
   const seed = Number(params.get('seed')) || (Date.now() & 0x7fffffff);
   const settings = new SettingsStore(browserStorage());
   const loadout = new LoadoutStore(browserStorage());
-  const game = new Game(document.getElementById('view') as HTMLCanvasElement, world, map, {
+  const canvas = document.getElementById('view') as HTMLCanvasElement;
+  const renderer = createRenderer(canvas, shown === null);
+  const game = new Game(canvas, world, map, {
     seed,
     qa: params.has('qa'),
     startMeter: Math.max(0, Math.min(1, Number(params.get('meter')) || 0)),
@@ -101,7 +105,8 @@ async function boot(): Promise<void> {
     failFrame: fail === 'frame',
     perf: params.has('perf'),
     look: shown,
-    world: await loadWorld(map, shown),
+    renderer,
+    place: await loadWorld(renderer, map, shown, QUALITY[settings.value.graphics]),
   });
   where.map = map.name;
   where.seed = seed;
@@ -306,6 +311,7 @@ async function boot(): Promise<void> {
   const unlock = (): void => game.sfx.unlock();
   window.addEventListener('pointerdown', unlock, { once: true });
   window.addEventListener('keydown', unlock, { once: true });
+  game.compile();
   game.start();
   // After the start screen is up: one-time costs paid now rather than in the first fight.
   setTimeout(() => game.warmUp(), 0);

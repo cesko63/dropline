@@ -19,6 +19,8 @@ interface Item {
   level: number;
 }
 
+type Half = { isFloat16BufferAttribute?: boolean };
+
 const corner = new THREE.Vector3();
 const frustum = new THREE.Frustum();
 const vp = new THREE.Matrix4();
@@ -66,6 +68,8 @@ export class Batch {
           g.computeBoundingBox();
           box.union(g.boundingBox!);
           known.set(g, (id = mesh.addGeometry(g)));
+          // The batch makes its attributes from the first geometry's, but forgets which hold half floats.
+          for (const k in g.attributes) (mesh.geometry.attributes[k] as Half).isFloat16BufferAttribute = (g.attributes[k] as Half).isFloat16BufferAttribute;
         }
         return id;
       });

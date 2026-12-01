@@ -5,6 +5,8 @@ import type { Quality } from '../settings/settings';
  * a slow computer smooth by drawing fewer pixels.
  */
 
+export type Memory = 'full' | 'half' | 'little';
+
 export interface QualityPreset {
   /** The most screen pixels per CSS pixel the picture is drawn at. */
   maxPixelRatio: number;
@@ -14,12 +16,14 @@ export interface QualityPreset {
   samples: number;
   /** Contact shade where surfaces meet (`?look=new`). */
   contactShade: boolean;
+  /** How much graphics memory a map that draws itself may take: all it has, half-size surfaces, or as little as it can. */
+  memory: Memory;
 }
 
 export const QUALITY: Record<Quality, QualityPreset> = {
-  high: { maxPixelRatio: 2, shadowSize: 2048, samples: 4, contactShade: true },
-  medium: { maxPixelRatio: 1.25, shadowSize: 1024, samples: 2, contactShade: true },
-  low: { maxPixelRatio: 1, shadowSize: 0, samples: 0, contactShade: false },
+  high: { maxPixelRatio: 2, shadowSize: 2048, samples: 4, contactShade: true, memory: 'full' },
+  medium: { maxPixelRatio: 1.25, shadowSize: 1024, samples: 2, contactShade: true, memory: 'half' },
+  low: { maxPixelRatio: 1, shadowSize: 0, samples: 0, contactShade: false, memory: 'little' },
 };
 
 /** Seconds of frames averaged before each decision. */

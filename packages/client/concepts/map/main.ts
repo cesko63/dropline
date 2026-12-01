@@ -39,16 +39,10 @@ let world: SpireNine;
 async function load(): Promise<void> {
   setLoad(0.05, 'Building the district');
   await breathe();
-  world = (await loadSpireNine(map))(renderer) as SpireNine;
+  world = (await loadSpireNine(renderer, map, QUALITY.high)) as SpireNine;
   scene.add(world.group);
   post.setWorld(world);
   post.setQuality(QUALITY.high);
-  while (world.progress < 1) {
-    world.work();
-    renderer.getContext().finish();
-    setLoad(0.35 + 0.63 * world.progress, `Tracing light  ${Math.round(world.progress * 100)}%`);
-    await breathe();
-  }
   setLoad(1, 'Ready');
   (window as unknown as Record<string, unknown>).mapConcept = { renderer, scene, camera, post, world, go, frame, aim: (f: [number, number, number], t: [number, number, number], fov = 62) => { state.fly = true; aim({ name: '', note: '', from: f, to: t, fov }); }, set: (k: string, v: unknown) => ((state as unknown as Record<string, unknown>)[k] = v) };
   document.body.classList.add('ready');

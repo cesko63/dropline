@@ -12,16 +12,18 @@ export const G = {
   uShadow: { value: null as THREE.Texture | null },
   uShadowMat: { value: new THREE.Matrix4() },
   uShadowPx: { value: new THREE.Vector2(1, 1) },
-  uGiR: { value: null as THREE.Texture | null },
-  uGiG: { value: null as THREE.Texture | null },
-  uGiB: { value: null as THREE.Texture | null },
-  uGiA: { value: null as THREE.Texture | null },
+  /** How far the shadow's edge is blurred, in texels: about 7 cm. */
+  uShadowR: { value: 1 },
+  /** The bounced light (`light.ts`): how much of each colour, and from where with the open sky. */
+  uGiL: { value: null as THREE.Texture | null },
+  uGiD: { value: null as THREE.Texture | null },
   uGiOrg: { value: new THREE.Vector3() },
   uGiDim: { value: new THREE.Vector3(1, 1, 1) },
   uGiOn: { value: 0 },
   uEnv: { value: null as THREE.Texture | null },
   uTexA: { value: null as THREE.Texture | null },
   uTexB: { value: null as THREE.Texture | null },
+  uTexC: { value: null as THREE.Texture | null },
   uRefl: { value: null as THREE.Texture | null },
   uReflMat: { value: new THREE.Matrix4() },
   uReflOn: { value: 1 },
@@ -76,8 +78,8 @@ vec3 skyBase(vec3 d){
 
 export const LIGHT_UNIFORMS = /* glsl */ `
 uniform float uTime; uniform vec3 uSun; uniform vec3 uSunCol;
-uniform highp sampler2DShadow uShadow; uniform mat4 uShadowMat; uniform vec2 uShadowPx;
-uniform highp sampler3D uGiR; uniform highp sampler3D uGiG; uniform highp sampler3D uGiB; uniform highp sampler3D uGiA;
+uniform highp sampler2DShadow uShadow; uniform mat4 uShadowMat; uniform vec2 uShadowPx; uniform float uShadowR;
+uniform highp sampler3D uGiL; uniform highp sampler3D uGiD;
 uniform vec3 uGiOrg; uniform vec3 uGiDim; uniform float uGiOn;
 uniform samplerCube uEnv;
 uniform float uClip;
@@ -110,7 +112,7 @@ float shadowAt(vec3 p, vec3 n, vec2 frag, int taps){
   if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.)))) return 1.;
   q.z-=.0007; float s=0.; float an=ign(frag)*6.2832;
   for(int i=0;i<taps;i++){
-    float r=sqrt((float(i)+.5)/float(taps))*2.3; float t=float(i)*2.39996+an;
+    float r=sqrt((float(i)+.5)/float(taps))*uShadowR; float t=float(i)*2.39996+an;
     s+=texture(uShadow,vec3(q.xy+vec2(cos(t),sin(t))*r*uShadowPx,q.z));
   }
   return s/float(taps);
@@ -121,18 +123,23 @@ float gm(vec4 s, vec3 n){
   return R*(a+(1.-a)*(p+1.)*pow(max(q,1e-4),p));
 }
 vec3 giUv(vec3 p){ return (p-uGiOrg+.25)/uGiDim; }
+vec3 giClamp(vec3 uv){ return clamp(uv,.5/uGiDim,1.-.5/uGiDim); }
+vec4 giTier(vec3 uv, float n){ return texture(uGiD,vec3(uv.x,(uv.y+n)/3.,uv.z)); }
+// x = share of open sky (not yet over y), y = how much of it is open air
+vec2 giOpen(vec3 uv){ return giTier(uv,2.).zw; }
 // irr = diffuse light / pi, rad = light arriving from direction r, vis = share of open sky
 void gi(vec3 p, vec3 n, vec3 r, out vec3 irr, out vec3 rad, out float vis){
   vec3 hemi=mix(vec3(.16,.14,.15),vec3(.24,.40,.62),n.y*.5+.5)+vec3(.35,.18,.09)*max(dot(n,normalize(vec3(uSun.x,0.,uSun.z))),0.)*.6+vec3(.30,.03,.06)*max(-n.z,0.)*.5;
   vec3 uv=giUv(p);
   vec2 o=max(abs(uv.xz-.5)-.485,0.)*uGiDim.xz; float out1=uGiOn>.5?sat((o.x+o.y)/6.):1.;
   if(out1>=1.){ irr=hemi; rad=hemi; vis=1.; return; }
-  uv=clamp(uv,.5/uGiDim,1.-.5/uGiDim);
-  vec4 a=texture(uGiA,uv); float w=1./max(a.x,.02);
-  vec4 R=texture(uGiR,uv)*w,Gg=texture(uGiG,uv)*w,B=texture(uGiB,uv)*w;
+  uv=giClamp(uv);
+  vec4 t0=giTier(uv,0.),t1=giTier(uv,1.),a=giTier(uv,2.); float w=1./max(a.w,.02);
+  vec3 l=texture(uGiL,uv).rgb*w;
+  vec4 R=l.r*vec4(1.,t0.xyz*w*2.-1.),Gg=l.g*vec4(1.,vec3(t0.w,t1.xy)*w*2.-1.),B=l.b*vec4(1.,vec3(t1.zw,a.x)*w*2.-1.);
   irr=vec3(gm(R,n),gm(Gg,n),gm(B,n));
   rad=max(vec3(R.x,Gg.x,B.x)+2.4*vec3(dot(R.yzw,r),dot(Gg.yzw,r),dot(B.yzw,r)),0.)+.15*vec3(R.x,Gg.x,B.x);
-  vis=a.y*w;
+  vis=a.z*w;
   irr=mix(irr,hemi,out1); rad=mix(rad,hemi,out1); vis=mix(vis,1.,out1);
 }
 vec3 envBrdf(vec3 f0, float ro, float nv){

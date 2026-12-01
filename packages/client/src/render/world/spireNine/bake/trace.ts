@@ -1,107 +1,15 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { G, NOISE, SKY, SUN_DIR } from './glsl';
+import { G, NOISE, SKY } from '../glsl';
+import { ORG, PD, VD, VOX, type Lamp } from '../light';
+import type { Voxels } from './voxels';
 
 /**
- * Bounced light. The map's boxes are put into a 0.5 m voxel grid;
- * a 1 m grid of probes then traces rays through it on the GPU (sky, sun on
- * surfaces, glowing surfaces, every lamp) and keeps the result as volume
- * textures, which surfaces and fog read. Baked once, behind the load screen.
+ * Bounced light, traced on the GPU by `pnpm bake:spire-nine`: a 1 m grid of
+ * probes sends rays through the voxels (sky, sun on surfaces, glowing surfaces,
+ * every lamp) and keeps what comes back.
  */
-export interface Lamp {
-  p: [number, number, number];
-  /** Radiant intensity, linear rgb. */
-  c: [number, number, number];
-  range: number;
-  /** Optional aim and cosine of the cone's half angle. */
-  d?: [number, number, number];
-  cone?: number;
-}
-
-const VOX = 0.5;
-const ORG = [-70, -2, -90] as const;
-const VD = [280, 72, 360] as const;
-const PD = [140, 36, 180] as const;
-
-export class Voxels {
-  alb = new Uint8Array(VD[0] * VD[1] * VD[2] * 4);
-  emi = new Uint8Array(VD[0] * VD[1] * VD[2] * 4);
-  private at(i: number, j: number, k: number): number {
-    return (i + VD[0] * (j + VD[1] * k)) * 4;
-  }
-  /** Oriented box: centre, half size, rotation. Emission is radiance, linear rgb. */
-  box(c: THREE.Vector3, h: THREE.Vector3, q: THREE.Quaternion | null, rgb: [number, number, number], glow?: [number, number, number]): void {
-    const r = q ? Math.hypot(h.x, h.y, h.z) : 0;
-    const ex = q ? new THREE.Vector3(r, r, r) : h;
-    const lo = [0, 1, 2].map((a) => Math.max(0, Math.floor((c.getComponent(a) - ex.getComponent(a) - ORG[a]) / VOX - 0.5)));
-    const hi = [0, 1, 2].map((a) => Math.min(VD[a] - 1, Math.ceil((c.getComponent(a) + ex.getComponent(a) - ORG[a]) / VOX + 0.5)));
-    const inv = q ? q.clone().invert() : null;
-    const p = new THREE.Vector3();
-    const hx = Math.max(h.x, 0.251), hy = Math.max(h.y, 0.251), hz = Math.max(h.z, 0.251);
-    for (let k = lo[2]; k <= hi[2]; k++) for (let j = lo[1]; j <= hi[1]; j++) for (let i = lo[0]; i <= hi[0]; i++) {
-      p.set(ORG[0] + (i + 0.5) * VOX - c.x, ORG[1] + (j + 0.5) * VOX - c.y, ORG[2] + (k + 0.5) * VOX - c.z);
-      if (inv) p.applyQuaternion(inv);
-      if (Math.abs(p.x) >= hx || Math.abs(p.y) >= hy || Math.abs(p.z) >= hz) continue;
-      const o = this.at(i, j, k);
-      this.alb[o] = rgb[0] * 255;
-      this.alb[o + 1] = rgb[1] * 255;
-      this.alb[o + 2] = rgb[2] * 255;
-      this.alb[o + 3] = 255;
-      if (glow) for (let a = 0; a < 3; a++) this.emi[o + a] = Math.min(255, Math.sqrt(glow[a] / 8) * 255);
-    }
-  }
-  /** Which surface voxels the sun reaches. */
-  sunlight(): void {
-    const s = SUN_DIR;
-    const step = [Math.sign(s.x), Math.sign(s.y), Math.sign(s.z)];
-    const inv = [1 / Math.abs(s.x), 1 / Math.abs(s.y), 1 / Math.abs(s.z)];
-    const A = this.alb;
-    for (let k = 1; k < VD[2] - 1; k++) for (let j = 1; j < VD[1] - 1; j++) for (let i = 1; i < VD[0] - 1; i++) {
-      const o = this.at(i, j, k);
-      if (!A[o + 3]) continue;
-      // Only voxels with an open side toward the sun.
-      const open = !A[this.at(i + step[0], j, k) + 3] || !A[this.at(i, j + 1, k) + 3] || !A[this.at(i, j, k + step[2]) + 3];
-      if (!open) continue;
-      let x = i, y = j, z = k;
-      const t = [0.5 * inv[0], 0.5 * inv[1], 0.5 * inv[2]];
-      let hit = false;
-      let first = true;
-      for (let n = 0; n < 260; n++) {
-        if (t[0] < t[1] && t[0] < t[2]) {
-          x += step[0];
-          t[0] += inv[0];
-        } else if (t[1] < t[2]) {
-          y += step[1];
-          t[1] += inv[1];
-        } else {
-          z += step[2];
-          t[2] += inv[2];
-        }
-        if (x < 0 || y < 0 || z < 0 || x >= VD[0] || y >= VD[1] || z >= VD[2]) break;
-        if (A[this.at(x, y, z) + 3]) {
-          if (first && n < 2) continue;
-          hit = true;
-          break;
-        }
-        first = false;
-      }
-      if (!hit) this.emi[o + 3] = 255;
-    }
-  }
-  textures(): [THREE.Data3DTexture, THREE.Data3DTexture] {
-    return [this.alb, this.emi].map((d) => {
-      const t = new THREE.Data3DTexture(d, VD[0], VD[1], VD[2]);
-      t.format = THREE.RGBAFormat;
-      t.type = THREE.UnsignedByteType;
-      t.minFilter = t.magFilter = THREE.NearestFilter;
-      t.unpackAlignment = 4;
-      t.needsUpdate = true;
-      return t;
-    }) as [THREE.Data3DTexture, THREE.Data3DTexture];
-  }
-}
-
-const FRAG = /* glsl */ `
+export const FRAG = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler3D;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 uniform sampler3D uAlb; uniform sampler3D uEmi;
@@ -164,6 +72,8 @@ void main(){
 }`;
 
 const MAX_PER_SLICE = 220;
+/** Rounds and rays for each stage: direct, then bounces. Four times what the approved pictures had: less grain, and it packs better. */
+export const PLAN: [rounds: number, rays: number][] = [[24, 32], [32, 40], [104, 48]];
 
 export class GiBake {
   private a: THREE.WebGL3DRenderTarget;
@@ -173,9 +83,10 @@ export class GiBake {
   private slice = 0;
   private round = 0;
   private stage = 0;
-  /** Rounds and rays for each stage: direct, then bounces. */
-  private plan: [rounds: number, rays: number][] = [[6, 32], [8, 40], [26, 48]];
+  private readonly plan = PLAN;
   done = false;
+  /** Light and direction of red, green and blue, and (open, sky). */
+  result: THREE.WebGL3DRenderTarget | null = null;
 
   constructor(private renderer: THREE.WebGLRenderer, vox: Voxels, lamps: Lamp[]) {
     const mk = (): THREE.WebGL3DRenderTarget => {
@@ -226,15 +137,14 @@ export class GiBake {
       blendDst: THREE.OneMinusConstantAlphaFactor,
     });
     this.quad = new FullScreenQuad(this.mat);
-    G.uGiOrg.value.set(...ORG);
-    G.uGiDim.value.set(...PD);
   }
 
   get progress(): number {
+    if (this.done) return 1;
     const total = this.plan.reduce((s, p) => s + p[0] * p[1], 0);
     let n = 0;
     for (let i = 0; i < this.stage; i++) n += this.plan[i][0] * this.plan[i][1];
-    if (!this.done) n += (this.round + this.slice / PD[2]) * this.plan[this.stage][1];
+    n += (this.round + this.slice / PD[2]) * this.plan[this.stage][1];
     return n / total;
   }
 
@@ -265,7 +175,7 @@ export class GiBake {
         this.slice = 0;
         if (++this.round === rounds) {
           this.round = 0;
-          this.publish(write);
+          this.result = write;
           if (++this.stage === this.plan.length) {
             this.done = true;
             this.stage--;
@@ -275,12 +185,5 @@ export class GiBake {
     }
     r.autoClear = auto;
     r.setRenderTarget(keep);
-  }
-  private publish(rt: THREE.WebGL3DRenderTarget): void {
-    G.uGiR.value = rt.textures[0];
-    G.uGiG.value = rt.textures[1];
-    G.uGiB.value = rt.textures[2];
-    G.uGiA.value = rt.textures[3];
-    G.uGiOn.value = 1;
   }
 }

@@ -14,9 +14,6 @@ export interface World {
   readonly env: Partial<MapEnv>;
   /** Brightens the finished picture, on top of the look's own exposure. */
   readonly exposure: number;
-  /** Work left to do behind the start screen, 0 to 1. Each `work` call does a little. */
-  readonly progress: number;
-  work(): void;
   setQuality(q: QualityPreset): void;
   /** Before a frame: what to draw of it from here, and its reflection. */
   prepare(camera: THREE.PerspectiveCamera, width: number, height: number, dt: number, layered: boolean): void;
@@ -26,11 +23,9 @@ export interface World {
   seeThrough(shade: THREE.Texture | null, amount: number): void;
 }
 
-export type WorldMaker = (renderer: THREE.WebGLRenderer) => World;
-
 /** The world for a map in a look, loaded only when there is one. */
-export async function loadWorld(map: MapData, look: Look | null): Promise<WorldMaker | null> {
+export async function loadWorld(renderer: THREE.WebGLRenderer, map: MapData, look: Look | null, quality: QualityPreset): Promise<World | null> {
   if (look?.id !== 'new' || map.name !== 'spire-nine') return null;
   const { loadSpireNine } = await import('./spireNine');
-  return loadSpireNine(map);
+  return loadSpireNine(renderer, map, quality);
 }

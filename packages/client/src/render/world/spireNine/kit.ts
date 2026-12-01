@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Mesher, breadthOf, lin, rng, type Mat, type V3 } from './build';
 import { LEVELS, MIRROR_LEVEL, blockOf, type Block } from './blocks';
-import { Voxels, type Lamp } from './gi';
+import type { Lamp, VoxSink } from './light';
 import { L } from './textures';
 import { mat } from './build';
 
@@ -100,9 +100,9 @@ export class Quads {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     if (this.facing) {
       g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 4, true));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('uv', halves(uv, 2));
     }
-    for (const k in ex) g.setAttribute(k, new THREE.Float32BufferAttribute(ex[k], this.ex[k].n));
+    for (const k in ex) g.setAttribute(k, halves(ex[k], this.ex[k].n));
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
     return g;
   }
@@ -118,20 +118,52 @@ export class Quads {
   }
 }
 
-/** Painted once into one big picture; every sign and decal is a window into it. */
+/** Numbers that need no more than half precision: colours, sizes, seeds. */
+function halves(d: number[], n: number): THREE.BufferAttribute {
+  return new THREE.Float16BufferAttribute(Uint16Array.from(d, THREE.DataUtils.toHalfFloat), n);
+}
+
+/** Every sign of the picture: where it is and how big, in pixels from the top left. */
+export type SignTable = Record<string, [x: number, y: number, w: number, h: number]>;
+
+/**
+ * One big picture that every sign and decal is a window into. Painted on the
+ * spot, or with a table of where everything is in the picture painted ahead.
+ */
 export class Atlas {
-  canvas = document.createElement('canvas');
-  private g: CanvasRenderingContext2D;
-  readonly tops: number[] = new Array(256).fill(0);
-  private known = new Map<string, [number, number, number, number]>();
-  readonly size = 4096;
-  constructor() {
-    this.canvas.width = this.canvas.height = this.size;
+  static readonly W = 4096;
+  static readonly H = 3584;
+  readonly canvas: HTMLCanvasElement | null = null;
+  private readonly g: CanvasRenderingContext2D | null = null;
+  readonly tops: number[] = new Array(Atlas.W / 16).fill(0);
+  private readonly known = new Map<string, [number, number, number, number]>();
+  /** What was painted. */
+  readonly table: SignTable = {};
+  /** Signs asked for that the table does not have: it is out of date. */
+  missing = 0;
+  constructor(private readonly ahead: SignTable | null = null) {
+    if (ahead) return;
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = Atlas.W;
+    this.canvas.height = Atlas.H;
     this.g = this.canvas.getContext('2d', { willReadFrequently: false })!;
+  }
+  /** Size of a sign in the table, when there is one. */
+  size(key: string): { w: number; h: number } | null {
+    const t = this.ahead?.[key];
+    return t ? { w: t[2], h: t[3] } : null;
   }
   add(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): [number, number, number, number] {
     const k = this.known.get(key);
     if (k) return k;
+    const at = this.ahead?.[key];
+    if (!at && this.ahead) this.missing++;
+    if (at || !this.g) {
+      const r = at ? this.window(...at) : this.window(0, 0, 1, 1);
+      this.known.set(key, r);
+      return r;
+    }
+    const whole = [w, h] as const;
     w = Math.ceil(w);
     h = Math.ceil(h);
     // Lowest spot that fits, over 16 px columns.
@@ -142,7 +174,7 @@ export class Atlas {
       for (let q = c; q < c + nc && t < top; q++) t = Math.max(t, this.tops[q]);
       if (t < top) [best, top] = [c, t];
     }
-    if (best < 0 || top + h + 4 > this.size) throw new Error(`sign atlas is full at ${key}`);
+    if (best < 0 || top + h + 4 > Atlas.H) throw new Error(`sign atlas is full at ${key}`);
     for (let q = best; q < best + nc; q++) this.tops[q] = top + h + 8;
     const sh = { x: best * 16 + 4, y: top + 4 };
     this.g.save();
@@ -152,17 +184,13 @@ export class Atlas {
     this.g.clip();
     draw(this.g, w, h);
     this.g.restore();
-    const s = this.size;
-    const r: [number, number, number, number] = [sh.x / s, 1 - (sh.y + h) / s, (sh.x + w) / s, 1 - sh.y / s];
+    this.table[key] = [sh.x, sh.y, ...whole];
+    const r = this.window(...this.table[key]);
     this.known.set(key, r);
     return r;
   }
-  texture(anisotropy: number): THREE.Texture {
-    const t = new THREE.CanvasTexture(this.canvas);
-    t.anisotropy = anisotropy;
-    t.generateMipmaps = true;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    return t;
+  private window(x: number, y: number, w: number, h: number): [number, number, number, number] {
+    return [x / Atlas.W, 1 - (y + Math.ceil(h)) / Atlas.H, (x + Math.ceil(w)) / Atlas.W, 1 - y / Atlas.H];
   }
 }
 
@@ -184,9 +212,8 @@ export interface SignOpts {
 export class Kit {
   m = new Mesher();
   ground = new Mesher();
-  vox = new Voxels();
   lamps: Lamp[] = [];
-  atlas = new Atlas();
+  readonly atlas: Atlas;
   glow = new Quads({ aGlow: 4 }, false);
   win = new Quads({ aWin: 4, aTint: 3 });
   decals = new Quads({ aSign: 4 });
@@ -204,6 +231,11 @@ export class Kit {
   pts: { p: number[]; a: number[]; t: number[] } = { p: [], a: [], t: [] };
   r = rng(90210);
   private seed = 1;
+
+  /** `signs` are those painted ahead; `vox` is what the light is traced through, when it is. */
+  constructor(signs: SignTable | null = null, public vox: VoxSink = { box() {} }) {
+    this.atlas = new Atlas(signs);
+  }
 
   // ---- helpers on the current placement
 
@@ -355,10 +387,9 @@ export class Kit {
     const px = Math.min(o.px ?? 120, 116);
     const pad = (o.pad ?? 0.22) * px;
     const font = `${o.weight ?? 700} ${px}px ${o.font ?? '"Barlow Condensed"'}, "Arial Narrow", sans-serif`;
-    const g = document.createElement('canvas').getContext('2d')!;
-    g.font = font;
-    (g as unknown as { letterSpacing: string }).letterSpacing = o.spacing ?? '0px';
     const key = JSON.stringify([words, o]);
+    const ahead = this.atlas.size(key);
+    if (ahead) return { uv: this.atlas.add(key, ahead.w, ahead.h, () => {}), ratio: ahead.w / ahead.h };
     if (o.vertical) {
       const ch = [...words];
       const w = px * 0.75 + pad * 2, h = ch.length * px * 0.92 + pad * 2;
@@ -371,6 +402,9 @@ export class Kit {
       });
       return { uv, ratio: w / h };
     }
+    const g = document.createElement('canvas').getContext('2d')!;
+    g.font = font;
+    (g as unknown as { letterSpacing: string }).letterSpacing = o.spacing ?? '0px';
     const tw = g.measureText(words).width;
     const aw = o.arrow ? px * 0.9 : 0;
     const w = tw + pad * 2 + aw, h = px * (o.sub ? 1.5 : 1.05) + pad;

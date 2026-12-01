@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LAYERS } from './textures';
+import { material } from './material';
 import { AIR, LIGHT, LIGHT_UNIFORMS, NOISE, SKY, uniforms } from './glsl';
 
 /** The map's materials. They light themselves from the baked light, the sun's fixed shadow and the sky; the scene's own lights do not reach them yet. */
@@ -11,8 +12,8 @@ const N = LAYERS.length;
 
 /** All solid surfaces: world-mapped textures, grime, rain, machine veins, moss. */
 export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    defines: ground ? { GROUND: 1 } : {},
+  return material({
+    defines: ground ? { GROUND: 1 } : { USE_BATCHING: 1 },
     uniforms: uniforms(),
     vertexShader: /* glsl */ `
       attribute vec4 aCol; attribute vec4 aMat;
@@ -26,7 +27,7 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
         w=modelMatrix*w; vP=w.xyz; vN=mat3(modelMatrix)*n; vC=aCol.rgb*aCol.rgb; vM=aMat; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
       ${LIGHT_UNIFORMS}
-      uniform mediump sampler2DArray uTexA; uniform mediump sampler2DArray uTexB;
+      uniform mediump sampler2DArray uTexA; uniform mediump sampler2DArray uTexB; uniform mediump sampler2DArray uTexC;
       uniform sampler2D uRefl; uniform mat4 uReflMat; uniform float uReflOn; uniform float uWet;
       varying vec3 vP; varying vec3 vN; varying vec3 vC; flat varying vec4 vM;
       const float CELL[${N}]=float[${N}](${cells});
@@ -41,11 +42,11 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
         int l=int(vM.x+.5); float inv=1./CELL[l]; float weather=vM.z/128.;
         vec3 w=pow(abs(Ng),vec3(8.)); w/=w.x+w.y+w.z;
         vec3 q=vP*inv; vec3 dx=dFdx(q), dy=dFdy(q);
-        vec4 A=vec4(0.),B=vec4(0.); vec3 slope=vec3(0.);
-        if(w.x>.04){ vec2 u=q.zy; vec4 a=textureGrad(uTexA,vec3(u,float(l)),dx.zy,dy.zy),b=textureGrad(uTexB,vec3(u,float(l)),dx.zy,dy.zy); A+=a*w.x; B+=b*w.x; slope+=w.x*vec3(0.,b.y*2.-1.,b.x*2.-1.); }
-        if(w.y>.04){ vec2 u=q.xz; vec4 a=textureGrad(uTexA,vec3(u,float(l)),dx.xz,dy.xz),b=textureGrad(uTexB,vec3(u,float(l)),dx.xz,dy.xz); A+=a*w.y; B+=b*w.y; slope+=w.y*vec3(b.x*2.-1.,0.,b.y*2.-1.); }
-        if(w.z>.04){ vec2 u=q.xy; vec4 a=textureGrad(uTexA,vec3(u,float(l)),dx.xy,dy.xy),b=textureGrad(uTexB,vec3(u,float(l)),dx.xy,dy.xy); A+=a*w.z; B+=b*w.z; slope+=w.z*vec3(b.x*2.-1.,b.y*2.-1.,0.); }
-        vec3 tex=A.rgb*A.rgb; float hgt=A.a, ro=B.z, mk=B.w;
+        vec4 A=vec4(0.); vec2 C=vec2(0.); vec3 slope=vec3(0.);
+        if(w.x>.04){ vec2 u=q.zy; vec3 ul=vec3(u,float(l)); A+=textureGrad(uTexA,ul,dx.zy,dy.zy)*w.x; C+=textureGrad(uTexC,ul,dx.zy,dy.zy).rg*w.x; vec2 b=textureGrad(uTexB,ul,dx.zy,dy.zy).rg; slope+=w.x*vec3(0.,b.y*2.-1.,b.x*2.-1.); }
+        if(w.y>.04){ vec2 u=q.xz; vec3 ul=vec3(u,float(l)); A+=textureGrad(uTexA,ul,dx.xz,dy.xz)*w.y; C+=textureGrad(uTexC,ul,dx.xz,dy.xz).rg*w.y; vec2 b=textureGrad(uTexB,ul,dx.xz,dy.xz).rg; slope+=w.y*vec3(b.x*2.-1.,0.,b.y*2.-1.); }
+        if(w.z>.04){ vec2 u=q.xy; vec3 ul=vec3(u,float(l)); A+=textureGrad(uTexA,ul,dx.xy,dy.xy)*w.z; C+=textureGrad(uTexC,ul,dx.xy,dy.xy).rg*w.z; vec2 b=textureGrad(uTexB,ul,dx.xy,dy.xy).rg; slope+=w.z*vec3(b.x*2.-1.,b.y*2.-1.,0.); }
+        vec3 tex=A.rgb*A.rgb; float hgt=A.a, ro=C.x, mk=C.y;
         float macro=fbm2(vP.xz*.21+vP.y*.17,4), macro2=vn2(vP.zx*.9+vP.y*1.3);
         tex*=.78+.44*macro;
         vec3 alb=mix(tex,tex*vC,mk); float me=mix(MB[l],MM[l],mk); ro=clamp(ro*vM.y/128.,.05,1.);
@@ -78,13 +79,14 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
         // soft moss and dust in the south, where things still grow
         float south=smoothstep(-6.,18.,vP.z+(macro-.5)*18.);
         float up=smoothstep(.55,.92,Ng.y);
+        vec2 ga=uGiOn>.5?giOpen(giClamp(giUv(vP+Ng*.7))):vec2(1.);
         float moss=south*weather*smoothstep(.60,.72,fbm2(vP.xz*1.1+vP.y*.8+4.,4)+.16*(up-.5)+.14*splash)*step(.01,up+splash+.25*step(4.,vP.y))*(l==2||l==8?.12:1.)*(l==3?.5:1.);
-        moss*=.55*smoothstep(.35,.8,uGiOn>.5?sat(texture(uGiA,clamp(giUv(vP+Ng*.7),.5/uGiDim,1.-.5/uGiDim)).y*2.):1.); if(l==9||l==5||l==17||l==14) moss*=.15;
+        moss*=.55*smoothstep(.35,.8,uGiOn>.5?sat(ga.x*2.):1.); if(l==9||l==5||l==17||l==14) moss*=.15;
         alb=mix(alb,vec3(.085,.125,.030)*(.7+.8*macro2),moss*.65); ro=mix(ro,.95,moss*.7); me*=1.-moss;
 
         vec3 Nn=normalize(Ng+slope*(l==1||l==0?.6:1.)*(1.-.35*moss));
         // rain: damp everywhere the sky reaches, puddles where the ground dips
-        vec3 gu=clamp(giUv(vP+Ng*.7),.5/uGiDim,1.-.5/uGiDim); vec4 ga=texture(uGiA,gu); float vis=uGiOn>.5?sat(ga.y/max(ga.x,.02)*1.7):1.;
+        float vis=uGiOn>.5?sat(ga.x/max(ga.y,.02)*1.7):1.;
         float wet=uWet*smoothstep(.05,.40,vis);
         float damp=wet*(.30+.70*up)*(.55+.45*smoothstep(.3,.6,macro));
         alb*=1.-.42*damp*(1.-me); ro=mix(ro,ro*.55,damp*.85);
@@ -129,7 +131,7 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
 
 /** Plain glow: vertex colour holds the light, alpha a flicker seed (0 = steady). */
 export function glowMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     vertexShader: /* glsl */ `attribute vec4 aGlow; varying vec3 vP; varying vec4 vG; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vG=aGlow; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
@@ -141,7 +143,7 @@ export function glowMaterial(): THREE.ShaderMaterial {
 
 /** Windows with a room behind each one. aWin: width, height (m), seed, share of rooms lit. */
 export function windowMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     vertexShader: /* glsl */ `
       attribute vec4 aWin; attribute vec3 aTint; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vW; flat varying vec3 vT;
@@ -196,7 +198,7 @@ export function windowMaterial(): THREE.ShaderMaterial {
 
 /** Painted or printed pictures from the sign atlas: lit by the world, or glowing. */
 export function signMaterial(kind: 'decal' | 'neon'): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     transparent: true,
     depthWrite: false,
@@ -223,7 +225,7 @@ export function signMaterial(kind: 'decal' | 'neon'): THREE.ShaderMaterial {
 
 /** Screens and holograms: moving pictures made in the shader. aHolo: colour, kind + seed. */
 export function holoMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     transparent: true,
     depthWrite: false,
@@ -251,7 +253,7 @@ export function holoMaterial(): THREE.ShaderMaterial {
 
 /** Clear glass sheets: reflection plus a thin tint. */
 export function glassMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     transparent: true,
     depthWrite: false,
@@ -281,7 +283,7 @@ export function glassMaterial(): THREE.ShaderMaterial {
 
 /** Leaves: bent cards lit through, swaying. aLeaf: rgb, phase. */
 export function leafMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
@@ -307,7 +309,7 @@ export function leafMaterial(): THREE.ShaderMaterial {
 
 /** Far buildings: one box each, windows drawn by the shader. aTow: height, seed, lit share, side (1 south, -1 north). */
 export function towerMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     vertexShader: /* glsl */ `attribute vec4 aTow; varying vec3 vP; varying vec3 vN; flat varying vec4 vT; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vT=aTow; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
@@ -345,7 +347,7 @@ export function towerMaterial(): THREE.ShaderMaterial {
 
 /** Soft additive cones: lamps, searchlights. uv.y = along, aCone: colour, strength. */
 export function coneMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     transparent: true,
     depthWrite: false,
@@ -360,7 +362,7 @@ export function coneMaterial(): THREE.ShaderMaterial {
 
 /** Drifting points: embers, dust, sparks. aPt: size, speed, phase, kind. */
 export function pointMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms({ uPx: { value: 900 } }),
     transparent: true,
     depthWrite: false,
@@ -381,7 +383,7 @@ export function pointMaterial(): THREE.ShaderMaterial {
 /** Smoke columns and steam: billboards with rolling noise. aPuff: size xy, seed, kind (0 smoke, 1 steam, 2 crimson smoke,
  * 3 crimson steam). Steam stands where pilots fight, so it is thin enough to see one through. */
 export function smokeMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     transparent: true,
     depthWrite: false,
@@ -406,7 +408,7 @@ export function smokeMaterial(): THREE.ShaderMaterial {
 
 /** The sky dome: clouds, the wound over the harvester, the moon and the orbital ring. */
 export function skyMaterial(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
+  return material({
     uniforms: uniforms(),
     side: THREE.BackSide,
     depthWrite: false,

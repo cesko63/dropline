@@ -50,9 +50,9 @@ import { Ragdolls } from './render/pilot/ragdoll';
 import { AutoResolution, QUALITY } from './render/quality';
 import { undoToneCurve, type Look } from './render/look';
 import { Pipeline } from './render/pipeline';
-import { createEnvironment, createRenderer, type Environment } from './render/scene';
+import { createEnvironment, type Environment } from './render/scene';
 import { Viewmodel } from './render/viewmodel';
-import type { World, WorldMaker } from './render/world/world';
+import type { World } from './render/world/world';
 import type { LoadoutStore } from './settings/loadout';
 import { verticalFov, type Settings, type SettingsStore } from './settings/settings';
 import { Coach, DEATH_TIPS, deathTipKey } from './ui/coach';
@@ -112,7 +112,8 @@ export interface GameOptions {
   /** Draw in high range with this look (`?look=new`, see render/look.ts); null draws straight to the screen. */
   look?: Look | null;
   /** Makes the map that draws itself, where there is one for the look. */
-  world?: WorldMaker | null;
+  place?: World | null;
+  renderer: THREE.WebGLRenderer;
 }
 
 /** How far the aim slowdown reaches around an enemy's chest, meters, and how far away it still works. */
@@ -224,7 +225,7 @@ export class Game {
     options: GameOptions,
   ) {
     const look = options.look ?? null;
-    this.renderer = createRenderer(canvas, look === null);
+    this.renderer = options.renderer;
     this.pipeline = look && new Pipeline(this.renderer, look);
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
@@ -234,7 +235,7 @@ export class Game {
     this.perf = options.perf ? { time: 0, frames: 0, work: 0, worst: 0 } : null;
     // Draw calls are counted over the whole frame (the world, its shadows and the arms), not per render.
     this.renderer.info.autoReset = false;
-    this.place = (this.pipeline && options.world?.(this.renderer)) ?? null;
+    this.place = options.place ?? null;
     this.env = createEnvironment(this.scene, map.env && { ...map.env, ...look?.env, ...this.place?.env }, look?.sky);
     // The fog's colour is the one to see at the end: here it still goes through the tone curve.
     if (look) undoToneCurve(this.scene.fog!.color, look.graded ? look.exposure * 0.55 : look.exposure);
@@ -616,9 +617,8 @@ export class Game {
   /**
    * One-time work done behind the start screen, so the first time play meets
    * it does not hitch: the bots' route finder (all of them plan their first
-   * route on the first tick), the physics of a body (the first one costs
-   * about 30 ms), every mech frame's model in both finishes, and the shaders
-   * of everything drawn, the mechs waiting out of sight included.
+   * route on the first tick) and the physics of a body (the first one costs
+   * about 30 ms).
    */
   warmUp(): void {
     const nav = buildNav(this.map, this.world);
@@ -636,6 +636,14 @@ export class Game {
     for (let i = 0; i < 30; i++) this.ragdolls.update(1 / 60);
     this.ragdolls.clear();
     dummy.dispose();
+  }
+
+  /**
+   * Has the card start on the shaders of everything drawn, the mechs waiting out of
+   * sight included (so every mech frame's model in both finishes is made here). Before
+   * the first frame: it works on several at a time, where a frame asks for one after another.
+   */
+  compile(): void {
     for (const F of FRAME_LIST) for (const team of [0, 1]) mechKit(F, team);
     const hidden = this.mechAvatars.filter((a) => !a.root.visible);
     for (const a of hidden) a.root.visible = true;
@@ -834,8 +842,6 @@ export class Game {
 
   /** The world to the screen, with the first-person arm or cockpit over it. */
   private draw(cam: THREE.PerspectiveCamera, arm: boolean, dt: number): void {
-    // The light of a map that draws itself is traced a little every frame, until it is done.
-    if (this.place && this.place.progress < 1) this.place.work();
     if (this.pipeline) {
       this.pipeline.render(this.scene, cam, arm ? this.viewmodel : null, dt);
       return;
