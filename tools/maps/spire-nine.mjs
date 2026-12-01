@@ -132,9 +132,11 @@ const door = (at, base = 0) => ({ a: at - 1, b: at + 1, lo: base, hi: base + 2.6
 const win = (at, base = 0) => ({ a: at - 1.2, b: at + 1.2, lo: base + 1.0, hi: base + 2.6 });
 
 /** Dressing of each half: the Corps' south and Z.E.R.O's north. Geometry never depends on it. */
+// The material decides what a box sounds like underfoot and under fire: metal for
+// steel, girder, machine and wreck, hard for the rest. Z.E.R.O's buildings are cast concrete.
 const THEME = {
-  1: { tag: 's', facade: 'concrete', cover: 'barrier', trim: 'conduit', heavy: 'concrete-dark', end: 'concrete', panel: 'steel', skyline: 'skyline' },
-  [-1]: { tag: 'n', facade: 'concrete-dark', cover: 'machine', trim: 'crimson', heavy: 'machine', end: 'machine', panel: 'vents', skyline: 'skyline-dark' },
+  1: { tag: 's', facade: 'concrete', cover: 'barrier', cast: 'barrier', trim: 'conduit', heavy: 'concrete-dark', metal: 'steel', wreck: 'wreck', end: 'concrete', depot: 'concrete-dark', panel: 'steel', skyline: 'skyline' },
+  [-1]: { tag: 'n', facade: 'concrete-dark', cover: 'machine', cast: 'cast', trim: 'crimson', heavy: 'machine', metal: 'machine', wreck: 'machine', end: 'cast', depot: 'cast', panel: 'vents', skyline: 'skyline-dark' },
 };
 
 /** Light strip laid flat on a face: runs along `axis` at height y, sticking out 0.06 m from the face at `f`, toward `dir`. */
@@ -205,7 +207,7 @@ for (const s of [1, -1]) {
   wall(`concourse-${t}`, 'x', s * 13.5, s * 14, -60, -36, 0, 6.8, [door(-57), door(-51), door(-42)], 'concrete');
   // Ticket barriers inside.
   solid(`concourse-gates-${t}`, -58, 0, s * 3.5, -52, 1.1, s * 4.1, 'steel');
-  solid(`concourse-kiosk-${t}`, -46, 0, s * 4, -42, 2.8, s * 8, 'concrete-dark');
+  solid(`concourse-kiosk-${t}`, -46, 0, s * 4, -42, 2.8, s * 8, s > 0 ? 'concrete-dark' : 'steel');
 }
 // Departure boards down the middle of the concourse, with ways between them.
 for (const [k, x0, x1] of [[1, -60, -55.5], [2, -52.5, -49.6], [3, -44, -40]]) solid(`concourse-board${k}`, x0, 0, -0.4, x1, 2.8, 0.4, 'concrete-dark');
@@ -218,7 +220,7 @@ for (const s of [1, -1]) {
   solid(`${t}-deck-a`, -54, 6.8, s * 14, -44, 8, s * 20, 'slab');
   solid(`${t}-deck-b`, -54, 6.8, s * 28, -44, 8, s * 56, 'slab');
   // A carriage fell into the gap and leans from the far deck down to the street.
-  beam(boxes, `${t}-carriage`, [-49, 8.0, s * 30], [-49, 0, s * 18], 3.0, 3.4, T.heavy, true);
+  beam(boxes, `${t}-carriage`, [-49, 8.0, s * 30], [-49, 0, s * 18], 3.0, 3.4, T.wreck, true);
   // The end of the line: a signal box against the wall.
   solid(`${t}-deck-box`, -54, 8, s * 52, -44, 12.5, s * 56, T.heavy);
   // Parapets, open where the climb and the side stairs reach the deck.
@@ -281,7 +283,8 @@ for (const s of [1, -1]) {
     ramp(`${t}-apt-stair`, [-34, 0, s * 29.2], [-27, 4, s * 29.2], 2.2, 'steel');
     slab(`${t}-apt-floor2`, x0 + w, x1 - w, s * (za + w), s * (zb - w), 4.0, 0.4, [{ x0: -31, x1: -26.4, z0: s * 27.9, z1: s * 30.5 }], 'slab');
     slab(`${t}-apt-roof`, x0, x1, s * za, s * zb, 8.0, 0.4, [], 'slab');
-    solid(`${t}-apt-tank`, -26, 8, s * 20, -22, 10.5, s * 24, 'steel');
+    // The water tank is round: three boxes keep to it.
+    for (const [k, w, d] of [['', 1.45, 1.45], ['2', 2, 0.8], ['3', 0.8, 2]]) solid(`${t}-apt-tank${k}`, -24 - w, 8, s * (22 - d), -24 + w, 10.3, s * (22 + d), 'steel');
     strip(`${t}-apt-trim`, 'z', x1, 1, s * 15, s * 30.5, 3.3, T.trim);
   }
   // Checkpoint office against the Line: one floor, a roof you can climb onto.
@@ -292,7 +295,7 @@ for (const s of [1, -1]) {
     wall(`${t}-office-in`, 'x', s * za, s * (za + w), x0, x1, 0, 4.5, [door(-31), door(-25)], T.facade);
     solid(`${t}-office-desk`, -30, 0, s * 47, -24, 1.1, s * 48.2, 'concrete');
     slab(`${t}-office-roof`, x0, x1, s * za, s * zb, 4.5, 0.4, [], 'slab');
-    solid(`${t}-office-crate`, -18, 0, s * 50, -16.6, 1.4, s * 51.4, T.cover);
+    solid(`${t}-office-crate`, -18, 0, s * 50, -16.6, 1.4, s * 51.4, T.metal);
     strip(`${t}-office-trim`, 'x', s * za, -s, -35, -19, 3.6, T.trim);
   }
 }
@@ -304,18 +307,23 @@ for (const s of [1, -1]) {
 // around its tip.
 beam(boxes, 'jib', [-7, 0.8, 0], [24, 10.6, 0], 1.6, 1.6, 'girder');
 solid('jib-counterweight', 9, 0, -2.5, 14, 2.2, 2.5, 'concrete-dark');
-solid('jib-cab', -2.5, 0, -3, 4, 2.6, 3, 'wreck');
+solid('jib-cab', -2.25, 0, -2.95, 3.75, 2.36, 2.95, 'wreck');
 
 for (const s of [1, -1]) {
   const T = THEME[s];
   const t = T.tag;
   solid(`${t}-bus`, -12, 0, s * 18, -9, 3.2, s * 30, 'wreck');
-  solid(`${t}-taxi`, -10, 0, s * 13, -7, 2.2, s * 17, 'wreck');
-  solid(`${t}-newsstand`, -18, 0, s * 8, -12, 2.4, s * 11, T.heavy);
-  solid(`${t}-hook`, 4, 0, s * 6, 9, 2.4, s * 9, 'girder');
+  solid(`${t}-taxi`, -10, 0, s * 13, -7, 2.2, s * 16.15, 'wreck');
+  solid(`${t}-taxi-hood`, -10, 0, s * 16.15, -7, 1.25, s * 17, 'wreck');
+  solid(`${t}-newsstand`, -18, 0, s * 8, -12, 2.4, s * 11, T.metal);
+  solid(`${t}-hook`, 4, 0, s * 6, 9, 1.95, s * 9, 'girder');
+  solid(`${t}-hook-top`, 4.9, 1.95, s * 6.05, 8.1, 2.34, s * 8.95, 'girder');
   solid(`${t}-blastwall`, 2, 0, s * 25.5, 8, 3, s * 26.5, T.cover);
-  solid(`${t}-car`, 0, 0, s * 30, 2, 1.5, s * 34.5, 'wreck');
-  solid(`${t}-car2`, 9, 0, s * 40, 11, 1.5, s * 44.5, 'wreck');
+  // Cars: the body, and the cabin on it.
+  solid(`${t}-car`, 0, 0, s * 30, 2, 0.95, s * 34.5, 'wreck');
+  solid(`${t}-car-top`, 0.2, 0.95, s * 30.8, 1.8, 1.5, s * 32.95, 'wreck');
+  solid(`${t}-car2`, 9, 0, s * 40, 11, 0.95, s * 44.5, 'wreck');
+  solid(`${t}-car2-top`, 9.2, 0.95, s * 41.55, 10.8, 1.5, s * 43.7, 'wreck');
   for (const x of [-10.5, -4.5, 4.5, 10.5]) solid(`${t}-jersey${x}`, x - 1.5, 0, s * 48, x + 1.5, 1.1, s * 48.8, T.cover);
   solid(`${t}-planter`, 13.5, 0, s * 12, 15.5, 0.9, s * 16, 'concrete');
   // Cross street chicane: staggered walls, so no view runs its whole width.
@@ -338,8 +346,8 @@ for (const s of [1, -1]) {
   for (let z = -19.5; z <= 19.5; z += 3) cols.push([x0, z], [x1, z]);
   for (let x = 25.5; x <= 46.5; x += 3) cols.push([x, z0], [x, z1]);
   for (const [x, z] of cols) {
-    solid(`col-${x}-${z}`, x - 0.5, 0, z - 0.5, x + 0.5, 13.5, z + 0.5, 'concrete');
-    scenery(`col-up-${x}-${z}`, x - 0.5, 13.5, z - 0.5, x + 0.5, 96, z + 0.5, 'concrete');
+    solid(`col-${x}-${z}`, x - 0.5, 0, z - 0.5, x + 0.5, 13.9, z + 0.5, 'concrete');
+    scenery(`col-up-${x}-${z}`, x - 0.5, 13.9, z - 0.5, x + 0.5, 96, z + 0.5, 'concrete');
   }
   // Floors: 4.5 m and 9 m. The third floor is open to the sky on its east side.
   const stair1 = (s) => ({ x0: 33, x1: 40, z0: s * 5.3, z1: s * 8.7 });
@@ -365,9 +373,9 @@ for (const s of [1, -1]) {
     solid(`${t}-l2-studs2`, 36, 4.5, s * 15, 49.5, 8.5, s * 15.3, 'steel');
     solid(`${t}-l2-crates`, 44, 4.5, s * 2, 46, 5.7, s * 4, T.cover);
     // Third floor: site cabins, staggered so there is a way between them.
-    solid(`${t}-l3-cabin1`, 22.5, 9, s * 13, 31, 11.8, s * 15.5, T.heavy);
-    solid(`${t}-l3-cabin2`, 31, 9, s * 17, 38, 11.8, s * 19.5, T.heavy);
-    solid(`${t}-l3-cabin3`, 38, 9, s * 13, 49.5, 11.8, s * 15.5, T.heavy);
+    solid(`${t}-l3-cabin1`, 22.5, 9, s * 13, 31, 11.8, s * 15.5, T.metal);
+    solid(`${t}-l3-cabin2`, 31, 9, s * 17, 38, 11.8, s * 19.5, T.metal);
+    solid(`${t}-l3-cabin3`, 38, 9, s * 13, 49.5, 11.8, s * 15.5, T.metal);
     solid(`${t}-l3-pallet`, 26, 9, s * 4, 28.4, 10.2, s * 8, 'girder');
     // Scaffolding on the east face, with stairs down into the yard.
     ramp(`${t}-scaffold-stair`, [51.25, 0, s * 26], [51.25, 4.5, s * 18], 2.1, 'steel');
@@ -375,8 +383,8 @@ for (const s of [1, -1]) {
     // Site hoarding on the walk beside the tower.
     solid(`${t}-hoarding`, 17, 0, s * 8, 21, 2.5, s * 10, T.cover);
   }
-  solid('scaffold-l2', 50.5, 4.3, -18, 52.5, 4.5, 18, 'steel');
-  solid('scaffold-l3', 50.5, 8.8, -18, 52.5, 9.0, 18, 'steel');
+  solid('scaffold-l2', 50.5, 4.3, -18, 52.5, 4.5, 18, 'slab');
+  solid('scaffold-l3', 50.5, 8.8, -18, 52.5, 9.0, 18, 'slab');
   for (let z = -18; z <= 18; z += 6) solid(`scaffold-pole-${z}`, 52.3, 0, z - 0.1, 52.5, 10.2, z + 0.1, 'steel');
   // The crane's base, left standing in the yard: the yard ends at it.
   solid('crane-base', 52.5, 0, -2, 60, 3.2, 2, 'girder');
@@ -396,14 +404,14 @@ for (const s of [1, -1]) {
   solid(`${t}-c4`, 20, 0, s * 50, 32, 2.6, s * 52.6, cont);
   solid(`${t}-c5`, 36, 0, s * 50, 48, 2.6, s * 52.6, cont);
   solid(`${t}-c6`, 36, 2.6, s * 50, 44, 5.2, s * 52.6, cont);
-  solid(`${t}-generator`, 16, 0, s * 53, 20, 3, s * 56.5, T.heavy);
-  solid(`${t}-pallets`, 40, 0, s * 47, 42, 2.4, s * 50, 'girder');
+  solid(`${t}-generator`, 16, 0, s * 53, 20, 3, s * 56.5, T.metal);
+  solid(`${t}-pallets`, 40, 0, s * 47, 42, 2.4, s * 50, T.heavy);
   // Site hut in the yard.
   {
     const x0 = 51, x1 = 60, za = 41, zb = 52, w = 0.4;
-    wall(`${t}-hut-w`, 'z', x0, x0 + w, s * za, s * zb, 0, 3.6, [door(s * 46.5)], T.facade);
-    wall(`${t}-hut-in`, 'x', s * za, s * (za + w), x0, x1, 0, 3.6, [door(55.5)], T.facade);
-    wall(`${t}-hut-out`, 'x', s * (zb - w), s * zb, x0, x1, 0, 3.6, [win(55.5)], T.facade);
+    wall(`${t}-hut-w`, 'z', x0, x0 + w, s * za, s * zb, 0, 3.6, [door(s * 46.5)], T.metal);
+    wall(`${t}-hut-in`, 'x', s * za, s * (za + w), x0, x1, 0, 3.6, [door(55.5)], T.metal);
+    wall(`${t}-hut-out`, 'x', s * (zb - w), s * zb, x0, x1, 0, 3.6, [win(55.5)], T.metal);
     slab(`${t}-hut-roof`, x0, x1, s * za, s * zb, 3.6, 0.3, [], 'steel');
   }
 }
@@ -428,20 +436,177 @@ for (const s of [1, -1]) {
   solid(`${t}-screen-rail`, -58, 0, s * 61.5, -38, 6.5, s * 63, T.end);
   solid(`${t}-screen-avenue`, -13, 0, s * 61.5, 13, 6.5, s * 63, T.end);
   solid(`${t}-screen-east`, 28, 0, s * 61.5, 42, 6.5, s * 63, T.end);
-  solid(`${t}-screen-door1`, -28, 0, s * 59.5, -22, 3, s * 60.5, T.cover);
-  solid(`${t}-screen-door2`, 48, 0, s * 59.5, 54, 3, s * 60.5, T.cover);
+  solid(`${t}-screen-door1`, -28, 0, s * 59.5, -22, 3, s * 60.5, T.cast);
+  solid(`${t}-screen-door2`, 48, 0, s * 59.5, 54, 3, s * 60.5, T.cast);
   solid(`${t}-buttress-w`, -20, 0, s * 57.5, -18, 8, s * 61.5, T.end);
   solid(`${t}-buttress-e`, 18, 0, s * 57.5, 20, 8, s * 61.5, T.end);
   // The depot: a spine down the middle of the yard.
-  solid(`${t}-depot`, -3, 0, s * 63, 3, 4, s * 80, T.heavy);
+  solid(`${t}-depot`, -3, 0, s * 63, 3, 4, s * 80, T.depot);
   strip(`${t}-depot-trim-w`, 'z', -3, -1, s * 64, s * 79, 3.2, T.trim);
   strip(`${t}-depot-trim-e`, 'z', 3, 1, s * 64, s * 79, 3.2, T.trim);
   // Low cover by the spawns.
-  solid(`${t}-yard-b1`, -42, 0, s * 68, -36, 1.2, s * 69, T.cover);
-  solid(`${t}-yard-b2`, 36, 0, s * 68, 42, 1.2, s * 69, T.cover);
+  solid(`${t}-yard-b1`, -42, 0, s * 68, -36, 1.2, s * 69, T.cast);
+  solid(`${t}-yard-b2`, 36, 0, s * 68, 42, 1.2, s * 69, T.cast);
   // Landing pad markings.
   scenery(`${t}-pad`, 22, 0, s * 70, 32, 0.02, s * 78, 'hazard');
   scenery(`${t}-pad-in`, 23, 0, s * 71, 31, 0.03, s * 77, 'slab');
+}
+
+// ---------------------------------------------------------------- solid where it looks solid
+
+// The new look hangs storeys, hoods and cabins on the boxes above. Whatever of
+// it is big enough to hide behind is solid too: these boxes (`fit-`) are never
+// drawn by the new look, which has the real shapes, and stand in for them in the
+// old one. `pnpm fit:spire-nine` lists what is missing; a test keeps the list empty.
+// Undersides are stepped or steep, and nothing here makes a new place to stand
+// that the shapes do not show.
+let fits = 0;
+const fit = (name, x0, y0, z0, x1, y1, z1, mat = 'cast') => solid(`fit-${name}-${fits++}`, x0, y0, z0, x1, y1, z1, mat);
+/** A hood too steep to stand on, along x or z: from its outer lower edge up to the wall. */
+const eave = (name, axis, s0, s1, out, low, into, high) => {
+  const m = (s0 + s1) / 2;
+  const a = axis === 'x' ? [m, low, out] : [out, low, m], b = axis === 'x' ? [m, high, into] : [into, high, m];
+  beam(boxes, `fit-${name}-${fits++}`, a, b, Math.abs(s1 - s0), 0.3, 'cast', true);
+};
+{
+  const F = -56.5, B = -57.5, E = -80;
+  /** On the Line's avenue face: out from the wall. */
+  const front = (name, x0, x1, y0, y1, d) => fit(name, x0, y0, F, x1, y1, F + d);
+  const back = (name, x0, x1, y0, y1, d) => fit(name, x0, y0, B, x1, y1, B - d);
+
+  // Z.E.R.O's Line, avenue face.
+  front('cells', -39.6, -11.7, 7.7, 8.5, 0.9);
+  front('cells', -39.6, -11.7, 8.5, 15, 1.4);
+  front('gate3', 29.8, 40.2, 7.6, 15, 0.75);
+  front('east', 40.4, 60, 7.7, 8.3, 0.8);
+  front('east', 40.4, 60, 8.3, 15, 1.5);
+  eave('east-hood', 'x', 41.2, 59.2, F + 2.1, 12.5, F + 1.3, 13.4);
+  for (let i = 0; i < 13; i++) {
+    const x = 11.7 + ((i + 0.5) / 13) * 17.8;
+    for (const [y0, y1, d] of [[5.2, 7.2, 0.6], [7.2, 8.8, 1.1], [8.8, 15.6, 1.6]]) front('blade', x - 0.23, x + 0.23, y0, y1, d);
+  }
+  // The visor over the main gate.
+  for (const x of [-11.3, 11.3]) front('cheek', x - 0.35, x + 0.35, 6.7, 7.4, 0.5);
+  for (const x of [-11.3, 11.3]) front('cheek', x - 0.35, x + 0.35, 7.4, 8.2, 1.1);
+  front('visor', -11.65, 11.65, 7.4, 8.2, 0.95);
+  front('visor', -11.65, 11.65, 8.2, 8.85, 1.7);
+  front('visor', -11.65, 11.65, 8.85, 9.25, 2.35);
+  front('visor', -11.65, 11.65, 9.25, 15, 2.7);
+  fit('visor', -11.65, 15, F - 1.15, 11.65, 16.5, F + 2.7);
+  // Hoods over the small doors, both faces.
+  for (const x of [-25, 51]) {
+    front('door', x - 1.6, x + 1.6, 3, 3.45, 0.55);
+    back('door', x - 1.6, x + 1.6, 3, 3.45, 0.55);
+  }
+  // Its yard face.
+  back('belly', -60, 60, 7.7, 8.2, 0.85);
+  back('belly', -60, 60, 8.2, 15, 1.5);
+  for (const [a, b] of [[42, 59], [12, 28], [-38, -12], [-58, -42]]) eave('belly-hood', 'x', a - 0.2, b + 0.2, B - 2.1, 12.4, B - 1.4, 13.2);
+
+  // What stands on the Line: two storeys of cells in the west ...
+  fit('west', -40, 15, -66.4, -11.2, 21, F + 2.17);
+  fit('west-cells', -39.7, 15.2, -66.65, -11.6, 20.8, -66);
+  // Beams under the blocks, where they reach back over the yard.
+  for (const [x0, x1, n] of [[-40, -11.2, 7], [13.5, 60, 11]]) {
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + (i * (x1 - x0)) / n;
+      fit('beam', Math.max(-60, x - 0.25), 14.1, -66, Math.min(60, x + 0.25), 15, B);
+    }
+    for (const z of [-65.7, (-66 + B) / 2, B - 0.3]) fit('beam', x0, 14.3, z - 0.25, x1, 15, z + 0.25);
+  }
+  fit('west-up', -37.2, 20.3, -64, -7.3, 27.5, F + 3.17);
+  // ... the monolith, the second shaft with its stair, the watch box ...
+  fit('monolith-back', 13.8, 16, -66.1, 21.6, 32, -65.5);
+  fit('monolith', 13.4, 15.12, -65.5, 22, 32.3, F + 1.7);
+  fit('shaft', 23.2, 15, -66.3, 27.4, 29.7, F + 0.2);
+  fit('sill', 17.9, 22.25, F + 1.7, 21.6, 22.85, F + 2.25);
+  for (let i = 0; i < 4; i++) {
+    const y0 = 15.9 + i * 3.1, y1 = y0 + 3.1, q = i % 2 ? -1 : 1;
+    beam(boxes, `fit-stair-${fits++}`, [25.3 - q * 1.5, y0 + 0.75, F + 0.7], [25.3 + q * 1.5, y1 + 0.45, F + 0.7], 1, 1.1, 'cast');
+    fit('stair', 25.3 + q * 1.2, y1, F + 0.2, 25.3 + q * 2.1, y1 + 1.15, F + 1.2);
+  }
+  fit('slot', 22, 15, -65.4, 23.2, 30, -58.1);
+  fit('watch', 10.4, 20.9, -62, 13.6, 21.4, F + 0.6);
+  fit('watch', 10.4, 21.4, -62, 13.6, 22, F + 1.35);
+  fit('watch', 10.4, 22, -62, 13.6, 26.9, F + 2.2);
+  // ... and the long block in the east.
+  fit('east-block', 27.45, 15, -66.2, 60, 19.7, F + 1.6);
+  fit('east-block', 27, 19.7, -66.6, 60, 20.6, F + 2.4);
+  fit('east-up', 34.6, 20.6, -66, 60, 25.3, -56.7);
+  eave('east-back', 'x', 28.8, 59.2, -66.82, 18.6, -66, 19.4);
+  // Piers opening upward off the two buttresses.
+  for (const x of [-19, 19]) for (let i = 0; i < 4; i++) fit('pier', x - 1.25 - i * 0.55, 8 + i * 1.6, -61.4, x + 1.25 + i * 0.55, 9.6 + i * 1.6, -57.7);
+
+  // The yard: its end wall, storey over storey ...
+  const end = (name, x0, x1, y0, y1, d) => fit(name, x0, y0, E, x1, y1, E + d);
+  end('end-w', -60, -16.5, 7.9, 8.5, 0.8);
+  end('end-w', -60, -16.5, 8.5, 15, 1.25);
+  end('end-w', -60, -15.5, 15, 22.3, 2.3);
+  end('end-e', 16.5, 60, 7.9, 8.5, 0.8);
+  end('end-e', 16.5, 60, 8.5, 11, 1.25);
+  end('end-e', 16.5, 60, 11, 20.4, 0.5);
+  end('end-mid', -15.4, 16.4, 8.6, 20.4, 0.85);
+  for (const x of [-15.2, 16.2]) end('end-mid', x - 0.5, x + 0.5, 7.6, 20.4, 1.4);
+  for (let i = 0; i < 4; i++) end('letter', -11.6 + i * 6.3, -6.6 + i * 6.3, 11.2, 17.4, 1.2);
+  // ... and its two sides.
+  const side = (name, q, y0, y1, d) => fit(name, q * 60, y0, -80, q * (60 - d), y1, -57.5);
+  side('side-w', -1, 7.9, 8.4, 0.7);
+  side('side-w', -1, 8.4, 14.8, 1.05);
+  side('side-w', -1, 14.8, 22.1, 2.05);
+  side('side-e', 1, 7.9, 8.4, 0.7);
+  side('side-e', 1, 8.4, 24.4, 1.3);
+  side('side-e', 1, 24.4, 25.36, 2.4);
+  for (let i = 0; i < 12; i++) {
+    const z = -79.75 + ((i + 0.5) / 12) * 22;
+    fit('fin', 58.7, 14.1, z - 0.25, 58.2, 15.2, z + 0.25);
+    fit('fin', 58.7, 15.2, z - 0.25, 57.7, 24.2, z + 0.25);
+  }
+  eave('side-hood', 'z', -79, -58.5, 57.9, 12.4, 58.7, 13.2);
+
+  // Nobody gets up onto Z.E.R.O's roofs: the sky over them is closed.
+  const roof = (name, x0, y0, z0, x1, z1) => solid(`clip-${name}`, x0, y0, z0, x1, 100, z1, 'clip');
+  roof('roof-w', -40.2, 21, -67, -7, -53);
+  roof('roof-m', 10.4, 26.9, -67, 27.4, -53);
+  roof('roof-e', 27, 20.6, -67, 60, -53.8);
+  roof('roof-side-w', -60, 22.1, -80, -57.5, -57.5);
+  roof('roof-side-e', 57.6, 25.36, -80, 60, -57.5);
+  roof('roof-end', -60, 20.4, -80, 60, -77.4);
+
+  roof('roof-tower', 21.3, 18.96, -20.7, 50.6, 20.7);
+
+  // The Corps' Line: cornice, corbels and the cabins on top.
+  fit('cornice', -60, 14.7, 57.5, 60, 15.1, 58.3, 'concrete');
+  for (const x of [-58, -38, -34, -30, -20, -15, -11.5, 11.5, 15, 20, 25, 28, 42, 46, 55, 58.5]) {
+    fit('corbel', x - 0.5, 13, 56.5, x + 0.5, 14.6, 55.75, 'concrete');
+    fit('corbel', x - 0.5, 13, 57.5, x + 0.5, 14.6, 58.25, 'concrete');
+  }
+  for (let x = -57; x < 58; x += 9.5) fit('cabin', x - 1.3, 15.1, 57.35, x + 1.3, 17.3, 58.6, 'steel');
+
+  // The Rail: flared heads of the piers, the beams and ribs under the decks, benches on the platform.
+  for (const z of [17.5, 32, 42, 49]) for (const s of [1, -1]) for (const [y0, y1, w] of [[5.25, 5.65, 1.2], [5.65, 6.05, 1.75], [6.05, 6.8, 2.4]]) fit('pier-head', -49 - w, y0, s * (z - 2.3), -49 + w, y1, s * (z + 2.3), 'concrete');
+  for (const z of [-10, 0, 10]) for (const [y0, y1, w] of [[5.6, 6.25, 1], [6.25, 6.8, 1.45]]) fit('pier-head', -49 - w, y0, z - 2.4, -49 + w, y1, z + 2.4, 'concrete');
+  for (const s of [1, -1]) {
+    fit('deck-under', -53.6, 6.42, s * 14, -44.4, 6.8, s * 20, 'concrete');
+    fit('deck-under', -53.6, 6.42, s * 28, -44.4, 6.8, s * 56, 'concrete');
+    for (const x of [-57.2, -39.4]) fit('bench', x - 0.28, 8, s * 4, x + 0.28, 8.5, s * 6, 'concrete');
+  }
+  // The Transit Hall: the canopy over its doors, the glass round the void upstairs, the board over it, the dish on the roof.
+  fit('canopy', -18, 3.14, -3.1, -16.05, 3.32, 3.1, 'steel');
+  for (const z of [-3, 3]) fit('void', -31, 4, z - 0.05, -23, 5.05, z + 0.05, 'glass');
+  for (const x of [-31, -23]) fit('void', x - 0.05, 4, -3, x + 0.05, 5.05, 3, 'glass');
+  fit('void-board', -27.1, 5.6, -2.4, -26.9, 6.9, 2.4, 'steel');
+  beam(boxes, 'fit-dish', [-24.3, 11.55, -1.02], [-23.75, 12.8, -0.22], 1.5, 0.2, 'steel');
+  // Signs hung off the fronts, and the awnings over the shops.
+  for (const [x, z, y0, y1, w] of [[-60, 10, 9.2, 15.2, 1.1], [-60, 25, 10, 14.4, 1.2], [-60, 35, 9.4, 14.2, 1.2], [-60, 49, 11, 16.2, 1.2], [60, 20.5, 8.5, 13.7, -1.1], [60, 45.5, 8.8, 15.8, -1.1], [-60, -12, 9.2, 15.2, 1.1], [-18, 15.6, 4.1, 7.6, 0.8], [-18, 30.4, 4, 6.9, 0.85], [-18, -30.4, 4, 6.9, 0.85]]) fit('sign', x, y0, z - 0.1, x + w, y1, z + 0.1, 'steel');
+  for (const [z, w] of [[26, 3.4], [18, 2.8]]) beam(boxes, `fit-awning-${fits++}`, [-17.15, 2.25, z], [-18, 3.25, z], w, 0.12, 'concrete', true);
+
+  // Both depots carry their plant on the roof.
+  for (const s of [1, -1]) for (const z of [66, 70, 74, 78]) fit('plant', -1.3, 4, s * z - 0.95, 1.28, 4.86, s * z + 0.95, s > 0 ? 'steel' : 'cast');
+
+  // The tower goes on over the third floor: a slab, and the next storey shut behind glass and sheeting.
+  fit('tower', 21.3, 13.82, -20.7, 50.6, 14.4, 20.7, 'slab');
+  fit('tower', 21.3, 14.4, -20.65, 50.55, 18.96, 20.65, 'glass');
+  fit('tower-screen', 20.7, 15, -3.6, 21.3, 24, 3.6, 'steel');
 }
 
 // ---------------------------------------------------------------- spawns
@@ -455,13 +620,14 @@ for (const [x, z] of spawnSpots) spawns.push({ pos: [x, 0.1, -z], yawDeg: 180, t
 
 // Spire Nine above the playable floors: slabs up to 85 m (some bays left open),
 // glass on the lower half, then bare columns, the core and the crane.
-for (let y = 13.5, k = 0; y <= 85; y += 4.5, k++) {
+// The first floor up and its glass are solid (`fit-tower`), so the rest starts above them.
+for (let y = 18.9, k = 1; y <= 85; y += 4.5, k++) {
   const open = k % 3 === 2 ? 8 : 0;
   scenery(`spire-floor-${k}`, 21.5, y - 0.5, -20.5, 50.5 - open, y, 20.5, 'slab');
 }
 for (const s of [1, -1]) {
-  scenery(`spire-glass-up-${s}`, 21.3, 13.5, s * 4, 21.5, 58, s * 19.5, 'glass');
-  scenery(`spire-glass-side-${s}`, 22, 13.5, s * 20.5, 42, 49, s * 20.7, 'glass');
+  scenery(`spire-glass-up-${s}`, 21.3, 18.96, s * 4, 21.5, 58, s * 19.5, 'glass');
+  scenery(`spire-glass-side-${s}`, 22, 18.96, s * 20.5, 42, 49, s * 20.7, 'glass');
 }
 scenery('spire-beam-top', 21.5, 95, -20.5, 50.5, 96, -19.5, 'girder');
 scenery('spire-beam-top2', 21.5, 95, 19.5, 50.5, 96, 20.5, 'girder');

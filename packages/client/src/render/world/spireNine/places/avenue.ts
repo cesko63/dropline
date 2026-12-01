@@ -183,7 +183,7 @@ export function slabs(k: Kit, w: number, h: number, len: number): void {
   const m = k.m, n = Math.max(2, Math.round(len / 1.25));
   for (let i = 0; i < n; i++) {
     const z0 = -len / 2 + (i / n) * len + 0.03, z1 = -len / 2 + ((i + 1) / n) * len - 0.03;
-    const top = h * (0.9 + 0.1 * ((i * 37) % 10) / 10), a = w / 2;
+    const top = h * (0.97 + 0.03 * ((i * 37) % 10) / 10), a = w / 2;
     m.prism([[-a, 0], [a, 0], [a, top * 0.55], [a * 0.86, top * 0.62], [a * 0.86, top * 0.96], [a * 0.6, top], [-a * 0.6, top], [-a * 0.86, top * 0.96], [-a * 0.86, top * 0.62], [-a, top * 0.55]], z0, z1, i % 2 ? P.machine : P.machineHi);
     if (i < n - 1) k.glowBox(-a * 0.8, 0.1, z1 + 0.005, a * 0.8, top * 0.9, z1 + 0.05, X.CRIMSON, 3.5);
     for (const s of [-1, 1]) k.glowBox(s * a, 0.5, (z0 + z1) / 2 - 0.03, s * (a + 0.012), top * 0.42, (z0 + z1) / 2 + 0.03, X.CRIMSON, 7);
@@ -322,8 +322,8 @@ function jib(k: Kit): void {
 /** The crane's hook block lying in the road, 5 x 2.4 x 3. */
 function hook(k: Kit, zero: boolean): void {
   const m = k.m, y = zero ? mat(L.rust, '#7a3b24') : P.yellow;
-  m.prism([[-2.4, 0], [2.4, 0], [2.45, 1.0], [2.1, 1.9], [1.3, 2.36], [-1.3, 2.36], [-2.1, 1.9], [-2.45, 1.0]], -1.45, -0.9, y);
-  m.prism([[-2.4, 0], [2.4, 0], [2.45, 1.0], [2.1, 1.9], [1.3, 2.36], [-1.3, 2.36], [-2.1, 1.9], [-2.45, 1.0]], 0.9, 1.45, y);
+  m.prism([[-2.4, 0], [2.4, 0], [2.45, 1.0], [2.1, 1.95], [1.3, 2.38], [-1.3, 2.38], [-2.1, 1.95], [-2.45, 1.0]], -1.45, -0.9, y);
+  m.prism([[-2.4, 0], [2.4, 0], [2.45, 1.0], [2.1, 1.95], [1.3, 2.38], [-1.3, 2.38], [-2.1, 1.95], [-2.45, 1.0]], 0.9, 1.45, y);
   m.box(-2.2, 0, -0.95, 2.2, 1.9, 0.95, P.steelDark, 0.06);
   for (const x of [-1.15, 1.15]) for (const z of [-0.6, 0, 0.6]) m.rod([x, 1.25, z - 0.16], [x, 1.25, z + 0.16], 1.02, P.steel, 24);
   for (const x of [-1.15, 1.15]) m.rod([x, 1.25, -1.5], [x, 1.25, 1.5], 0.26, P.steel, 14);
@@ -376,13 +376,15 @@ function planter(k: Kit, s: 1 | -1): void {
     m.box(-0.8, 0, -1.8, 0.8, 0.8, 1.8, P.dirt, 0.02);
     for (const x of [-1, 1]) m.box(x * 0.98, 0.12, -1.6, x * 1.04, 0.3, 1.6, zero ? P.black : P.tileTeal, 0.01);
     if (!zero) {
+      k.thin = 2;
       k.tree(0, 0.8, -0.5, 7.2, 2.7, X.AUTUMN, 1.35);
+      k.thin = 1;
       for (let i = 0; i < 8; i++) k.leafCloud([(k.r() - 0.5) * 1.2, 0.95, -1.6 + i * 0.45], 0.36, 46, i % 3 ? X.GREEN : X.BLOSSOM, 0.13, 0.7, 0.1);
       k.glowBox(-0.5, 0.8, -1.2, -0.42, 0.95, -1.12, X.AMBER, 20);
       k.lamp([0, 1.1, -0.5], X.AMBER, 9, 9, [0, 1, 0], 60);
     } else {
       k.tree(0, 0.8, 0, 5.2, 1.6, X.RED_LEAF, 0.3);
-      k.m.at(-1, 0, 0, () => X.growth(k, 3.4, 1.2, 10, 0.3), -Math.PI / 2);
+      k.m.at(-1, 0, 0, () => X.growth(k, 3, 0.7, 10, 0.3), -Math.PI / 2);
     }
   });
 }

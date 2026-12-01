@@ -28,7 +28,8 @@ function standingSpots(world: CollisionWorld, map: MapData, step: number, top: n
   // Inside the invisible walls.
   let minX = -Infinity, maxX = Infinity, minZ = -Infinity, maxZ = Infinity;
   for (const b of map.boxes) {
-    if (b.mat !== 'clip') continue;
+    // The closed sky over roofs (`clip-roof`) is not one of them.
+    if (b.mat !== 'clip' || b.pos[1] - b.size[1] / 2 > 0) continue;
     const [x0, x1, z0, z1] = [b.pos[0] - b.size[0] / 2, b.pos[0] + b.size[0] / 2, b.pos[2] - b.size[2] / 2, b.pos[2] + b.size[2] / 2];
     if (b.size[0] < b.size[2]) {
       if (x1 <= 0) minX = Math.max(minX, x1);

@@ -30,7 +30,7 @@ interface Style {
  * are the test map's grid look; the rest are the "brutalist cyberpunk" kit:
  * human concrete, steel and blue conduits, machine black and crimson.
  */
-const STYLES: Record<string, Style> = {
+export const STYLES: Record<string, Style> = {
   floor: { pattern: 'grid', base: '#3a424e', line: '#56637a', cell: 2, roughness: 0.92, metalness: 0.05, edges: false, shadow: false },
   wall: { pattern: 'grid', base: '#4a5464', line: '#6c7a92', cell: 2, roughness: 0.85, metalness: 0.1 },
   block: { pattern: 'grid', base: '#687488', line: '#8e9db6', cell: 2, roughness: 0.8, metalness: 0.15 },
@@ -48,6 +48,8 @@ const STYLES: Record<string, Style> = {
   glass: { pattern: 'glass', base: '#6fa6c4', line: '#cfeaff', cell: 3, roughness: 0.08, metalness: 0.6, opacity: 0.32, shadow: false },
   wreck: { pattern: 'wreck', base: '#5a524c', line: '#2c2724', cell: 3, roughness: 0.85, metalness: 0.4 },
   hazard: { pattern: 'hazard', base: '#d6a51c', line: '#1b1b1b', cell: 2, roughness: 0.7, metalness: 0.1 },
+  // Z.E.R.O's cast concrete: the old look has it as machine black.
+  cast: { pattern: 'machine', base: '#1d2026', line: '#3a3e46', cell: 4, roughness: 0.7, metalness: 0.35 },
   machine: { pattern: 'machine', base: '#1d2026', line: '#3a3e46', cell: 4, roughness: 0.7, metalness: 0.35 },
   vents: { pattern: 'vents', base: '#0d0e10', line: '#ff2a3a', cell: 2, roughness: 0.6, metalness: 0.6, emissive: '#ff2a3a', emissiveIntensity: 1.4, glowMap: true },
   conduit: { pattern: 'light', base: '#3ab8ff', line: '#3ab8ff', cell: 4, roughness: 0.4, metalness: 0.2, emissive: '#3ab8ff', emissiveIntensity: 2.2, edges: false, shadow: false },

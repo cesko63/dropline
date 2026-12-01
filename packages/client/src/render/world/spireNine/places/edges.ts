@@ -60,7 +60,7 @@ function facade(k: Kit, b: Block): void {
         } else k.window([u, y + tall / 2, 0.03], 0, wide, tall, b.zero ? 0.12 : b.style === 'office' ? 0.62 : 0.66, b.tint);
         if (b.style === 'tenement' && !b.zero) {
           const r = k.r();
-          if (r < 0.3 && y > 8) k.m.at(u, y - 0.16, 0, () => X.balcony(k, bw * 0.8, 0.85, P.steelDark, k.r() < 0.75));
+          if (r < 0.3 && y > 8) k.m.at(u, y - 0.16, 0, () => X.balcony(k, bw * 0.8, 0.39, P.steelDark, k.r() < 0.75));
           else if (r < 0.5) k.m.at(u + 0.1, y - 0.5, 0, () => X.acUnit(k, 0.85));
           else if (r < 0.66) {
             m.box(u - wide / 2, y - 0.24, 0.1, u + wide / 2, y - 0.02, 0.36, P.brick, 0.02);

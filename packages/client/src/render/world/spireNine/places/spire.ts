@@ -1,10 +1,11 @@
-import { mat, type V3 } from '../build';
+import { mat, type Mat, type V3 } from '../build';
 import type { Kit } from '../kit';
 import { L } from '../textures';
 import { gabion, hazard, slabs } from './avenue';
 import { conduit } from './houses';
 import { P } from './paint';
 import * as X from './props';
+import { unseen } from './zero';
 
 /** East lane: the unfinished tower, its scaffold, the crane. */
 
@@ -34,14 +35,36 @@ function columns(k: Kit): void {
 }
 
 /** Lit work floors above the playable ones. */
+/** The first floor nobody gets to: high enough over the third for someone to stand on the site cabins there. */
+const UP = 14.4;
+
+/** Cloth on one storey of the tower, both sides of it. */
+function sheet(m: Kit['m'], a: V3, b: V3, p: Mat): void {
+  const y = a[1] + 4;
+  m.quad(a, b, [b[0], y, b[2]], [a[0], y, a[2]], p);
+  m.quad(b, a, [a[0], y, a[2]], [b[0], y, b[2]], p);
+}
+
 function upper(k: Kit): void {
   const m = k.m;
-  for (let y = 13.5, i = 0; y <= 85; y += 4.5, i++) {
+  for (let y = UP, i = 0; y <= 85; y += 4.5, i++) {
     const open = i % 3 === 2 ? 8 : 0;
     m.box(21.5, y - 0.5, -20.5, 50.5 - open, y, 20.5, P.slab, 0.04);
     m.box(21.3, y - 0.62, -20.7, 21.6, y + 0.06, 20.7, P.steelDark, 0.02);
     m.box(21.3, y - 0.62, 20.4, 50.6 - open, y + 0.06, 20.7, P.steelDark, 0.02);
     m.box(21.3, y - 0.62, -20.7, 50.6 - open, y + 0.06, -20.4, P.steelDark, 0.02);
+    // The storey over the third floor is shut all round: sheeting wherever there is no glass (nobody gets in).
+    if (i === 0) {
+      for (let z = -20; z < 20; z += 2.5) sheet(m, [50.5, y, z], [50.5, y, z + 2.5], z < 0 ? P.clothOrange : P.clothTeal);
+      for (const s of [1, -1]) for (let x = 42; x < 50; x += 2) sheet(m, [x, y, s * 20.45], [x + 2, y, s * 20.45], s < 0 ? P.clothOrange : P.clothTeal);
+    }
+    if (i === 0) for (const s of [1, -1]) {
+      sheet(m, [21.35, y, s * 3.55], [21.35, y, s * 4], P.clothTeal);
+      sheet(m, [21.35, y, s * 19.5], [21.35, y, s * 20.45], P.clothTeal);
+      sheet(m, [21.35, y, s * 20.45], [22, y, s * 20.45], P.clothTeal);
+      sheet(m, [50.5, y, s * 20], [50.5, y, s * 20.45], P.clothTeal);
+      sheet(m, [50, y, s * 20.45], [50.5, y, s * 20.45], P.clothTeal);
+    }
     // Work lights: warm in the south bays, red in the north ones.
     const glassed = y < 58;
     for (const z of [-17, -12, -7, 7, 12, 17]) {
@@ -59,15 +82,22 @@ function upper(k: Kit): void {
   }
   // Curtain wall from the fourth floor to 58 m: panes and mullions.
   for (const s of [1, -1]) {
-    for (let y = 13.5; y < 58; y += 4.5) for (let i = 0; i < 5; i++) {
+    for (let y = UP; y < 58; y += 4.5) for (let i = 0; i < 5; i++) {
       const za = s * (4 + i * 3.1), zb = s * (4 + (i + 1) * 3.1);
-      if (k.r() < (s < 0 ? 0.3 : 0.05)) continue;
+      if (k.r() < (s < 0 ? 0.3 : 0.05)) {
+        // A missing pane on the shut storey has sheeting in it.
+        if (y < 15) sheet(m, [21.35, y, za], [21.35, y, zb], s < 0 ? P.clothOrange : P.clothTeal);
+        continue;
+      }
       k.glassQuad(s > 0 ? [[21.35, y + 0.1, za], [21.35, y + 0.1, zb], [21.35, y + 3.9, zb], [21.35, y + 3.9, za]] : [[21.35, y + 0.1, zb], [21.35, y + 0.1, za], [21.35, y + 3.9, za], [21.35, y + 3.9, zb]], k.r() < 0.8 ? '#6fc6d8' : '#ffd9a0', 0.16 + k.r() * 0.12);
     }
-    for (let i = 0; i <= 5; i++) m.box(21.2, 13.5, s * (4 + i * 3.1) - 0.07, 21.42, 58, s * (4 + i * 3.1) + 0.07, P.cladDark, 0.02);
-    for (let y = 15.7; y < 58; y += 4.5) m.box(21.24, y - 0.05, s * 4, 21.4, y + 0.05, s * 19.5, P.cladDark, 0.01);
-    for (let y = 13.5; y < 47; y += 4.5) for (let x = 22; x < 42; x += 4) {
-      if (k.r() < (s < 0 ? 0.35 : 0.06)) continue;
+    for (let i = 0; i <= 5; i++) m.box(21.2, UP, s * (4 + i * 3.1) - 0.07, 21.42, 58.9, s * (4 + i * 3.1) + 0.07, P.cladDark, 0.02);
+    for (let y = UP + 2.2; y < 58; y += 4.5) m.box(21.24, y - 0.05, s * 4, 21.4, y + 0.05, s * 19.5, P.cladDark, 0.01);
+    for (let y = UP; y < 47; y += 4.5) for (let x = 22; x < 42; x += 4) {
+      if (k.r() < (s < 0 ? 0.35 : 0.06)) {
+        if (y < 15) sheet(m, [x, y, s * 20.45], [x + 4, y, s * 20.45], s < 0 ? P.clothOrange : P.clothTeal);
+        continue;
+      }
       k.glassQuad([[x + 0.1, y + 0.1, s * 20.6], [x + 3.9, y + 0.1, s * 20.6], [x + 3.9, y + 3.9, s * 20.6], [x + 0.1, y + 3.9, s * 20.6]], '#6fc6d8', 0.16 + k.r() * 0.1);
       m.box(x - 0.07, y, s * 20.5, x + 0.07, y + 4.5, s * 20.72, P.cladDark, 0.02);
     }
@@ -189,17 +219,24 @@ function playable(k: Kit): void {
     for (const y of [5.5, 5.0, 9.5]) m.rod([52.42, y, 0], [52.42, y, s * 18], 0.03, P.ochre, 6);
     for (let z = 0; z <= 18; z += 1.5) m.box(50.6, 4.27, s * z - 0.06, 52.4, 4.3, s * z + 0.06, P.steelDark, 0);
     if (zero) {
-      for (const z of [-19.5, -10.5, -4.5]) X.onFace(k, 'x', 21.5, -1, z, 0, () => X.growth(k, 1.2, 4, 10, 0.4));
+      for (const z of [-19.5, -10.5, -4.5]) X.onFace(k, 'x', 21.5, -1, z, 0, () => X.growth(k, 0.7, 4, 10, 0.4));
       X.tendril(k, [[20.5, 0.1, -21.5], [21, 3, -20.6], [21.1, 7, -18], [21.2, 12, -15], [20.9, 20, -12], [20.9, 30, -6], [21, 42, -8], [21, 56, -14]], 0.3);
       X.tendril(k, [[48, 0.1, -23], [49.5, 5, -21], [50.8, 11, -18], [51, 20, -12], [51, 34, -8]], 0.26);
       X.tendril(k, [[30, 0.1, -22.5], [31, 5, -21], [33, 12, -20.9], [36, 22, -21], [33, 36, -21], [36, 52, -21]], 0.28);
-      for (const [x, y] of [[31, 5], [34, 14], [35, 24], [34, 40]] as const) X.onFace(k, 'z', -20.7, -1, x, y, () => X.growth(k, 5, 6, 12, 0.7));
+      // Not over the open floors: what hangs there hides whoever stands behind it.
+      for (const [x, y] of [[31, 5], [34, 14], [35, 24], [34, 40]] as const) {
+        const grow = (): void => X.onFace(k, 'z', -20.7, -1, x, y, () => X.growth(k, 5, 6, 12, 0.7));
+        if (y < 13) unseen(k, grow);
+        else grow();
+      }
     } else {
       // Plants have moved into the south floors.
       k.ivy(20.5, 5.2, 9, 22, 33, 'z', 1, 0.5, X.GREEN, true);
       k.ivy(20.5, 0.3, 4.4, 47, 50.4, 'z', 1, 0.6, X.GREEN);
       for (const [x, z] of [[23.5, 19.3], [26.5, 19.2], [46, 19.2], [48.6, 18.8]] as const) for (let i = 0; i < 3; i++) k.leafCloud([x + (k.r() - 0.5), 9.2, z + (k.r() - 0.5) * 0.6], 0.5, 60, i ? X.GREEN : X.BLOSSOM, 0.14, 0.6, 0.1);
+      k.thin = 7;
       k.tree(48.4, 9, 17.6, 4.2, 1.3, X.BLOSSOM, 0.8);
+      k.thin = 1;
     }
   }
   // Scaffold decks: boards.

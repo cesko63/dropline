@@ -8,6 +8,7 @@
 // neighbours see.
 import { writeFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { Bvh } from './bvh';
 import { buildSpireNine } from './headless';
 
 const { kit, map } = await buildSpireNine();
@@ -57,132 +58,9 @@ for (const p of all) {
     }
   }
 }
-const T = Float32Array.from(tri), N = owner.length;
-console.log(`${N} triangles, ${ids.length} blocks, ${pool.reduce((s, p) => s + p.length / 3, 0)} points to look at`);
-
-// ---------------------------------------------------------------- a tree of boxes
-
-const order = Uint32Array.from({ length: N }, (_, i) => i);
-const mid = new Float32Array(N * 3);
-for (let i = 0; i < N; i++) for (let a = 0; a < 3; a++) mid[i * 3 + a] = (T[i * 9 + a] + T[i * 9 + 3 + a] + T[i * 9 + 6 + a]) / 3;
-const box: number[] = [], kid: number[] = [], count: number[] = [];
-function node(from: number, to: number): number {
-  const id = kid.length;
-  kid.push(0);
-  count.push(0);
-  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], cl = [...lo], ch = [...hi];
-  for (let i = from; i < to; i++) {
-    const t = order[i] * 9;
-    for (let a = 0; a < 3; a++) {
-      for (let k = a; k < 9; k += 3) {
-        lo[a] = Math.min(lo[a], T[t + k]);
-        hi[a] = Math.max(hi[a], T[t + k]);
-      }
-      cl[a] = Math.min(cl[a], mid[order[i] * 3 + a]);
-      ch[a] = Math.max(ch[a], mid[order[i] * 3 + a]);
-    }
-  }
-  box.push(...lo, ...hi);
-  const ext = [0, 1, 2].map((a) => ch[a] - cl[a]), ax = ext.indexOf(Math.max(...ext));
-  if (to - from <= 4 || ext[ax] < 1e-6) {
-    kid[id] = from;
-    count[id] = to - from;
-    return id;
-  }
-  // Best of 12 cuts across the longest axis by area times triangles.
-  const bins = 12;
-  const n = new Array(bins).fill(0), bl = Array.from({ length: bins }, () => [Infinity, Infinity, Infinity]), bh = Array.from({ length: bins }, () => [-Infinity, -Infinity, -Infinity]);
-  const at = (i: number): number => Math.min(bins - 1, Math.floor(((mid[order[i] * 3 + ax] - cl[ax]) / ext[ax]) * bins));
-  for (let i = from; i < to; i++) {
-    const b = at(i), t = order[i] * 9;
-    n[b]++;
-    for (let k = 0; k < 9; k++) {
-      bl[b][k % 3] = Math.min(bl[b][k % 3], T[t + k]);
-      bh[b][k % 3] = Math.max(bh[b][k % 3], T[t + k]);
-    }
-  }
-  const cost = (b0: number, b1: number): number => {
-    const l = [Infinity, Infinity, Infinity], h = [-Infinity, -Infinity, -Infinity];
-    let c = 0;
-    for (let b = b0; b < b1; b++) {
-      c += n[b];
-      for (let a = 0; a < 3; a++) {
-        l[a] = Math.min(l[a], bl[b][a]);
-        h[a] = Math.max(h[a], bh[b][a]);
-      }
-    }
-    if (!c) return 0;
-    const d = [h[0] - l[0], h[1] - l[1], h[2] - l[2]];
-    return c * (d[0] * d[1] + d[1] * d[2] + d[2] * d[0]);
-  };
-  let best = 1, least = Infinity;
-  for (let c = 1; c < bins; c++) {
-    const s = cost(0, c) + cost(c, bins);
-    if (s < least) [best, least] = [c, s];
-  }
-  let m = from;
-  for (let i = from; i < to; i++) if (at(i) < best) {
-    const o = order[i];
-    order[i] = order[m];
-    order[m++] = o;
-  }
-  if (m === from || m === to) m = (from + to) >> 1;
-  node(from, m);
-  kid[id] = node(m, to);
-  return id;
-}
-node(0, N);
-const B = Float32Array.from(box), K = Uint32Array.from(kid), C = Uint32Array.from(count);
-console.log(`tree of ${K.length} in ${((performance.now() - start) / 1000).toFixed(1)} s`);
-
-const stack = new Int32Array(256);
-/** The nearest triangle in the way within `far`, or -1. */
-let hitAt = 0;
-function look(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, far: number): number {
-  const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz;
-  let found = -1, top = 0;
-  stack[top++] = 0;
-  while (top) {
-    const n = stack[--top], b = n * 6;
-    const x0 = (B[b] - ox) * ix, x1 = (B[b + 3] - ox) * ix, y0 = (B[b + 1] - oy) * iy, y1 = (B[b + 4] - oy) * iy, z0 = (B[b + 2] - oz) * iz, z1 = (B[b + 5] - oz) * iz;
-    const t0 = Math.max(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), 0), t1 = Math.min(Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1), far);
-    if (!(t0 <= t1)) continue;
-    if (!C[n]) {
-      // The nearer side first, by where the far one's box starts along the ray.
-      const p = n + 1, q = K[n];
-      const pm = (B[p * 6] + B[p * 6 + 3]) * dx + (B[p * 6 + 1] + B[p * 6 + 4]) * dy + (B[p * 6 + 2] + B[p * 6 + 5]) * dz;
-      const qm = (B[q * 6] + B[q * 6 + 3]) * dx + (B[q * 6 + 1] + B[q * 6 + 4]) * dy + (B[q * 6 + 2] + B[q * 6 + 5]) * dz;
-      if (pm < qm) {
-        stack[top++] = q;
-        stack[top++] = p;
-      } else {
-        stack[top++] = p;
-        stack[top++] = q;
-      }
-      continue;
-    }
-    for (let i = K[n]; i < K[n] + C[n]; i++) {
-      const t = order[i] * 9;
-      const ax = T[t + 3] - T[t], ay = T[t + 4] - T[t + 1], az = T[t + 5] - T[t + 2], cx = T[t + 6] - T[t], cy = T[t + 7] - T[t + 1], cz = T[t + 8] - T[t + 2];
-      const px = dy * cz - dz * cy, py = dz * cx - dx * cz, pz = dx * cy - dy * cx;
-      const det = ax * px + ay * py + az * pz;
-      if (Math.abs(det) < 1e-12) continue;
-      const sx = ox - T[t], sy = oy - T[t + 1], sz = oz - T[t + 2];
-      const u = (sx * px + sy * py + sz * pz) / det;
-      if (u < 0 || u > 1) continue;
-      const qx = sy * az - sz * ay, qy = sz * ax - sx * az, qz = sx * ay - sy * ax;
-      const w = (dx * qx + dy * qy + dz * qz) / det;
-      if (w < 0 || u + w > 1) continue;
-      const d = (cx * qx + cy * qy + cz * qz) / det;
-      if (d > 1e-3 && d < far) {
-        far = d;
-        found = order[i];
-      }
-    }
-  }
-  hitAt = far;
-  return found;
-}
+console.log(`${owner.length} triangles, ${ids.length} blocks, ${pool.reduce((s, p) => s + p.length / 3, 0)} points to look at`);
+const bvh = new Bvh(tri);
+console.log(`tree in ${((performance.now() - start) / 1000).toFixed(1)} s`);
 
 // ---------------------------------------------------------------- looking around
 
@@ -217,16 +95,16 @@ for (let f = 0; f + 1 < FLOORS.length; f++) for (let k = 0; k < NZ; k++) for (le
           break;
         }
         rays++;
-        const h = look(x, y, z, dx / d, dy / d, dz / d, d);
+        const h = bvh.look(x, y, z, dx / d, dy / d, dz / d, d);
         // Small things are laid over what is behind them, so near enough is there.
-        if (h < 0 || hitAt > d - 0.3) seen[t] = 1;
+        if (h < 0 || bvh.dist > d - 0.3) seen[t] = 1;
         if (h >= 0 && owner[h] >= 0) seen[owner[h]] = 1;
       }
     }
     for (let n = 0; n < AROUND; n++) {
       const u = rand() * 2 - 1, w = rand() * Math.PI * 2, r = Math.sqrt(1 - u * u);
       rays++;
-      const h = look(x, y, z, r * Math.cos(w), u, r * Math.sin(w), 400);
+      const h = bvh.look(x, y, z, r * Math.cos(w), u, r * Math.sin(w), 400);
       if (h >= 0 && owner[h] >= 0) seen[owner[h]] = 1;
     }
   }

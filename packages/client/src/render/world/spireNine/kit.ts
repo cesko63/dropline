@@ -194,6 +194,9 @@ export class Kit {
   holos = new Quads({ aHolo: 4, aDim: 2 });
   glasses = new Quads({ aGlass: 4 });
   leaves = new Quads({ aLeaf: 4 });
+  /** Draws every `thin`th leaf only: what grows where pilots fight must not hide one. */
+  thin = 1;
+  private leafNo = 0;
   cones = new Quads({ aCone: 4 });
   puffs = new Quads({ aPuff: 4 });
   towers = new Quads({ aTow: 4 });
@@ -459,6 +462,7 @@ export class Kit {
     const n = new THREE.Vector3().crossVectors(t, b).normalize();
     if (nUp) n.set(...nUp);
     const ex = { aLeaf: [Math.sqrt(Math.min(1, c[0] * v)), Math.sqrt(Math.min(1, c[1] * v)), Math.sqrt(Math.min(1, c[2] * v)), this.r()] };
+    if (this.leafNo++ % this.thin) return;
     const P = (u: number, w: number): THREE.Vector3 => this.W([p[0] + t.x * u * s + b.x * w * s, p[1] + b.y * w * s, p[2] + t.z * u * s + b.z * w * s]);
     const k = this.leaves.count;
     const nn = n.transformDirection(this.m.matrix);
@@ -519,7 +523,7 @@ export class Kit {
     this.pts.a.push(size, speed, this.r(), kind);
     this.pts.t.push(c[0] * k, c[1] * k, c[2] * k);
   }
-  puff(x: number, y: number, z: number, w: number, h: number, kind: 0 | 1 | 2): void {
+  puff(x: number, y: number, z: number, w: number, h: number, kind: 0 | 1 | 2 | 3): void {
     const b = this.puffs.count;
     const ex = { aPuff: [w, h, this.r(), kind] };
     const n = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(x, y, z);

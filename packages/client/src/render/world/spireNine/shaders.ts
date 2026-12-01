@@ -378,7 +378,8 @@ export function pointMaterial(): THREE.ShaderMaterial {
   });
 }
 
-/** Smoke columns and steam: billboards with rolling noise. aPuff: size xy, seed, kind (0 smoke, 1 steam, 2 crimson smoke). */
+/** Smoke columns and steam: billboards with rolling noise. aPuff: size xy, seed, kind (0 smoke, 1 steam, 2 crimson smoke,
+ * 3 crimson steam). Steam stands where pilots fight, so it is thin enough to see one through. */
 export function smokeMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: uniforms(),
@@ -394,11 +395,12 @@ export function smokeMaterial(): THREE.ShaderMaterial {
       void main(){ vec3 c=position; vec3 f=cameraPosition-c; f.y=0.; f=normalize(f); vec3 r=normalize(cross(vec3(0.,1.,0.),f)); vec3 w=c+r*(uv.x-.5)*aPuff.x+vec3(0.,uv.y*aPuff.y,0.); vP=w; vUv=uv; vF=aPuff; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform float uClip; uniform vec3 uSun; uniform vec3 uSunCol; varying vec2 vUv; varying vec3 vP; flat varying vec4 vF; ${NOISE} ${AIR}
-      float dens(vec2 u){ float s=vF.z*40.; float sp=vF.w>.5&&vF.w<1.5?.35:.045; vec2 q=vec2((u.x-.5)*2.2,u.y*3.4-uTime*sp*3.); q.x+=(fbm2(vec2(u.y*2.-uTime*sp,s),3)-.5)*1.2*u.y; float n=fbm2(q*1.7+s,5); float wd=mix(.16,.62,pow(u.y,.7)); float e=smoothstep(wd,wd*.15,abs(u.x-.5+.16*(fbm2(vec2(u.y*1.4-uTime*sp*.5,s+3.),3)-.5)*u.y*2.)); return sat(e*(n*1.7-.42))*smoothstep(0.,.06,u.y)*smoothstep(1.,.55,u.y); }
+      #define STEAM (abs(vF.w-1.)<.5||vF.w>2.5)
+      float dens(vec2 u){ float s=vF.z*40.; float sp=STEAM?.35:.045; vec2 q=vec2((u.x-.5)*2.2,u.y*3.4-uTime*sp*3.); q.x+=(fbm2(vec2(u.y*2.-uTime*sp,s),3)-.5)*1.2*u.y; float n=fbm2(q*1.7+s,5); float wd=mix(.16,.62,pow(u.y,.7)); float e=smoothstep(wd,wd*.15,abs(u.x-.5+.16*(fbm2(vec2(u.y*1.4-uTime*sp*.5,s+3.),3)-.5)*u.y*2.)); return sat(e*(n*1.7-.42))*smoothstep(0.,.06,u.y)*smoothstep(1.,.55,u.y); }
       void main(){ if(vP.y<uClip) discard; float d=dens(vUv); if(d<.004) discard; float d2=dens(vUv+vec2(-.035,.05)); float l=sat(.5+(d-d2)*2.2);
         vec3 c=vF.w<.5?mix(vec3(.05,.045,.06),vec3(.70,.34,.19),l*.75):vF.w<1.5?mix(vec3(.30,.27,.30),vec3(1.5,1.0,.7),l):mix(vec3(.03,.016,.022),vec3(.75,.10,.12),l*.6);
-        c+=vF.w<.5||vF.w>1.5?vec3(2.2,.55,.12)*smoothstep(.16,.0,vUv.y)*d*1.2:vec3(0.);
-        float a=sat(d*(vF.w>.5&&vF.w<1.5?.30:1.25)); vec4 air=airAt(vP); gl_FragColor=vec4((c*air.a+air.rgb)*a,a); }`,
+        c+=!STEAM?vec3(2.2,.55,.12)*smoothstep(.16,.0,vUv.y)*d*1.2:vec3(0.);
+        float a=sat(d*(STEAM?.30:1.25)); vec4 air=airAt(vP); gl_FragColor=vec4((c*air.a+air.rgb)*a,a); }`,
   });
 }
 

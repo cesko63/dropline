@@ -196,6 +196,9 @@ export function buildNav(map: MapData, world: CollisionWorld, body: NavBody = PI
   const fallClear = (x: number, y: number, z: number, height: number, k: number): boolean =>
     clear(x + NX[k] * ROOM, y, z + NZ[k] * ROOM, height, ROOM);
 
+  const edgeClear = (x: number, y: number, z: number, k: number): boolean =>
+    clear(x + NX[k] / 2, y + body.stepHeight, z + NZ[k] / 2, body.height - body.stepHeight);
+
   /** A wall face right in front of a body standing at x, y, z, facing neighbour direction k (not a door). */
   const dir = v3();
   const wallAhead = (x: number, y: number, z: number, k: number): boolean => {
@@ -237,7 +240,8 @@ export function buildNav(map: MapData, world: CollisionWorld, body: NavBody = PI
           continue;
         } else if (dy < 0 && -dy <= NAV.dropMax) {
           // The whole fall, from standing at a's height down to b, must be open.
-          if (fallClear(cx(ni), nodeY[b], cz(nj), -dy + body.height, k)) add(b, Link.Drop, 1 + -dy * 0.4);
+          // So must the edge itself: a railing or a pane between the two cells touches neither.
+          if (edgeClear(cx(ci), ya, cz(cj), k) && fallClear(cx(ni), nodeY[b], cz(nj), -dy + body.height, k)) add(b, Link.Drop, 1 + -dy * 0.4);
         } else if (dy > 0 && body.jumps && dy <= NAV.climbMax) {
           addClimb(a, ci, cj, k, b);
         }

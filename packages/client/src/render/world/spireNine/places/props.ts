@@ -110,7 +110,7 @@ export function laundry(k: Kit, a: V3, b: V3, n: number): void {
     const t = (i + 0.7) / (n + 0.5);
     const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t - 0.22 * 4 * t * (1 - t), z = a[2] + (b[2] - a[2]) * t;
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    const ux = ((b[0] - a[0]) / len) * 0.3, uz = ((b[2] - a[2]) / len) * 0.3, h = 0.6 + k.r() * 0.5, sw = (k.r() - 0.5) * 0.12;
+    const ux = ((b[0] - a[0]) / len) * 0.2, uz = ((b[2] - a[2]) / len) * 0.2, h = 0.4 + k.r() * 0.35, sw = (k.r() - 0.5) * 0.12;
     const p = c[Math.floor(k.r() * c.length)];
     k.m.quad([x - ux, y - h, z - uz + sw], [x + ux, y - h, z + uz + sw], [x + ux, y, z + uz], [x - ux, y, z - uz], p);
     k.m.quad([x + ux, y - h, z + uz + sw], [x - ux, y - h, z - uz + sw], [x - ux, y, z - uz], [x + ux, y, z + uz], p);
@@ -398,7 +398,7 @@ export function blastWall(k: Kit, len: number, h: number, d: number, paint: Mat,
     const a = -len / 2 + (i / n) * len + 0.015, b = -len / 2 + ((i + 1) / n) * len - 0.015;
     if (zero) {
       const lean = 0.06 * (i % 2 ? 1 : -1);
-      m.prism([[a, 0], [b, 0], [b, h * 0.82], [(a + b) / 2 + lean, h], [a, h * 0.9]], -d * 0.5, d * 0.5, P.machine);
+      m.prism([[a, 0], [b, 0], [b, h * 0.87], [(a + b) / 2 + lean, h], [a, h * 0.9]], -d * 0.5, d * 0.5, P.machine);
       k.glowBox(b + 0.005, 0.15, -d * 0.3, b + 0.025, h * 0.8, d * 0.3, CRIMSON, 5);
       m.box(a + 0.18, h * 0.2, d * 0.5, b - 0.18, h * 0.62, d * 0.5 + 0.04, P.machineHi, 0.03);
       m.box(a + 0.18, h * 0.2, -d * 0.5 - 0.04, b - 0.18, h * 0.62, -d * 0.5, P.machineHi, 0.03);
@@ -466,7 +466,8 @@ export function growth(k: Kit, w: number, h: number, n: number, deep = 0.5, ligh
     const x = (k.r() - 0.5) * w, v = Math.pow(k.r(), 1.4), y = v * h;
     const s = (0.35 + k.r() * 0.9) * (1.15 - v * 0.7);
     k.m.at(x, y, 0, () => {
-      const t = deep * (0.2 + k.r() * 0.8) * (1.1 - v);
+      // Thick plates are set into the surface, so none stands out of it further than what is solid.
+      const deepest = deep * (0.2 + k.r() * 0.8) * (1.1 - v), t = Math.min(deepest, Math.max(0.06, 0.36 - s * 0.2));
       k.m.prism([[-s * 0.5, -s * 0.6], [s * 0.35, -s * 0.75], [s * 0.55, s * 0.1], [s * 0.1, s * 0.9], [-s * 0.45, s * 0.3]], -0.05, t, k.r() < 0.3 ? P.machineHi : P.machine);
       if (k.r() < 0.45) k.glowBox(-s * 0.3, -s * 0.5, t, s * 0.18, -s * 0.44, t + 0.012, CRIMSON, 6);
     }, (k.r() - 0.5) * 0.5, (k.r() - 0.5) * 0.4, (k.r() - 0.5) * 1.2);

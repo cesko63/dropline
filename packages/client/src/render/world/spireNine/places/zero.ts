@@ -122,7 +122,7 @@ function ribbon(k: Kit, u0: number, u1: number, y0: number, y1: number, z: numbe
   const m = k.m, n = Math.max(1, Math.round((u1 - u0) / 2.2)), w = (u1 - u0) / n;
   m.box(u0, y0, z, u1, y1, z + 0.02, Z.deep, 0);
   lip(k, u0 - 0.2, u1 + 0.2, [[z, y1], [z + 0.85, y1 + 0.25], [z + 0.85, y1 + 0.7], [z, y1 + 0.95]], Z.pale);
-  lip(k, u0 - 0.2, u1 + 0.2, [[z, y0], [z, y0 - 0.5], [z + 0.45, y0 - 0.5], [z + 0.45, y0 - 0.25]], Z.smooth);
+  lip(k, u0 - 0.2, u1 + 0.2, [[z, y0], [z, y0 - 0.5], [z + 0.36, y0 - 0.5], [z + 0.36, y0 - 0.25]], Z.smooth);
   for (let i = 0; i < n; i++) {
     const u = u0 + (i + 0.5) * w;
     k.window([u, (y0 + y1) / 2, z + 0.03], 0, w - 0.16, y1 - y0, 0, '#7d8794');
@@ -338,8 +338,8 @@ function line(k: Kit): void {
       k.lamp([u, 7.9, 2.3], WHITE, 13, 18, [0, -1, 0.3], 70);
     }
     for (const u of [-7.4, 7.4]) {
-      m.box(u - 0.5, 8.7, 2.3, u + 0.5, 9.2, 3.1, Z.steel, 0.04);
-      k.glowBox(u - 0.4, 8.66, 2.5, u + 0.4, 8.7, 3.0, '#ffffff', 22);
+      m.box(u - 0.5, 8.8, 2.1, u + 0.5, 9.2, 2.74, Z.steel, 0.04);
+      k.glowBox(u - 0.4, 8.76, 2.24, u + 0.4, 8.8, 2.68, '#ffffff', 22);
       k.cone([u, 8.6, 2.8], [u * 0.02, -1, 0.5], 11, 0.4, 3.6, WHITE, 0.22);
       k.lamp([u, 8.4, 3.0], WHITE, 70, 24, [0, -1, 0.5], 36);
     }
@@ -354,7 +354,7 @@ function line(k: Kit): void {
     const t = k.text('09', { color: '#ffffff', px: 220, weight: 800 });
     m.box(-7, 8.8, 1.5, 7, 14.6, 1.62, Z.red, 0.02);
     k.decal(t.uv, [0, 11.7, 1.64], 0, 5.4, 5.2, '#e6e0d6', 0, 0.35);
-    for (const u of [-9.6, 9.6]) m.box(u - 0.35, 7.6, 1.4, u + 0.35, 15, 1.9, Z.pale, 0.05);
+    for (const u of [-9.6, 9.6]) m.box(u - 0.35, 8.0, 1.4, u + 0.35, 15, 1.82, Z.pale, 0.05);
   });
 }
 
@@ -366,7 +366,7 @@ function above(k: Kit): void {
   mass(k, -40, 15, -66, -11.2, 20.6, F + 1.2);
   X.onFace(k, 'z', F, 1, 0, 0, () => {
     cells(k, -40, -11.2, 15.3, 20.6, { nx: 12, ny: 2, front: 2.4, lit: 0.26, blank: 0.12 });
-    lip(k, -40.2, -11.0, [[1.2, 14.6], [2.5, 14.9], [2.5, 15.4], [0, 15.4], [0, 14.6]], Z.pale);
+    lip(k, -40.05, -11.0, [[1.2, 14.6], [2.5, 14.9], [2.5, 15.4], [0, 15.4], [0, 14.6]], Z.pale);
   });
   mass(k, -37, 20.6, -64, -7.4, 26.6, F + 2.2);
   X.onFace(k, 'z', F, 1, 0, 0, () => {
@@ -487,6 +487,7 @@ function above(k: Kit): void {
 
   // Undersides over the yard.
   soffit(k, -40, -11.2, -66, B, 15, 4.1);
+  m.box(13.5, 15, -65.5, 27.4, 15.1, B, Z.wall, 0);
   soffit(k, 13.5, 60, -66, B, 15, 4.1);
   // Piers opening upward off the two buttresses.
   for (const x of [-19, 19]) k.m.at(x, 0, 0, () => {
@@ -575,7 +576,7 @@ function yard(k: Kit): void {
         k.decal(t.uv, [0, 4.0, 0.37], 0, tw, tw / t.ratio, '#e6e0d6', 0, 0.35);
       }
     });
-    m.box(x0 - 0.3, 6.45, -63.35, x1 + 0.3, 6.95, -61.15, Z.pale, 0.06);
+    m.box(x0 - 0.25, 6.25, -63.28, x1 + 0.25, 6.7, -61.22, Z.pale, 0.06);
   }
 
   // T-walls in front of the small doors.

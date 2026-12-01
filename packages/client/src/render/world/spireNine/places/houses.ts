@@ -3,6 +3,7 @@ import type { Kit } from '../kit';
 import { L } from '../textures';
 import { P } from './paint';
 import * as X from './props';
+import { unseen } from './zero';
 
 /** West row: Transit Hall, the apartment blocks, the checkpoint offices, and the site huts. */
 
@@ -23,7 +24,7 @@ function cornice(k: Kit, n: 'x' | 'z', f: number, dir: number, a0: number, a1: n
     const m = k.m;
     m.box(-len / 2, -0.5, 0, len / 2, -0.3, out * 0.45, p, 0.03);
     m.box(-len / 2 - 0.05, -0.3, 0, len / 2 + 0.05, 0.12, out, p, 0.04);
-    m.box(-len / 2 - 0.1, 0.12, -0.3, len / 2 + 0.1, 0.2, out + 0.06, p, 0.03);
+    m.box(-len / 2 - 0.05, 0.12, -0.3, len / 2 + 0.05, 0.18, out + 0.03, p, 0.03);
     const q = Math.round(len / 0.7);
     for (let i = 0; i < q; i++) m.cbox(-len / 2 + ((i + 0.5) / q) * len, -0.38, out * 0.6, 0.22, 0.18, out * 0.6, p, 0.02);
   });
@@ -62,7 +63,7 @@ function hall(k: Kit): void {
     cornice(k, 'z', s * 12, s, x0, x1, 8, P.concMid);
     band(k, 'z', s * 12, s, x0, x1, 3.62, 0.26, 0.12, P.concMid);
   }
-  cornice(k, 'x', x1, 1, -12, 12, 8, P.concMid, 0.5);
+  cornice(k, 'x', x1, 1, -12, 12, 8, P.concMid, 0.32);
   cornice(k, 'x', x0, -1, -12, 12, 8, P.concMid);
   // Upright bronze fins between the windows, a deep band, the big name.
   for (const z of [-11.6, -10.6, -6, -5.6, -1.4, -0.6, 0.6, 1.4, 5.6, 6, 10.6, 11.6]) X.onFace(k, 'x', x1, 1, z, 3.7, () => m.box(-0.09, 0, 0, 0.09, 3.85, 0.26, P.bronze, 0.02));
@@ -103,7 +104,7 @@ function hall(k: Kit): void {
     k.stripLamps([x0 + 2, 7.1, z], [x1 - 2, 7.1, z], '#ffeedd', 3, 11, 4.5);
     m.box(x0 + 0.5, 7.3, z - 0.18, x1 - 0.5, 7.6, z + 0.18, P.concMid, 0.04);
   }
-  for (const z of [-11.4, 11.4]) m.box(x0 + 0.55, 0, z - 0.06, x1 - 0.55, 1.2, z + 0.06, P.tileTeal, 0);
+  for (const z of [-11.4, 11.4]) for (const [a, b] of [[x0 + 0.55, -23], [-21, x1 - 0.55]]) m.box(a, 0, z - 0.06, b, 1.2, z + 0.06, P.tileTeal, 0);
   for (const [a, b] of [[-11.4, -8.1], [-5.9, 5.9], [8.1, 11.4]]) m.box(x0 + 0.5, 0, a, x0 + 0.56, 1.25, b, P.tileTeal, 0);
   // Lit picture panels along the inside walls, thin as a poster case.
   const pics: [number, number, number, string, 0 | 1 | 2 | 3][] = [[-34.2, -11.4, 0, '#ff6a3a', 1], [-28.6, -11.4, 0, '#29c4ff', 0], [-25.4, -11.4, 0, '#ff3a8a', 3], [-34.0, 11.4, Math.PI, '#ffb02e', 0], [-28.4, 11.4, Math.PI, '#35e0a0', 1], [-25.6, 11.4, Math.PI, '#ff4a6a', 3]];
@@ -166,8 +167,8 @@ function hall(k: Kit): void {
   for (const s of [1, -1]) {
     k.m.at(-33, 0, s * 9.8, () => X.stairs(k, 2.2, 7, 4, P.treadDark, s > 0 ? X.CYAN : X.CRIMSON), Math.PI / 2);
     for (const x of [-29, -27]) {
-      m.box(x - 0.7, 0.36, s * 5.6, x + 0.7, 0.44, s * 6.2, P.wood, 0.02);
-      for (const q of [-0.5, 0.5]) m.box(x + q - 0.04, 0, s * 5.65, x + q + 0.04, 0.36, s * 6.15, P.steelDark, 0.01);
+      m.box(x - 0.7, 0.3, s * 5.6, x + 0.7, 0.38, s * 6.2, P.wood, 0.02);
+      for (const q of [-0.5, 0.5]) m.box(x + q - 0.04, 0, s * 5.65, x + q + 0.04, 0.3, s * 6.15, P.steelDark, 0.01);
     }
   }
   // Roof: stair house, gravel, solar, vents, aerials against the stair house.
@@ -180,7 +181,7 @@ function hall(k: Kit): void {
       m.box(-0.68, 2.2, 0, 0.68, 2.34, 0.14, P.steelDark, 0.01);
       k.m.at(0, 2.5, 0, () => X.wallLamp(k, X.AMBER, 7, 0.5, false));
     });
-    for (const x of [-28.4, -23.6]) X.onFace(k, 'z', s * 2.5, s, x, 9.6, () => X.acUnit(k, 1.1));
+    for (const x of [-28.4, -23.6]) X.onFace(k, 'z', s * 2.5, s, x, 9.6, () => X.acUnit(k));
   }
   k.m.at(-27.5, 11.1, 0, () => {
     m.rod([0, 0, 0], [0, 4.4, 0], 0.05, P.steel, 6, 0.02);
@@ -207,7 +208,7 @@ function apartments(k: Kit, s: 1 | -1): void {
   door(k, 'z', s * zb, s, -23, 0, st, warm);
   for (const x of [-31, -23]) win(k, 'z', s * zb, s, x, 4, st, zero ? undefined : X.AMBER);
   const trim = zero ? P.concDark : P.concS2;
-  cornice(k, 'x', x1, 1, s * za, s * zb, 8, trim, 0.4);
+  cornice(k, 'x', x1, 1, s * za, s * zb, 8, trim, 0.33);
   cornice(k, 'x', x0, -1, s * za, s * zb, 8, trim);
   cornice(k, 'z', s * zb, s, x0, x1, 8, trim);
   band(k, 'x', x1, 1, s * za, s * zb, 3.72, 0.3, 0.16, trim);
@@ -234,15 +235,16 @@ function apartments(k: Kit, s: 1 | -1): void {
     for (const y of [0.8, 1.3, 1.8]) m.lathe([[1.97, y - 0.03], [2.0, y - 0.03], [2.0, y + 0.03], [1.97, y + 0.03]], P.rust, 24);
     for (const [a, b] of [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6], [-1.6, 1.6]]) m.box(a - 0.14, 0, b - 0.14, a + 0.14, 0.5, b + 0.14, P.rust, 0.02);
     if (zero) {
-      k.m.at(0, 0.4, 1.9, () => X.growth(k, 2.6, 1.6, 12, 0.35));
-      k.m.at(1.9, 0.4, 0, () => X.growth(k, 2.6, 1.6, 10, 0.35, false), Math.PI / 2);
+      k.m.at(0, 0.4, 1.65, () => X.growth(k, 1, 1.2, 12, 0.35));
+      k.m.at(1.65, 0.4, 0, () => X.growth(k, 1, 1.2, 10, 0.35, false), Math.PI / 2);
     } else {
       const t = k.text('9', { color: '#f3e7cf', px: 200 });
       for (const a of [0, 1.5708, 3.1416, 4.7124]) k.decal(t.uv, [Math.sin(a) * 1.99, 1.3, Math.cos(a) * 1.99], a, 0.8, 1.1, '#ffffff', 0, 0.6);
     }
   });
   for (const x of [-33, -29.5]) k.m.at(x, 8, s * 17, () => {
-    if (zero) X.growth(k, 1.2, 0.8, 5, 0.4, false);
+    // What grew there before stood in the open, with nothing solid behind it.
+    if (zero) unseen(k, () => X.growth(k, 1.2, 0.8, 5, 0.4, false));
     else {
       m.box(-0.9, 0, -0.5, 0.9, 0.06, 0.5, P.steelDark, 0.01);
     }
@@ -254,8 +256,8 @@ function apartments(k: Kit, s: 1 | -1): void {
   X.onFace(k, 'z', s * zb, s, -28, 0, () => X.pipeRun(k, 7.4, 0.08, P.rust));
   if (!zero) {
     // Shops on the ground floor, a hotel above.
-    X.onFace(k, 'x', x1, 1, 26, 2.95, () => X.awning(k, 3.4, 1.2, P.clothRed));
-    X.onFace(k, 'x', x1, 1, 18, 2.95, () => X.awning(k, 2.8, 1.1, P.clothTeal));
+    X.onFace(k, 'x', x1, 1, 26, 3.25, () => X.awning(k, 3.4, 0.85, P.clothRed, 1));
+    X.onFace(k, 'x', x1, 1, 18, 3.25, () => X.awning(k, 2.8, 0.85, P.clothTeal, 1));
     X.onFace(k, 'x', x1, 1, 22.2, 2.35, () => X.marquee(k, 'SALT & SMOKE', '#ff7a3a', 0.62, { box: true, power: 4, sub: 'NOODLES  ALL NIGHT' }));
     X.onFace(k, 'x', x1, 1, 15.6, 4.1, () => X.blade(k, 'KESTREL', X.CYAN, 3.5, 0.25));
     X.onFace(k, 'x', x1, 1, 30.4, 4.0, () => X.blade(k, 'HOTEL', X.MAGENTA, 2.9, 0.25, 0.5));
@@ -318,7 +320,7 @@ function office(k: Kit, s: 1 | -1): void {
     });
     k.ivy(x1, 2.7, 4.6, 54.4, 56.5, 'x', 1, 0.8, X.GREEN, true);
   } else {
-    for (const z of [42.2, 46.4, 51, 55.4]) X.onFace(k, 'x', x1, 1, s * z, 0, () => X.growth(k, 1.6, 4, 12, 0.5));
+    for (const z of [42.2, 46.4, 51, 55.4]) X.onFace(k, 'x', x1, 1, s * z, 0, () => X.growth(k, 1.2, 4, 12, 0.5));
     for (const x of [-35, -28, -21]) X.onFace(k, 'z', s * za, -s, x, 0, () => X.growth(k, 1.6, 4, 12, 0.5));
     X.tendril(k, [[-17, 0.1, -40], [-17.6, 2.5, -42.5], [-18.4, 4.8, -46], [-24, 5.0, -49], [-30, 4.8, -53], [-34, 6, -57]], 0.2);
   }

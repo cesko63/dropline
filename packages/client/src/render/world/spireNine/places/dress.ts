@@ -19,7 +19,7 @@ import { yards } from './yards';
  */
 
 /** Boxes a module draws as something else. Their collision is unchanged. */
-const DRAWN = /^(jib|jib-cab|jib-counterweight|[sn]-(bus|taxi|newsstand|hook|blastwall|car2?|jersey.*|planter|cross-[abcd]|carriage|rail-stair|deck-stair|cont-[ab]|apt-stair|apt-tank|spire-stair[12]|scaffold-stair|spire-glass|lobby-wall2?|lobby-desk|l2-studs2?|l2-crates|l3-.*|hoarding|girders[12]|c[1-6]|generator|pallets|screen-door[12]|yard-b[12]|office-crate)|hall-stair-[sn]|crane-base|scaffold-(pole|l[23]).*)$/;
+const DRAWN = /^(jib|jib-cab|jib-counterweight|[sn]-(bus|taxi(-hood)?|newsstand|hook(-top)?|blastwall|car2?(-top)?|jersey.*|planter|cross-[abcd]|carriage|rail-stair|deck-stair|cont-[ab]|apt-stair|apt-tank[23]?|spire-stair[12]|scaffold-stair|spire-glass|lobby-wall2?|lobby-desk|l2-studs2?|l2-crates|l3-.*|hoarding|girders[12]|c[1-6]|generator|pallets|screen-door[12]|yard-b[12]|office-crate)|hall-stair-[sn]|crane-base|scaffold-(pole|l[23]).*)$/;
 
 const wallSkin = (id: string): { out: Mat; low?: Mat; inn: Mat; ax: 0 | 2; sgn: number } | null => {
   let k: RegExpMatchArray | null;
@@ -106,7 +106,8 @@ function ground(k: Kit): void {
 export function dress(k: Kit, map: MapData): void {
   ground(k);
   for (const b of map.boxes) {
-    if (b.mat === 'clip') continue;
+    // `fit` boxes are only there to be solid where the modules draw something.
+    if (b.mat === 'clip' || b.id.startsWith('fit-')) continue;
     const { q, h, p } = place(b);
     const gnd = b.id.startsWith('ground');
     const skin = wallSkin(b.id);
@@ -146,7 +147,7 @@ export function dress(k: Kit, map: MapData): void {
   edges(k);
   skyline(k, map);
   // Tower slabs above the playable floors shade the street, so they count in the light.
-  for (let y = 13.5; y < 33; y += 4.5) k.vox.box(new THREE.Vector3(36, y - 0.25, 0), new THREE.Vector3(14.5, 0.3, 20.5), null, [0.4, 0.38, 0.35]);
+  for (let y = 14.4; y < 33; y += 4.5) k.vox.box(new THREE.Vector3(36, y - 0.25, 0), new THREE.Vector3(14.5, 0.3, 20.5), null, [0.4, 0.38, 0.35]);
   for (const z of [-20, 20]) for (let x = 22; x <= 50; x += 3) k.vox.box(new THREE.Vector3(x, 23, z), new THREE.Vector3(0.5, 10, 0.5), null, [0.4, 0.38, 0.35]);
   k.vox.box(new THREE.Vector3(20.9, 30.5, 0), new THREE.Vector3(0.3, 4, 3.6), null, [0.02, 0.02, 0.02]);
 }

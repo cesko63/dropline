@@ -54,7 +54,7 @@ function torn(k: Kit, z: number, dir: number, zero: boolean): void {
   }
   for (let i = 0; i < 16; i++) {
     const x = -53.5 + k.r() * 9, y = 6.9 + k.r() * 0.9, s = 0.25 + k.r() * 0.5;
-    m.at(x, y, z, () => m.box(-s, -s * 0.5, -s * 0.5, s, s * 0.5, s * 0.5, zero ? P.concN2 : P.concS2, 0.04), k.r() * 3, k.r() * 2, k.r() * 2);
+    m.at(x, y - 0.12, z - dir * 0.45, () => m.box(-s, -s * 0.5, -s * 0.5, s, s * 0.5, s * 0.5, zero ? P.concN2 : P.concS2, 0.04), k.r() * 3, k.r() * 2, k.r() * 2);
   }
   for (const x of [-52.4, -50.5, -47.5]) m.cable([x, 6.4, z], [x + 0.6, 3.8 + k.r(), z + dir * 0.8], -0.2, 0.03, P.black, 6);
   k.lamp([-47.4, 3.9, z + dir * 0.8], zero ? X.CRIMSON : '#ffd08a', 1.5, 6);
@@ -144,9 +144,9 @@ export function rail(k: Kit): void {
     m.bar([-48, 12.2, z], [-40, 12.75, z], 0.16, 0.34, P.cladTeal);
   }
   for (const x of [-56, -52, -44, -40]) m.box(x - 0.1, 12.35, -9.2, x + 0.1, 12.62, 9.2, P.cladTeal, 0.03);
-  m.box(-56.3, 12.82, -9.3, -55.9, 13.02, 9.3, P.bronze, 0.04);
-  m.box(-40.1, 12.82, -9.3, -39.7, 13.02, 9.3, P.bronze, 0.04);
-  for (const z of [-9.3, 9.3]) m.box(-56.3, 12.4, z - 0.12, -39.7, 13.0, z + 0.12, P.bronze, 0.04);
+  m.box(-56.3, 12.82, -9.25, -55.9, 13.02, 9.25, P.bronze, 0.04);
+  m.box(-40.1, 12.82, -9.25, -39.7, 13.02, 9.25, P.bronze, 0.04);
+  for (const z of [-9.15, 9.15]) m.box(-56.25, 12.46, z - 0.12, -39.75, 13.0, z + 0.12, P.bronze, 0.04);
   for (const x of [-54, -42]) for (const z of [-7, 7]) {
     m.at(x, 8, z, () => {
       m.box(-0.5, 0, -0.5, 0.5, 0.25, 0.5, P.concMid, 0.05);
@@ -164,7 +164,7 @@ export function rail(k: Kit): void {
     X.onFace(k, 'z', s * 3, s, -49, 9.0, () => {
       k.m.box(-4.2, 0.2, 0, 4.2, 1.7, 0.06, mat(L.clad, '#141a22', 0.25, 0.3), 0.02);
       k.holo([0, 0.95, 0.09], 0, 8, 1.3, s > 0 ? '#ffb347' : '#ff3050', 1.5, 2);
-      k.m.box(-5.0, 2.36, -0.2, 5.0, 2.6, 0.5, P.bronze, 0.04);
+      k.m.box(-5.0, 2.36, -0.2, 5.0, 2.6, 0.38, P.bronze, 0.04);
       k.lamp([0, 1, 1.4], s > 0 ? '#ffb347' : '#ff3050', 7, 12);
     });
   }
@@ -181,8 +181,6 @@ export function rail(k: Kit): void {
   }
   for (const s of [1, -1]) {
     const zero = s < 0;
-    // Parapet glass at the platform's outer edges.
-    for (const z of [8.5, 12]) k.glassQuad([[-36.02, 8, s * (z - 1.6)], [-36.02, 8, s * (z + 1.6)], [-36.02, 9, s * (z + 1.6)], [-36.02, 9, s * (z - 1.6)]], '#9fd8e8', 0.05);
     // Concourse front: tiled band, sign, lamps.
     X.onFace(k, 'z', s * 14, s, -48, 0, () => {
       for (const x of [-9, -3, 6]) X.frame(k, 0, 0, { metal: P.steelDark, sill: P.concS2 }, true);
@@ -284,7 +282,7 @@ export function rail(k: Kit): void {
     for (const [x, z] of [[-58.8, 15], [-55, 15], [-41, 37.6], [-43.4, 39.6]] as const) m.box(x - 0.1, 0, s * z - 0.1, x + 0.1, 7.6, s * z + 0.1, P.steelDark, 0.02);
     // The end box: signals and a platform number.
     X.onFace(k, 'z', s * 52, -s, -49, 8, () => {
-      m.box(-5, 4.3, -0.2, 5, 4.6, 0.4, zero ? P.machineHi : P.bronze, 0.04);
+      m.box(-5, 4.3, -0.2, 5, 4.6, 0.36, zero ? P.machineHi : P.bronze, 0.04);
       m.box(-1.2, 0, 0, 1.2, 2.6, 0.06, zero ? P.black : P.teal, 0.02);
       k.m.at(0, 3.4, 0, () => X.marquee(k, zero ? 'NO SERVICE' : 'END OF LINE', zero ? X.CRIMSON : X.AMBER, 0.6, { box: true, power: 3, flick: zero ? 0.8 : 0 }));
       for (const q of [-2.3, 2.3]) {

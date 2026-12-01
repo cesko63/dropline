@@ -73,11 +73,12 @@ seats with bots.
 | `pnpm host` | Start the game server on port 8787 (`PORT`, `SEED` and `MAP` change the port, the match and the map) |
 | `pnpm dev:server` | The same, restarting when the code changes |
 | `pnpm lag` | Start the lag simulator on port 8788, in front of the server (see Multiplayer) |
-| `pnpm test` | Run the headless movement, combat, bot, mech, netcode, settings and sound tests |
+| `pnpm test` | Run the headless movement, combat, bot, mech, map, netcode, settings and sound tests |
 | `pnpm typecheck` | Type-check all packages |
 | `pnpm build` | Production build of the client |
 | `pnpm balance` | Play the rules headless and print the balance report: time to kill per weapon and range, time to down each mech, and 24 bot matches on Spire Nine (`pnpm balance -- 60` for 60) |
 | `pnpm map:spire-nine` | Rebuild `data/maps/spire-nine.json` from its generator |
+| `pnpm fit:spire-nine` | List where Spire Nine looks solid and is not, or is solid and does not look it (`pnpm fit:spire-nine 3000000` casts three million rays; a test casts 400,000) |
 | `pnpm sight:spire-nine` | Rebuild the new look's table of what can be seen from where (about 5 minutes; a test says when) |
 | `pnpm audio` | Rebuild `assets/audio`, `assets/music` and `AUDIO.md` from the CC0 recordings and music listed in `tools/audio/sounds.json` (needs ffmpeg) |
 
@@ -211,12 +212,12 @@ show the balance a player meets offline. Results of 48 matches:
 
 | | Result |
 |---|---|
-| Sides | Corps 44%, Z.E.R.O 56% (over the three runs of 24, 48 and 48 matches, Corps 47%: within chance) |
-| Match length | 4.9 min median, 4.1 to 5.5 |
-| Pilots killed by | Carbine 27%, Scattergun 23%, Halberd 20%, Marksman 10%, Lynx 9%, Bastion 9% |
-| Bot roles on foot, kills per death | Scattergun 0.79, Carbine 0.55, Marksman 0.53 |
-| Points a mech earns before it is destroyed | Halberd 2.9, Bastion 2.3, Lynx 3.4 (a mech destroyed gives the other side 3) |
-| Points | 60% from pilots killed, 40% from mechs destroyed |
+| Sides | Corps 44%, Z.E.R.O 56%. Over 240 matches Corps 43%, and 41% on the map before its overhangs were solid: the overhangs did not shift it, but Z.E.R.O's lead is more than chance |
+| Match length | 4.9 min median, 4.0 to 6.0 |
+| Pilots killed by | Carbine 26%, Scattergun 24%, Halberd 20%, Marksman 10%, Lynx 10%, Bastion 9% |
+| Bot roles on foot, kills per death | Scattergun 0.81, Carbine 0.54, Marksman 0.51 |
+| Points a mech earns before it is destroyed | Halberd 3.0, Bastion 2.3, Lynx 3.3 (a mech destroyed gives the other side 3) |
+| Points | 59% from pilots killed, 41% from mechs destroyed |
 
 What 5.9 changed, and why:
 
@@ -308,8 +309,8 @@ drew 722,000 to 854,000, and 628,000 to 852,000 in the reflection):
 
 | View | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Limit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Main | 293k | 239k | 267k | 283k | 163k | 254k | 301k | 286k | 310k | 400k |
-| Reflection | 87k | 74k | 67k | 73k | 52k | 78k | 83k | 89k | 99k | 100k |
+| Main | 291k | 237k | 266k | 281k | 165k | 254k | 307k | 284k | 306k | 400k |
+| Reflection | 87k | 74k | 67k | 72k | 52k | 78k | 83k | 89k | 99k | 100k |
 
 The map takes 49 draw calls, reflection and air included. The test suite keeps
 both limits.
@@ -332,9 +333,35 @@ browser's cache, the first picture takes 3.6 s more, behind the start screen.
 Shapes take 75 MB of graphics memory; textures and the sun's shadow are part 4. A
 laptop has not been measured yet. Low has no reflections and no lit fog.
 
+Part 3 makes the new shapes solid. The fit check (`client/tools/fit.ts`) casts the
+same rays through what is drawn and through what stops a bullet, from 2.1 million
+places a player can walk, jump or jet to. A ray misses when the two surfaces are
+more than 0.4 m apart and somebody could be in between. Not looked at: leaves,
+cables, lights, and things too small or thin to hide a pilot. The first run found
+126,117 misses in a million rays, the last one a single miss in three million. 279 boxes named
+`fit-` were added by the map's generator: Z.E.R.O's overhangs, storeys, hoods and
+piers, the yards' walls, the Corps' cornice, the Rail's pier heads, the tower's next
+storey, signs, awnings, roof plant. Some shapes were pulled in instead (cornices,
+balconies, rubble, machine growth). The old look draws these boxes as plain blocks.
+
+- The sky over Z.E.R.O's roofs and over the tower is closed (`clip-roof`), so nobody
+  stands up there. Two things stop a shot without looking solid: that sky, and the
+  middle of the fallen jib's lattice.
+- Nobody can call a mech under an overhang: in Z.E.R.O's yard 1,119 of 1,888 square
+  metres are open to the sky, in the Corps' yard 1,879. Out on the field it is 2,842
+  in the north and 2,945 in the south (2,954 before).
+- The tower's next floor is 0.9 m higher than it was drawn, which leaves room to
+  stand on the site cabins of the third floor.
+- A bot no longer plans a drop through a railing or a pane of glass (`ai/nav.ts`).
+- Leaves hide at most 41% of a pilot from anywhere, a puff of street steam is at most 30%
+  thick, and thick smoke stays outside the arena. Tests keep all three.
+- Z.E.R.O's buildings sound like concrete (`cast`). Cabins, huts, generators and the
+  carriage sound like metal on both sides, the scaffold's planks and the south's
+  wooden pallets do not. No new sounds.
+
 Not done yet: pilots and mechs are lit by the old lights and leave no shadow on
 the new ground, muzzle flashes do not light the new walls, and marks may float
-(part 5). Some new walls can be shot and walked through (part 3). The bounced
+(part 5). The bounced
 light is traced on the player's card at load (part 4). Medium and Low are not
 tuned (part 6).
 
@@ -601,7 +628,8 @@ is under `nav` and `perchHold` in `data/bots.json`, and `perchChance` per role.
 The street level of the city's ninth tower, left half-built on the night of the
 Zero Protocol. The tower crane's jib snapped and lies across the avenue. The
 Corps holds the south end, Z.E.R.O the north; the halves are mirror images, so
-both teams play the same ground, and only the dressing tells them apart:
+both teams play the same ground (but for Z.E.R.O's overhangs, high up, solid in the
+north only), and only the dressing tells them apart:
 concrete and blue conduits in the south, black panels and crimson lights in the
 north, where Z.E.R.O's harvester leans over the skyline.
 
@@ -774,11 +802,11 @@ packages/
     src/render/           Scene, map, pilots, mechs, first-person weapons, cockpit, effects
     src/render/pipeline.ts, look.ts  The high-range picture and its brightness table (`?look=new`)
     src/render/world/     Maps that draw themselves: Spire Nine in the new look
-    tools/                The sight table's maker, and the new Spire Nine without a browser
+    tools/                The fit check, the sight table's maker, and the new Spire Nine without a browser
     src/render/fx/        Particle sprites and the effects' painted textures
     src/audio/            Sound: the recorded sound bank, effects, pilots' footsteps and movement, map ambience, music
     src/ui/               HUD, coaching lines, error cards, start screen, settings screen, pad menu navigation
-    tests/                Settings, bindings, stick, sound, coaching, look, new map and bug report tests
+    tests/                Settings, bindings, stick, sound, coaching, look, new map, fit and bug report tests
   server/             Dedicated game server (Node, WebSocket)
     src/index.ts          Sockets, the tick loop, /health
     src/rooms/room.ts     One match: seats, command queues, snapshots, reconnects
@@ -918,8 +946,8 @@ packages/
   (concrete, steel, glass, blue conduits, black machine panels, crimson lights,
   a lit skyline), but no props, decals or models yet.
 - **Mechs can land on roofs.** A call-in only needs open sky, so a player's mech
-  can come down on the Transit Hall roof or the tower's open third floor. Bots
-  only call theirs where it can walk out.
+  can come down on the Transit Hall roof. Bots only call theirs where it can
+  walk out.
 - **No touch controls.** DROPLINE is played with keyboard and mouse or a pad.
 - **One match per server**, on one map, with no accounts: a callsign is all a
   player has. The dev client is served to `localhost` only; hosting for players
@@ -960,5 +988,6 @@ packages/
 6. Spire Nine's new look (`?look=new`, plan in `packages/client/concepts`)
    1. The picture pipeline (done)
    2. The map's shapes (done)
-   3. Parts 3 to 8
+   3. Solid where it looks solid (done)
+   4. Parts 4 to 8
 7. Deployment

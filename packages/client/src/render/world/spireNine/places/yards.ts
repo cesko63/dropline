@@ -23,7 +23,7 @@ function eastYard(k: Kit, s: 1 | -1): void {
     box('c4', 20, 32, 0, 50, mat(L.corrugated, '#33262b'), 'INTAKE', '#ff5a5a');
     box('c5', 36, 48, 0, 50, P.corrBlack, 'ZERO 12', '#ff2a3a');
     box('c6', 36, 44, 2.6, 50, mat(L.corrugated, '#3a2226'), 'SORTED', '#ff5a5a');
-    for (const [x, z] of [[21, 44], [29, 44], [38, 44], [46, 44], [40, 50]] as const) X.onFace(k, 'z', s * z, -s, x, 0, () => X.growth(k, 3, 3.4, 12, 0.45));
+    for (const [x, z] of [[21.9, 44], [29, 44], [38, 44], [46, 44], [40, 50]] as const) X.onFace(k, 'z', s * z, -s, x, 0, () => X.growth(k, 2.2, x === 29 ? 3.4 : 1.9, 12, 0.45));
     X.tendril(k, [[33.5, 0.1, -42], [33.2, 2.2, -44], [31.8, 5.2, -45.4], [28, 5.6, -46.4], [25, 5.4, -48], [24, 2.8, -50], [26, 2.9, -53]], 0.2);
   } else {
     box('c1', 20, 32, 0, 44, P.corrRed, 'KESTREL LINES', '#f7e6cf');
@@ -68,7 +68,7 @@ function lineWall(k: Kit): void {
     const ff = side < 0 ? f : s * 57.5, dir = side < 0 ? -s : s;
     X.onFace(k, 'z', ff, dir, x, 0, () => {
       m.box(-0.6, 0, 0, 0.6, 14.4, 0.34, P.concS2, 0.06);
-      m.box(-0.75, 0, 0, 0.75, 1.0, 0.4, P.concDark, 0.06);
+      m.box(-0.75, 0, 0, 0.75, 1.0, 0.39, P.concDark, 0.06);
       m.box(-0.5, 13, 0.3, 0.5, 14.6, 0.8, P.concS2, 0.06);
     });
   }
@@ -76,7 +76,7 @@ function lineWall(k: Kit): void {
   X.railing(k, [-60, 15.1, s * 56.3], [60, 15.1, s * 56.3], 1.05, P.steelDark, 2.5);
   for (let x = -57; x < 58; x += 9.5) {
     m.box(x - 1.3, 15.1, s * 57.2, x + 1.3, 17.2, s * 58.5, P.blue, 0.06);
-    m.box(x - 1.4, 17.2, s * 56.8, x + 1.4, 17.4, s * 58.7, P.steelDark, 0.03);
+    m.box(x - 1.4, 17.2, s * 57.05, x + 1.4, 17.4, s * 58.7, P.steelDark, 0.03);
     k.window([x, 16.2, s * 57.19], Math.PI, 2.2, 1.2, 0.9, '#ffd39a');
   }
   for (const x of [-34, -15, 15, 25, 46]) {
@@ -98,7 +98,7 @@ function lineWall(k: Kit): void {
   // Cloth banners.
   for (const x of [-32, -18, 22, 50]) {
     m.quad([x + 1.1, 7.6, f - s * 0.4], [x - 1.1, 7.6, f - s * 0.4], [x - 1.1, 13.0, f - s * 0.36], [x + 1.1, 13.0, f - s * 0.36], P.clothBlue);
-    m.box(x - 1.3, 13.0, f - s * 0.5, x + 1.3, 13.1, f, P.steelDark, 0.02);
+    m.box(x - 1.3, 13.0, f - s * 0.45, x + 1.3, 13.1, f, P.steelDark, 0.02);
     k.decal(roundel(k), [x, 11.2, f - s * 0.42], Math.PI, 1.5, 1.5, '#ffffff', 0, 0.8);
   }
   k.ivy(f, 0.2, 5, -36, -27, 'z', -s, 0.45, X.GREEN);
@@ -112,8 +112,8 @@ function lineWall(k: Kit): void {
       const p = P.steelDark;
       m.box(-w / 2 - 0.5, 0, 0, -w / 2, 6.5, 0.3, p, 0.04);
       m.box(w / 2, 0, 0, w / 2 + 0.5, 6.5, 0.3, p, 0.04);
-      m.box(-w / 2 - 0.5, 6.5, 0, w / 2 + 0.5, 7.1, 0.4, p, 0.04);
-      k.decal(hazard(k), [0, 6.8, 0.41], 0, w, 0.5, '#ffffff', 0, 0.6);
+      m.box(-w / 2 - 0.5, 6.5, 0, w / 2 + 0.5, 7.1, 0.37, p, 0.04);
+      k.decal(hazard(k), [0, 6.8, 0.38], 0, w, 0.5, '#ffffff', 0, 0.6);
       for (const q of [-1, 1]) {
         k.glowBox(q * (w / 2) - 0.04, 0.6, 0.3, q * (w / 2) + 0.04 + q * 0.1, 6.2, 0.34, hex, 7);
         k.lamp([q * (w / 2 - 0.4), 3.4, 1.0], hex, 7, 13);
@@ -171,7 +171,7 @@ function yard(k: Kit): void {
     m.box(-0.45, 0, 0, 0.45, 11.6, 0.3, P.concS2, 0.05);
   });
   for (const [x0, x1] of [[-60, -20], [20, 60]] as const) conduit(k, 'z', s * 80, -s, x0 + 0.4, x1 - 0.4, 6, hex, 7, 0.3);
-  m.box(-66, 11.8, s * 79.6, 66, 12.2, s * 84.2, P.concS2, 0.06);
+  m.box(-66, 11.8, s * 79.65, 66, 12.2, s * 84.2, P.concS2, 0.06);
   const t = k.text('UEFC  NINTH LINE', { color: '#ffffff', px: 240, weight: 800, spacing: '10px' });
   k.decal(t.uv, [-30, 8.8, s * 79.99], Math.PI, 16, 16 / t.ratio, '#f2ead8', 0, 0.4);
   k.decal(roundel(k), [30, 8.4, s * 79.99], Math.PI, 5, 5, '#1f56c4', 0, 0.4);

@@ -125,6 +125,13 @@ seen saves only 1% to 2% (the map is open), so the levels of detail carry the cu
 *Done when:* the fit check, all map tests and the netcode tests pass, and 48 bot
 matches show the sides within today's range (Corps 44 to 50%).
 
+*Done:* one miss in three million rays (126,117 in one million at the start), all
+tests pass, and Corps won 44% of 48 matches. Over 240 matches it is 43%, against
+41% on the map before: the overhangs stay. Z.E.R.O's lead was there before and is
+more than chance. Two exceptions to the fit rule: the closed sky over Z.E.R.O's roofs
+and the tower, and the middle of the jib's lattice. A ray only counts as a miss
+where somebody could be between the two surfaces.
+
 ### 4. Light, baked ahead (medium)
 
 - The bounce light is traced on the player's card at load today. A new

@@ -3,7 +3,7 @@ import type { CollisionWorld, MapData, PlayerState, Vec3 } from '@dropline/share
 /** What a surface sounds like underfoot or under fire. */
 export type Surface = 'hard' | 'metal';
 
-const METAL = new Set(['steel', 'girder', 'machine', 'wreck']);
+export const METAL = new Set(['steel', 'girder', 'machine', 'wreck']);
 
 /** Finds which kind of surface a point or a pilot's feet are on, from the map's box materials. */
 export class SurfaceSounds {
