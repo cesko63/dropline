@@ -198,6 +198,7 @@ export class MechAvatar {
       wall.add(sheet, rim);
       wall.visible = false;
       this.shieldWall = wall;
+      mat.userData.pane = true;
       this.shieldMat = mat;
       this.owned.push(mat, geo, rimGeo, rimMat);
       this.root.add(wall);

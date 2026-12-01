@@ -1,0 +1,227 @@
+# Plan: the new Spire Nine look in the game
+
+The look target is approved: the refined map, the concrete Z.E.R.O spawn and the
+"ZERO-CASUALTY ENGAGEMENT & REMOTE OPERATIONS" sign (`concepts/map.html`, images
+in `concepts/shots/map/`). This is how it gets from the preview into the game.
+Nothing here has been built yet.
+
+**In short.** The picture can move over nearly as it is. Three things cannot:
+it is too heavy for most computers, it only lights the map (not pilots, mechs or
+effects), and some of its new walls have no collision. The work is eight parts.
+Each one leaves the game playable, and players keep today's look until part 8
+(part 3 adds a few plain blocks to it).
+
+## Where we stand, measured
+
+Graphics card time per frame at 1600×900 on this PC (RTX 4070 Ti, GPU timers):
+
+| | Game today | New look |
+|---|---|---|
+| Time per frame | 0.8 ms typical, 2.2 ms in the busiest 5% (first-person view in a bot match) | 3.0 to 6.3 ms over the nine views, **without** pilots, mechs or effects |
+| At 2560×1440 | not measured | 5.2 to 8.4 ms (three views) |
+| Triangles drawn | 66,000 to 73,000 | 1.35 to 1.7 million (the map, and again for the reflections) |
+| Draw calls | 283 to 315 | 126 to 181, map only |
+| Graphics memory | not measured | about 800 MB (worked out from texture sizes) |
+| Load | a few seconds | 26 s on the first visit (cold server and shader cache), 3.5 s once cached |
+
+Where the new look's time goes in a heavy view: drawing the map 2 to 3 ms, lit
+fog 1.2 to 1.5 ms, reflections 0.5 to 0.9 ms, everything else in the post chain
+under 0.5 ms. These numbers move by up to a third between runs, because the card
+changes its clock speed; every check below compares like with like.
+
+**What that means elsewhere (estimates, only this PC was measured):** a GTX 1660
+class card is about 4 times slower than this one, laptop graphics about 15
+times. As it stands, the new look would run at roughly 35 fps at 1080p on the
+first and 10 fps on the second.
+
+## What the result has to hold
+
+| Setting | Meant for | Budget on this PC, whole game, 1920×1080 | What it draws |
+|---|---|---|---|
+| High | GTX 1660 class and up, 60 fps | 4.0 ms | Everything in the preview, lighter |
+| Medium | GTX 1050 Ti class, 60 fps | 2.5 ms | No planar reflections, half the fog steps, 512 px surfaces, 2× edge smoothing |
+| Low | Laptop graphics, 60 fps with auto resolution | 1.0 ms | No reflections, plain distance fog, no contact shade, no edge smoothing beyond FXAA, simple surface shader |
+
+Every setting keeps the same walls, the same baked light and the same signs, so
+nobody sees an enemy earlier or later because of it.
+
+Other limits: 400,000 triangles in the main view and 100,000 in the reflection;
+at most 350 MB of graphics memory on High and 120 MB on Low; at most 15 MB added
+to the download; under 10 s from opening the page to a working start screen on a
+first visit.
+
+## Decisions for you
+
+1. **How slow a computer must still run it?** My recommendation is the table
+   above: laptop graphics on Low. If only gaming PCs matter, Low can go and part
+   6 gets about a third shorter.
+2. **The Z.E.R.O overhangs.** The new building leans up to 2.9 m out over the
+   avenue from 7 m up, which a pilot with the jet pack can reach. Today nothing
+   is solid there, and the Corps side has no matching shape. My recommendation:
+   make it solid in the north, with undersides too steep to stand on, and
+   measure the sides over bot matches. If the balance moves, pull the overhangs
+   in. The other choice is a matching shape on the Corps wall, which changes a
+   look you approved.
+3. **The old look.** My recommendation: delete it for Spire Nine once the new
+   one passes part 8. The gym keeps it.
+
+I will use the recommendations unless you say otherwise.
+
+## The parts
+
+### 1. The picture pipeline (large)
+
+Today the game draws straight to the screen. The new look draws to a high-range
+picture first, then adds contact shade, fog, bloom and grading.
+
+- New `render/pipeline.ts`, from the preview's `post.ts`. Order: solid things,
+  contact shade and fog, then glass and particles, then the first-person arm or
+  the cockpit, then bloom and grading. The order matters: in the preview, fog
+  goes on last, which would paint it over the arm and over smoke close by.
+- Tone mapping moves out of every material into the last step. The sun is about
+  four times stronger in the new light, so muzzle flashes, tracers, sparks, fire,
+  lasers and suit lights are all re-tuned against it.
+- The viewers (suits, mechs, effects, deaths) and the hangar stay on today's path.
+- A new look switch, `?look=new`, until part 8.
+
+*Done when:* the old map through the new pipeline matches today's picture on nine
+fixed views, the arm, scope, cockpits and hit splatter sit right, and resizing or
+auto resolution does not hitch.
+
+### 2. The map's shapes (large)
+
+- The building code moves to `render/world/spireNine/`, reading the boxes by id
+  from `data/maps/spire-nine.json` as it does now. Other maps use `mapMesh.ts`.
+- Cuts: far and high detail gets a light version per 20 m block; repeated props
+  (lamps, crates, cars, railings, vents) become instances; blocks that cannot be
+  seen from where you stand are skipped using a small table made offline; the
+  reflection draws the light version only.
+- The seeded generator stays private to the map, so scatter is the same for
+  everyone and never touches the match's own randomness.
+
+*Done when:* under 400,000 triangles in the worst of the nine views, with the
+pictures still matching the approved ones.
+
+### 3. Solid where it looks solid (medium)
+
+- A fit check in the test suite: cast rays from everywhere a pilot or mech can
+  stand or fly, and compare the first thing seen with the first thing hit.
+  Anything more than 0.4 m apart fails, except leaves, cables and lights.
+- `tools/maps/spire-nine.mjs` gets the missing boxes: Z.E.R.O's overhangs and
+  storeys above 15 m, the yard's overhangs, and whatever else the check finds.
+  Never by hand in the JSON.
+- Leaves, smoke and hanging cloth must not hide a pilot at fighting height: that
+  would be cover nothing can shoot through or bots can see past.
+- Surface kinds for footsteps and impacts: `data/maps` box materials decide the
+  sound, so new concrete in the north stops sounding like metal.
+- Collision is the same for everyone, so these boxes reach the old look too: until
+  part 8 it draws them as plain blocks. It is the one change players see early.
+- Mech call-in spots, bot routes and the sight rules are re-tested.
+
+*Done when:* the fit check, all map tests and the netcode tests pass, and 48 bot
+matches show the sides within today's range (Corps 44 to 50%).
+
+### 4. Light, baked ahead (medium)
+
+- The bounce light is traced on the player's card at load today. A new
+  `pnpm bake:spire-nine` does it once and stores it; the game only loads it.
+  Half-precision raw data is 29 MB, so it is packed to about 6 to 8 MB.
+- The sun's shadow: 8192×4352 today, about 285 MB with a colour buffer nothing
+  reads. Drop that buffer, use 4096 and 16 bits (about 18 MB), still drawn once.
+- Surface textures (200 MB uncompressed) become GPU-compressed, a quarter of the
+  memory, and the sign picture (89 MB) likewise. This also removes the slowest
+  part of the first load, painting them.
+- Fails safe: if a file is missing or the card cannot read it, the map uses plain
+  sky light and the game still starts.
+- A test fails when the map or its building code changed after the last bake.
+
+*Done when:* load and memory are inside the limits and the nine views match.
+
+### 5. Pilots, mechs and effects in that light (large)
+
+This is what makes it look like one game, and it is the part the preview never
+showed.
+
+- The game's standard materials read the same baked light, sun and sky as the
+  walls. A pilot walking into the Transit Hall goes warm, and under the Z.E.R.O
+  visor cold with red.
+- Moving things cast shadows with a second, small shadow map that follows the
+  player (1024 to 2048), on top of the fixed one. On Low they keep a soft blob.
+- The arm, scope, cockpits, ragdolls, gore, wounds, wrecks, shield and cloak each
+  get checked by eye. Smoke and dust take their light from the bake.
+- Muzzle flashes and fires still light the walls: a few moving lights the surface
+  shader reads (eight at most).
+- Bullet holes, scorches and blood must sit on the new surfaces, not float or
+  sink; part 3's fit check is what makes that possible.
+
+*Done when:* a set of fixed shots (each suit, frame and effect, in sun, shade,
+indoors and both yards) has been looked at and looks right, and no effect is
+invisible or blown out.
+
+### 6. Speed (medium)
+
+- The three settings from the table, plus auto resolution as today.
+- Worst case measured in a full match: eight pilots, mechs, blasts and smoke,
+  with the 99th percentile and the worst frame, not only the average.
+- Fog at a quarter of the pixels; reflections only when wet ground is in view.
+- All shaders compiled behind the start screen. First-visit compile time is the
+  biggest unknown: if it is over 5 s, the start screen comes up before it is done.
+
+*Done when:* the budgets hold on this PC, and the game has run on at least one
+weaker computer. **I only have this one: somebody has to run the last check.**
+
+### 7. Fair and readable (medium)
+
+A richer picture hides people better. This part makes sure it does not.
+
+- Both sides' pilots and mechs stand out from every background at 10, 25, 50 and
+  75 m, checked as a measured contrast in fixed shots, under colour-blind
+  simulation, and on all three settings.
+- The drop ring, lasers, tracers, shield, cloak shimmer and hit marks read
+  against neon and wet ground. Where something loses, the map dims, not the enemy.
+- HUD text keeps its contrast over bright signs and sky.
+- Signs and screens: no strobing, and "Reduce motion" calms flicker and scroll.
+- Fog never hides a pilot at a range where bots can see them.
+
+*Done when:* the contrast table is filled and passes, and you have played a match.
+
+### 8. Switch over (small)
+
+- The new look becomes the default; today's look for Spire Nine goes.
+- Error cards tested on purpose: failed bake file, lost graphics card, a card
+  without the needed features.
+- README (map, look, performance, stand-ins, roadmap), and the concept page goes
+  or stays as a dev page.
+- Full check: tests, type check, build, balance run, online with two tabs through
+  the lag simulator.
+
+*Done when:* all of that passes and you say it ships.
+
+## Order and size
+
+```
+1 pipeline ──> 5 light on characters ──> 6 speed ──> 7 readable ──> 8 switch
+2 shapes ────> 3 solid ─┘                  ^
+     └───────> 4 baked light ──────────────┘
+```
+
+Parts 1 and 2 do not depend on each other, and part 1 goes first because it
+carries the most risk. Parts 2 and 5 are the longest. Each part is one branch and
+one commit set, with before and after pictures of the nine views.
+
+## What can go wrong
+
+| Risk | Sign of it | What we do |
+|---|---|---|
+| First visit compiles shaders for many seconds | 26 s seen on a cold start | Baked files remove the texture and light shaders; split the surface shader into smaller ones; measure in part 1, not in part 6 |
+| Cards run out of texture slots (16 in WebGL) | The surface shader already uses 9, and standard materials add their own | Pack the four bounce-light volumes into two |
+| Everything the game glows or flashes looks wrong in the new range | Part 1's first pictures | Re-tune in one table of brightness values, not material by material |
+| Low still looks poor without fog and reflections | Part 6 pictures | Put more into the bake and the textures: they cost nothing per frame |
+| Overhangs shift the balance between sides | Bot matches in part 3 | Pull them in (decision 2) |
+| The look drifts while being made cheaper | The nine views | Every part compares against the approved images |
+
+## Left out on purpose
+
+Weather and time of day, destructible pieces, new sound, the gym's look, touch
+and phones (the game has no touch controls), and any change to the layout or the
+rules beyond the missing collision.

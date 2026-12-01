@@ -16,8 +16,9 @@ const DEFAULT_ENV: MapEnv = {
   hemiIntensity: 2.4,
 };
 
-export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+/** `antialias` smooths edges drawn straight to the screen; the high-range pipeline does its own. */
+export function createRenderer(canvas: HTMLCanvasElement, antialias = true): THREE.WebGLRenderer {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -34,7 +35,8 @@ export interface Environment {
   follow(x: number, y: number, z: number): void;
 }
 
-export function createEnvironment(scene: THREE.Scene, mapEnv?: MapEnv): Environment {
+/** `skyGain` brightens the sky dome, for a picture drawn in high range. */
+export function createEnvironment(scene: THREE.Scene, mapEnv?: MapEnv, skyGain = 1): Environment {
   const env = mapEnv ?? DEFAULT_ENV;
   scene.fog = new THREE.FogExp2(new THREE.Color(env.fog), env.fogDensity);
 
@@ -50,6 +52,7 @@ export function createEnvironment(scene: THREE.Scene, mapEnv?: MapEnv): Environm
         horizon: { value: new THREE.Color(env.skyHorizon) },
         sunTint: { value: new THREE.Color(env.sunColor) },
         sunDir: { value: new THREE.Vector3() },
+        gain: { value: skyGain },
       },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
@@ -63,6 +66,7 @@ export function createEnvironment(scene: THREE.Scene, mapEnv?: MapEnv): Environm
         uniform vec3 horizon;
         uniform vec3 sunDir;
         uniform vec3 sunTint;
+        uniform float gain;
         varying vec3 vDir;
         void main() {
           vec3 d = normalize(vDir);
@@ -71,7 +75,7 @@ export function createEnvironment(scene: THREE.Scene, mapEnv?: MapEnv): Environm
           col = mix(col, top, smoothstep(0.2, 0.85, h));
           float s = max(dot(d, sunDir), 0.0);
           col += sunTint * (pow(s, 6.0) * 0.35 + pow(s, 400.0) * 3.0);
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(col * gain, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

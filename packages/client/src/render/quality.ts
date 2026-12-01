@@ -10,12 +10,16 @@ export interface QualityPreset {
   maxPixelRatio: number;
   /** Sun shadow map size in texels, or 0 for no shadows. */
   shadowSize: number;
+  /** Edge smoothing samples per pixel in the high-range picture (`?look=new`). */
+  samples: number;
+  /** Contact shade where surfaces meet (`?look=new`). */
+  contactShade: boolean;
 }
 
 export const QUALITY: Record<Quality, QualityPreset> = {
-  high: { maxPixelRatio: 2, shadowSize: 2048 },
-  medium: { maxPixelRatio: 1.25, shadowSize: 1024 },
-  low: { maxPixelRatio: 1, shadowSize: 0 },
+  high: { maxPixelRatio: 2, shadowSize: 2048, samples: 4, contactShade: true },
+  medium: { maxPixelRatio: 1.25, shadowSize: 1024, samples: 2, contactShade: true },
+  low: { maxPixelRatio: 1, shadowSize: 0, samples: 0, contactShade: false },
 };
 
 /** Seconds of frames averaged before each decision. */

@@ -90,7 +90,9 @@ time), `?name=Ada` sets the callsign, `?net=1` opens the connection details,
 `?perf=1` shows frame time, the worst frame, draw calls, triangles and the
 resolution in the top left. `?fail=boot`, `?fail=frame` or `?fail=async` throws an error on purpose (at
 start-up, three seconds into a match, or outside the game loop) to check the
-error cards.
+error cards. `?look=new` draws through the new high-range picture (see
+[The new look](#the-new-look)); `?look=match` does so with today's picture, for
+checking that the pipeline itself changes nothing.
 
 ## Controls
 
@@ -277,6 +279,33 @@ Still to do: a mech is about 40 draw calls and the first-person arm about 90,
 because their parts move on their own. Drawing each as one skinned mesh
 would cut most of that. Memory stays level over long matches: script memory
 was the same after two minutes of play as after ten seconds.
+
+### The new look
+
+Spire Nine is getting a new look in eight parts
+(`packages/client/concepts/SPIRE-NINE-LOOK-PLAN.md`). Part 1 is the picture
+pipeline (`client/src/render/pipeline.ts`): the world is drawn in high range,
+then contact shade and fog, then glass, smoke and fire, then the first-person
+arm or cockpit, and last bloom, the eye's adaptation, the grade and edge
+smoothing. Until part 8 it is off unless the address says `?look=new`; a browser
+that cannot draw in high range keeps the old path. `client/src/render/look.ts`
+holds one table with the brightness of everything that shines. The hangar and
+the model viewers do not use it.
+
+Graphics time per frame for the whole game on an RTX 4070 Ti at 1920 x 1080, in
+a bot match (median of about 460 frames; single frames swing up to 8 ms either
+way as the card changes its clock):
+
+| Graphics | Today | `?look=new` | Budget |
+| --- | --- | --- | --- |
+| High | 0.8 ms | 1.3 to 1.5 ms | 4.0 ms |
+| Medium | 1.2 ms | 1.5 ms | 2.5 ms |
+| Low | 0.5 ms | 0.8 ms | 1.0 ms |
+
+A change of resolution costs one frame of 5 to 9 ms. With no shaders in the
+browser's cache, the first picture takes 0.4 s (0.26 s today), behind the start
+screen. Low has no contact shade and fogs each surface as it is drawn. A laptop
+has not been measured yet.
 
 ## Settings
 
@@ -712,10 +741,11 @@ packages/
     src/settings/         The settings: defaults, checks, migrations, storage
     src/camera/           First / third person camera, recoil, zoom, shake
     src/render/           Scene, map, pilots, mechs, first-person weapons, cockpit, effects
+    src/render/pipeline.ts, look.ts  The high-range picture and its brightness table (`?look=new`)
     src/render/fx/        Particle sprites and the effects' painted textures
     src/audio/            Sound: the recorded sound bank, effects, pilots' footsteps and movement, map ambience, music
     src/ui/               HUD, coaching lines, error cards, start screen, settings screen, pad menu navigation
-    tests/                Settings, bindings, stick, sound, coaching and bug report tests
+    tests/                Settings, bindings, stick, sound, coaching, look and bug report tests
   server/             Dedicated game server (Node, WebSocket)
     src/index.ts          Sockets, the tick loop, /health
     src/rooms/room.ts     One match: seats, command queues, snapshots, reconnects
@@ -894,4 +924,7 @@ packages/
       2. Error cards: lost connection, failed load, a crash, each with a way back (done)
       3. Performance: measured frame times, a lighter worst case, a graphics setting (done)
       4. Balance: weapons, mech frames and bots on bot matches (done)
-6. Deployment
+6. Spire Nine's new look (`?look=new`, plan in `packages/client/concepts`)
+   1. The picture pipeline (done)
+   2. Parts 2 to 8
+7. Deployment

@@ -154,6 +154,7 @@ export class Effects {
   private readonly tracerMesh: THREE.InstancedMesh;
   private readonly debrisMesh: THREE.InstancedMesh;
   private readonly marks: Record<MarkKind, { mesh: THREE.InstancedMesh; next: number }>;
+  private smokeGain = 1;
   private readonly tracers: Tracer[] = [];
   private readonly chunks: Chunk[] = [];
   private readonly rockets: Rocket[] = [];
@@ -263,6 +264,13 @@ export class Effects {
     this.boom = new THREE.PointLight('#ffb070', 0, 48, 2);
     this.fireLight = new THREE.PointLight('#ff8a3a', 0, 26, 2);
     scene.add(this.boom, this.fireLight);
+  }
+
+  /** How bright fire, sparks and embers are drawn, and how much daylight smoke takes. */
+  setGains(gain: number, smoke: number): void {
+    this.smokeGain = smoke;
+    this.fireLayer.setGain(gain);
+    this.sparkLayer.setGain(gain);
   }
 
   /** Particles alive in each layer and debris in the world: the page's performance readout. */
@@ -466,6 +474,7 @@ export class Effects {
     t.dist = t.dir.length();
     if (t.dist < 1.5) {
       t.head = -1;
+      this.tracerMesh.setMatrixAt(this.tracers.indexOf(t), HIDDEN);
       return;
     }
     t.dir.divideScalar(t.dist);
@@ -813,7 +822,7 @@ export class Effects {
       b.life = 0;
       b.mesh.visible = false;
     }
-    for (const mesh of [this.debrisMesh, ...Object.values(this.marks).map((m) => m.mesh)]) {
+    for (const mesh of [this.debrisMesh, this.tracerMesh, ...Object.values(this.marks).map((m) => m.mesh)]) {
       for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, HIDDEN);
       mesh.instanceMatrix.needsUpdate = true;
     }
@@ -856,6 +865,8 @@ export class Effects {
     const { hemi, sun } = this.env;
     this.lit.copy(hemi.color).multiplyScalar(hemi.intensity).add(col.copy(sun.color).multiplyScalar(sun.intensity * 0.8)).multiplyScalar(1 / Math.PI);
     this.shade.copy(hemi.groundColor).add(hemi.color).multiplyScalar((hemi.intensity * 0.5) / Math.PI);
+    this.lit.multiplyScalar(this.smokeGain);
+    this.shade.multiplyScalar(this.smokeGain);
     this.smokeLayer.setLight(this.lit, this.shade);
     this.gore.setLight(this.lit, this.shade);
   }

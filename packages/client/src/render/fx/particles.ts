@@ -143,6 +143,7 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D map;
   uniform vec3 litColor;
   uniform vec3 shadeColor;
+  uniform float gain;
   varying vec2 vUv;
   varying vec4 vColor;
   #include <fog_pars_fragment>
@@ -150,7 +151,7 @@ const fragmentShader = /* glsl */ `
     vec4 t = texture2D(map, vUv);
     #ifdef ADDITIVE
       // Added as it is (the alpha of 1 keeps the blend from scaling it twice).
-      gl_FragColor = vec4(vColor.rgb * (t.r * vColor.a), 1.0);
+      gl_FragColor = vec4(vColor.rgb * (t.r * vColor.a * gain), 1.0);
     #else
       float a = t.r * vColor.a;
       if (a < 0.004) discard;
@@ -218,7 +219,7 @@ export class ParticleLayer {
     this.material = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([
         THREE.UniformsLib.fog,
-        { litColor: { value: new THREE.Color(1, 1, 1) }, shadeColor: { value: new THREE.Color(0.4, 0.4, 0.4) }, nearFade: { value: new THREE.Vector2() } },
+        { litColor: { value: new THREE.Color(1, 1, 1) }, shadeColor: { value: new THREE.Color(0.4, 0.4, 0.4) }, gain: { value: 1 }, nearFade: { value: new THREE.Vector2() } },
       ]),
       vertexShader,
       fragmentShader,
@@ -240,6 +241,11 @@ export class ParticleLayer {
   setLight(lit: THREE.Color, shade: THREE.Color): void {
     this.material.uniforms.litColor.value.copy(lit);
     this.material.uniforms.shadeColor.value.copy(shade);
+  }
+
+  /** How bright added light is drawn (the look's number for fire). */
+  setGain(gain: number): void {
+    this.material.uniforms.gain.value = gain;
   }
 
   emit(e: Emit): void {

@@ -138,6 +138,8 @@ export class Viewmodel {
   private kickUp = 0;
   private mode: 'arm' | 'pod' | 'cannon' = 'arm';
 
+  private readonly fill = new THREE.HemisphereLight('#bcd6ff', '#40342c', 1.6);
+  private readonly key = new THREE.DirectionalLight('#ffd0a0', 2.4);
   private readonly flash: THREE.Mesh;
   private readonly flashLight = new THREE.PointLight('#ffc27a', 0, 3, 2);
   private readonly casings: Debris[] = [];
@@ -310,7 +312,7 @@ export class Viewmodel {
     this.rig.add(this.cannon);
 
     // The shield, seen through the glass: a wall of light across the view.
-    this.shieldMat = new THREE.MeshBasicMaterial({ color: '#58d6ff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.shieldMat = new THREE.MeshBasicMaterial({ color: '#58d6ff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, userData: { pane: true } });
     this.shield = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2, 1, 1), this.shieldMat);
     this.shield.position.set(0, 0.05, -1.4);
     // Its edge, so the pilot sees where cover ends.
@@ -346,11 +348,16 @@ export class Viewmodel {
 
     this.scene.add(this.rig);
     // Matches the world's light rig: cool sky fill, warm sun from the same side.
-    this.scene.add(new THREE.HemisphereLight('#bcd6ff', '#40342c', 1.6));
-    const key = new THREE.DirectionalLight('#ffd0a0', 2.4);
-    key.position.set(-1, 2, 1);
-    this.scene.add(key);
+    this.key.position.set(-1, 2, 1);
+    this.scene.add(this.fill, this.key);
     this.setTeam(0);
+  }
+
+  /** Light the arm and the cockpit for a picture of another range (the look's number). */
+  setLightGain(gain: number): void {
+    this.fill.intensity *= gain;
+    this.key.intensity *= gain;
+    this.puffs.setLight(new THREE.Color(1.15, 1.2, 1.25).multiplyScalar(gain), new THREE.Color(0.45, 0.5, 0.56).multiplyScalar(gain));
   }
 
   /** Wear the team's finish: the Corps' olive sleeve and blue lights, or Z.E.R.O's black frame and crimson ones. */

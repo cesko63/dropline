@@ -48,6 +48,8 @@ import { mechKit } from './render/mech/kit';
 import { ALLY_ZONE, ENEMY_ZONE, MechAvatar } from './render/mechAvatar';
 import { Ragdolls } from './render/pilot/ragdoll';
 import { AutoResolution, QUALITY } from './render/quality';
+import { lookFrom, undoToneCurve } from './render/look';
+import { Pipeline, highRangeWorks } from './render/pipeline';
 import { createEnvironment, createRenderer, type Environment } from './render/scene';
 import { Viewmodel } from './render/viewmodel';
 import type { LoadoutStore } from './settings/loadout';
@@ -106,6 +108,8 @@ export interface GameOptions {
   failFrame?: boolean;
   /** Show frame time, draw calls and triangles in a corner (`?perf=1`). */
   perf?: boolean;
+  /** Draw in high range with this look (`?look=new`, see render/look.ts); null draws straight to the screen. */
+  look?: string | null;
 }
 
 /** How far the aim slowdown reaches around an enemy's chest, meters, and how far away it still works. */
@@ -141,6 +145,8 @@ export class Game {
   /** Screen shake is scaled by this (the comfort setting). */
   private shakeScale = 1;
   private readonly renderer: THREE.WebGLRenderer;
+  /** The high-range picture, when a look asks for it; null draws straight to the screen. */
+  private readonly pipeline: Pipeline | null;
   private readonly scene = new THREE.Scene();
   private readonly env: Environment;
   private readonly fx: Effects;
@@ -212,7 +218,10 @@ export class Game {
     private readonly map: MapData,
     options: GameOptions,
   ) {
-    this.renderer = createRenderer(canvas);
+    const wanted = lookFrom(options.look ?? null);
+    const look = wanted && highRangeWorks() ? wanted : null;
+    this.renderer = createRenderer(canvas, look === null);
+    this.pipeline = look && new Pipeline(this.renderer, look);
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.onContextLost();
@@ -221,9 +230,15 @@ export class Game {
     this.perf = options.perf ? { time: 0, frames: 0, work: 0, worst: 0 } : null;
     // Draw calls are counted over the whole frame (the world, its shadows and the arms), not per render.
     this.renderer.info.autoReset = false;
-    this.env = createEnvironment(this.scene, map.env);
+    this.env = createEnvironment(this.scene, map.env && { ...map.env, ...look?.env }, look?.sky);
+    // The fog's colour is the one to see at the end: here it still goes through the tone curve.
+    if (look) undoToneCurve(this.scene.fog!.color, look.graded ? look.exposure * 0.55 : look.exposure);
     this.scene.add(buildMapMeshes(map, this.renderer));
     this.fx = new Effects(this.scene, this.env, world);
+    if (look) {
+      this.fx.setGains(look.gains.fire, look.gains.smoke);
+      this.viewmodel.setLightGain(look.gains.arm);
+    }
     this.ragdolls = new Ragdolls(this.scene, map.boxes, {
       settled: (at, team) => this.fx.bleedOut(at, team),
       jet: (at, dir, burst) => {
@@ -359,6 +374,7 @@ export class Game {
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
     }
+    this.pipeline?.setQuality(q);
     if (!s.autoResolution) this.autoRes.reset();
     this.resize();
   }
@@ -467,6 +483,7 @@ export class Game {
     this.renderer.setSize(w, h, false);
     this.rig.resize(w / h);
     this.viewmodel.resize(w / h);
+    this.pipeline?.resize();
   }
 
   start(): void {
@@ -613,7 +630,8 @@ export class Game {
     for (const F of FRAME_LIST) for (const team of [0, 1]) mechKit(F, team);
     const hidden = this.mechAvatars.filter((a) => !a.root.visible);
     for (const a of hidden) a.root.visible = true;
-    this.renderer.compile(this.scene, this.rig.camera);
+    if (this.pipeline) this.pipeline.warm(this.scene, this.rig.camera, this.viewmodel.scene, this.viewmodel.camera);
+    else this.renderer.compile(this.scene, this.rig.camera);
     for (const a of hidden) a.root.visible = false;
   }
 
@@ -802,9 +820,18 @@ export class Game {
     this.scoreNews(m, me);
 
     this.renderer.info.reset();
+    this.draw(cam, !rig.outside && !scoped, dt);
+  }
+
+  /** The world to the screen, with the first-person arm or cockpit over it. */
+  private draw(cam: THREE.PerspectiveCamera, arm: boolean, dt: number): void {
+    if (this.pipeline) {
+      this.pipeline.render(this.scene, cam, arm ? this.viewmodel : null, dt);
+      return;
+    }
     this.renderer.clear();
     this.renderer.render(this.scene, cam);
-    if (!rig.outside && !scoped) {
+    if (arm) {
       this.renderer.clearDepth();
       this.renderer.render(this.viewmodel.scene, this.viewmodel.camera);
     }

@@ -76,6 +76,7 @@ async function boot(): Promise<void> {
   // `?server=ws://host:port` picks the server; `?perf=1` shows frame time and draw calls; `?online=1` joins it straight
   // away without the start screen (automated checks); `?name=` sets the
   // callsign; `?net=1` opens the connection details; `?hangar=1` opens the hangar.
+  // `?look=new` draws through the high-range pipeline; `?look=match` does so with today's picture, for checking it.
   // `?fail=boot`, `frame` or `async` throws on purpose, to check the error cards.
   const params = new URLSearchParams(location.search);
   const fail = params.get('fail');
@@ -94,6 +95,7 @@ async function boot(): Promise<void> {
     loadout,
     failFrame: fail === 'frame',
     perf: params.has('perf'),
+    look: params.get('look'),
   });
   where.map = map.name;
   where.seed = seed;
