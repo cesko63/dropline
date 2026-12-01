@@ -2,6 +2,9 @@ import { CollisionWorld, FRAMES, NET, mapById } from '@dropline/shared';
 import { Game } from './game';
 import { readLayout } from './input/bindings';
 import { Connection, type CloseReason } from './net/connection';
+import { lookFrom } from './render/look';
+import { highRangeWorks } from './render/pipeline';
+import { loadWorld } from './render/world/world';
 import { LoadoutStore } from './settings/loadout';
 import { SettingsStore, browserStorage } from './settings/settings';
 import { Hangar, SIDES } from './ui/hangar';
@@ -83,6 +86,8 @@ async function boot(): Promise<void> {
   if (fail === 'boot') throw new Error('the game failed to start on purpose (?fail=boot)');
   const map = mapById(params.get('map'));
   const world = await CollisionWorld.create(map);
+  const look = lookFrom(params.get('look'));
+  const shown = look && highRangeWorks() ? look : null;
   const seed = Number(params.get('seed')) || (Date.now() & 0x7fffffff);
   const settings = new SettingsStore(browserStorage());
   const loadout = new LoadoutStore(browserStorage());
@@ -95,7 +100,8 @@ async function boot(): Promise<void> {
     loadout,
     failFrame: fail === 'frame',
     perf: params.has('perf'),
-    look: params.get('look'),
+    look: shown,
+    world: await loadWorld(map, shown),
   });
   where.map = map.name;
   where.seed = seed;

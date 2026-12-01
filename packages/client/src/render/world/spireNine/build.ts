@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { LEVELS, MIRROR_LEVEL, blockOf, type Block } from './blocks';
 import type { Layer } from './textures';
 
-/** CONCEPT ONLY. A paint job: texture layer, tint, roughness factor, weathering. */
+/** A paint job: texture layer, tint, roughness factor, weathering. */
 export interface Mat {
   l: Layer;
   c: [number, number, number];
@@ -28,44 +29,68 @@ export function rng(seed: number): () => number {
   };
 }
 
-class Buf {
-  v = 0;
-  i = 0;
-  pos = new Float32Array(1 << 14);
-  nor = new Int8Array(1 << 14);
-  col = new Uint8Array(1 << 14);
-  mat = new Uint8Array(1 << 14);
-  idx = new Uint32Array(1 << 14);
-  grow(nv: number, ni: number): void {
-    const g = <T extends Float32Array | Int8Array | Uint8Array | Uint32Array>(a: T, need: number): T => {
-      if (a.length >= need) return a;
-      let n = a.length;
-      while (n < need) n *= 2;
-      const b = new (a.constructor as new (n: number) => T)(n);
-      b.set(a as never);
-      return b;
-    };
-    this.pos = g(this.pos, (this.v + nv) * 3);
-    this.nor = g(this.nor, (this.v + nv) * 4);
-    this.col = g(this.col, (this.v + nv) * 4);
-    this.mat = g(this.mat, (this.v + nv) * 4);
-    this.idx = g(this.idx, this.i + ni);
-  }
+export type V3 = [number, number, number];
+
+/** Bits for the levels of detail a shape is part of. */
+const FULL = 1;
+const LESS = 2;
+const LEAST = 4;
+const MIRROR = 8;
+const ALL = FULL | LESS | LEAST | MIRROR;
+/** Shapes smaller than this (metres, corner to corner) are left out of each level. */
+const SMALLEST = [0, 0.1, 0.3];
+/** A reflection shows only what is broad enough to make out in wet ground: the side of a square as big as its broadest face, in the map and beyond it. */
+const BROAD = 1.25;
+const BROAD_FAR = 4;
+
+/** One shape, in world space: `ps`, `ns` x y z each, and triangles. */
+interface Shape {
+  ps: Float32Array;
+  ns: Float32Array;
+  tri: number[];
+  paint: Mat;
+  levels: number;
 }
 
-export type V3 = [number, number, number];
-const CELL = 45;
+/** Everything drawn inside one `at` or `with`, so a part that comes back can be drawn as a copy. */
+interface Scope {
+  matrix: THREE.Matrix4;
+  shapes: Shape[];
+  inner: Scope[];
+  tris: number;
+  /** What it looks like in its own space, or '' when it is too small or too big to be worth copying. */
+  key: string;
+}
 
-/** Collects solid geometry into a few big meshes, one per 45 m square of the map. */
+/** Copies are made of parts between these sizes (triangles), drawn at least this often. */
+const COPY_MIN = 100;
+const COPY_MAX = 6000;
+const COPY_TIMES = 3;
+
+/** A part drawn more than once: its shapes, where the first one stands, and where all of them do. */
+export interface Copies {
+  solid: Solid;
+  first: THREE.Matrix4;
+  at: { matrix: THREE.Matrix4; block: Block }[];
+}
+
+/** Collects solid geometry, in several levels of detail, into blocks of the map and repeated parts. */
 export class Mesher {
-  private chunks = new Map<string, Buf>();
+  private root: Scope = { matrix: new THREE.Matrix4(), shapes: [], inner: [], tris: 0, key: '' };
+  private scope = this.root;
   private m = new THREE.Matrix4();
   private nm = new THREE.Matrix3();
   private flip = false;
-  private stack: THREE.Matrix4[] = [];
   private p = new THREE.Vector3();
   private n = new THREE.Vector3();
-  tris = 0;
+
+  /** With `keep` false, what is drawn is thrown away. */
+  constructor(private readonly keep = true) {}
+
+  /** Triangles at full detail. */
+  get tris(): number {
+    return this.root.tris;
+  }
 
   /** Draw `fn` in local space placed at a point, turned (yaw, pitch, roll) and scaled (negative mirrors). */
   at(x: number, y: number, z: number, fn: () => void, yaw = 0, pitch = 0, roll = 0, sx = 1, sy = 1, sz = 1): void {
@@ -73,12 +98,20 @@ export class Mesher {
     this.with(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz)), fn);
   }
   with(matrix: THREE.Matrix4, fn: () => void): void {
-    this.stack.push(this.m.clone());
-    this.m.multiply(matrix);
+    const was = this.m, outer = this.scope;
+    this.m = was.clone().multiply(matrix);
     this.refresh();
+    const inner: Scope = { matrix: this.m, shapes: [], inner: [], tris: 0, key: '' };
+    this.scope = inner;
     fn();
-    this.m = this.stack.pop()!;
+    this.scope = outer;
+    this.m = was;
     this.refresh();
+    outer.tris += inner.tris;
+    if (inner.tris > 0) {
+      inner.key = keyOf(inner);
+      outer.inner.push(inner);
+    }
   }
   /** Where a local point lands in the world. */
   world(p: V3): THREE.Vector3 {
@@ -91,46 +124,28 @@ export class Mesher {
     this.nm.getNormalMatrix(this.m);
     this.flip = this.m.determinant() < 0;
   }
-  private chunk(x: number, z: number): Buf {
-    const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-    let b = this.chunks.get(k);
-    if (!b) this.chunks.set(k, (b = new Buf()));
-    return b;
-  }
 
   /** Raw triangles: vertices with normals, all in one paint. */
-  raw(ps: V3[], ns: V3[], tri: number[], a: Mat): void {
-    this.p.set(...ps[0]).applyMatrix4(this.m);
-    const b = this.chunk(this.p.x, this.p.z);
-    b.grow(ps.length, tri.length);
-    const base = b.v;
-    const cr = Math.round(Math.sqrt(Math.min(1, a.c[0])) * 255);
-    const cg = Math.round(Math.sqrt(Math.min(1, a.c[1])) * 255);
-    const cb = Math.round(Math.sqrt(Math.min(1, a.c[2])) * 255);
-    for (let k = 0; k < ps.length; k++) {
+  raw(ps: V3[], ns: V3[], tri: number[], paint: Mat, levels = ALL): void {
+    if (!this.keep) return;
+    const P = new Float32Array(ps.length * 3), N = new Float32Array(ps.length * 3);
+    for (let k = 0, i = 0; k < ps.length; k++, i += 3) {
       this.p.set(...ps[k]).applyMatrix4(this.m);
       this.n.set(...ns[k]).applyMatrix3(this.nm).normalize();
-      const v = b.v++;
-      b.pos[v * 3] = this.p.x;
-      b.pos[v * 3 + 1] = this.p.y;
-      b.pos[v * 3 + 2] = this.p.z;
-      b.nor[v * 4] = this.n.x * 127;
-      b.nor[v * 4 + 1] = this.n.y * 127;
-      b.nor[v * 4 + 2] = this.n.z * 127;
-      b.col[v * 4] = cr;
-      b.col[v * 4 + 1] = cg;
-      b.col[v * 4 + 2] = cb;
-      b.mat[v * 4] = a.l;
-      b.mat[v * 4 + 1] = Math.min(255, Math.round(a.r * 128));
-      b.mat[v * 4 + 2] = Math.min(255, Math.round(a.w * 128));
-      b.mat[v * 4 + 3] = a.k ?? 0;
+      P[i] = this.p.x;
+      P[i + 1] = this.p.y;
+      P[i + 2] = this.p.z;
+      N[i] = this.n.x;
+      N[i + 1] = this.n.y;
+      N[i + 2] = this.n.z;
     }
-    for (let k = 0; k < tri.length; k += 3) {
-      b.idx[b.i++] = base + tri[k];
-      b.idx[b.i++] = base + tri[this.flip ? k + 2 : k + 1];
-      b.idx[b.i++] = base + tri[this.flip ? k + 1 : k + 2];
+    let t = tri;
+    if (this.flip) {
+      t = [];
+      for (let k = 0; k < tri.length; k += 3) t.push(tri[k], tri[k + 2], tri[k + 1]);
     }
-    this.tris += tri.length / 3;
+    this.scope.shapes.push({ ps: P, ns: N, tri: t, paint, levels });
+    if (levels & FULL) this.scope.tris += tri.length / 3;
   }
 
   /** Box from two corners (any order), its edges rounded over by `c`. */
@@ -165,7 +180,8 @@ export class Mesher {
       if (s > 0) tri.push(four[0], four[1], four[2], four[0], four[2], four[3]);
       else tri.push(four[0], four[2], four[1], four[0], four[3], four[2]);
     }
-    if (c > 1e-4) {
+    const round = c > 1e-4;
+    if (round) {
       const add = (a0: number, b0: number, c0: number, out: V3): void => {
         const [A, B, C] = [ps[a0], ps[b0], ps[c0]];
         const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
@@ -194,7 +210,15 @@ export class Mesher {
         add(id.get(`0:${k}`)!, id.get(`1:${k}`)!, id.get(`2:${k}`)!, [sx, sy, sz]);
       }
     }
-    this.raw(ps, ns, tri, a);
+    if (!round) {
+      this.raw(ps, ns, tri, a);
+      return;
+    }
+    // Further off the rounded edge is thinner than a pixel: a plain box then (12 triangles for 44).
+    const near = c > 0.07 ? FULL | LESS : FULL;
+    this.raw(ps, ns, tri, a, near);
+    for (let i = 0; i < ps.length; i++) for (let k = 0; k < 3; k++) if (ns[i][k] === 0) ps[i][k] = ps[i][k] < (lo[k] + hi[k]) / 2 ? lo[k] : hi[k];
+    this.raw(ps, ns, tri.slice(0, 36), a, ALL & ~near);
   }
   /** Box by centre and full size. */
   cbox(x: number, y: number, z: number, w: number, h: number, d: number, a: Mat, c = 0.03): void {
@@ -216,6 +240,13 @@ export class Mesher {
 
   /** Round bar from p to q. */
   rod(p: V3, q: V3, r: number, a: Mat, seg = 8, r2 = r, caps = true): void {
+    const big = Math.max(r, r2);
+    this.rodOf(p, q, r, a, seg, r2, caps, FULL);
+    this.rodOf(p, q, r, a, Math.min(seg, Math.max(5, Math.round(seg * 0.6))), r2, caps && big > 0.12, LESS);
+    if (big > 0.025) this.rodOf(p, q, r, a, Math.min(seg, big > 0.5 ? 8 : 4), r2, caps && big > 0.5, LEAST);
+    if (big > 0.12) this.rodOf(p, q, r, a, Math.min(seg, big > 0.5 ? 6 : 4), r2, caps && big > 0.5, MIRROR);
+  }
+  private rodOf(p: V3, q: V3, r: number, a: Mat, seg: number, r2: number, caps: boolean, levels: number): void {
     const d = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize();
     const up = Math.abs(d.y) > 0.98 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     const s = new THREE.Vector3().crossVectors(up, d).normalize();
@@ -240,11 +271,18 @@ export class Mesher {
         if (i < seg) sg > 0 ? tri.push(b, b + 1 + i, b + 2 + i) : tri.push(b, b + 2 + i, b + 1 + i);
       }
     }
-    this.raw(ps, ns, tri, a);
+    this.raw(ps, ns, tri, a, levels);
   }
 
   /** Smooth tube through points. */
   tube(pts: V3[], r: number, a: Mat, seg = 6): void {
+    const half = pts.length > 4 ? pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1) : pts;
+    this.tubeOf(pts, r, a, seg, FULL);
+    this.tubeOf(pts, r, a, Math.min(seg, r > 0.2 ? 6 : 4), LESS);
+    if (r > 0.025) this.tubeOf(half, r, a, Math.min(seg, r > 0.2 ? 5 : 3), LEAST);
+    if (r > 0.12) this.tubeOf(half, r, a, 3, MIRROR);
+  }
+  private tubeOf(pts: V3[], r: number, a: Mat, seg: number, levels: number): void {
     const ps: V3[] = [], ns: V3[] = [], tri: number[] = [];
     const P = pts.map((p) => new THREE.Vector3(...p));
     let side = new THREE.Vector3(0.3, 0.1, 0.95);
@@ -265,7 +303,7 @@ export class Mesher {
         }
       }
     }
-    this.raw(ps, ns, tri, a);
+    this.raw(ps, ns, tri, a, levels);
   }
   /** A slack cable between two points. */
   cable(p: V3, q: V3, sag: number, r: number, a: Mat, n = 10): void {
@@ -327,6 +365,11 @@ export class Mesher {
   }
   /** Surface of revolution about y: profile of [radius, y], bottom to top. */
   lathe(profile: [number, number][], a: Mat, seg = 16): void {
+    this.latheOf(profile, a, seg, FULL);
+    this.latheOf(profile, a, Math.min(seg, Math.max(6, Math.round(seg * 0.6))), LESS);
+    this.latheOf(profile, a, Math.min(seg, Math.max(5, Math.round(seg * 0.45))), LEAST | MIRROR);
+  }
+  private latheOf(profile: [number, number][], a: Mat, seg: number, levels: number): void {
     const ps: V3[] = [], ns: V3[] = [], tri: number[] = [];
     if (profile.length < 2) return;
     for (let i = 0; i < profile.length - 1; i++) {
@@ -341,7 +384,7 @@ export class Mesher {
         if (k < seg) tri.push(b + k * 2, b + k * 2 + 1, b + k * 2 + 2, b + k * 2 + 2, b + k * 2 + 1, b + k * 2 + 3);
       }
     }
-    this.raw(ps, ns, tri, a);
+    this.raw(ps, ns, tri, a, levels);
   }
 
   /** A lump of broken stuff, flat sided. */
@@ -367,19 +410,169 @@ export class Mesher {
     this.raw([p, q, r], [n, n, n], [0, 1, 2], a);
   }
 
-  finish(material: THREE.Material): THREE.Group {
-    const g = new THREE.Group();
-    for (const b of this.chunks.values()) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(b.pos.slice(0, b.v * 3), 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(b.nor.slice(0, b.v * 4), 4, true));
-      geo.setAttribute('aCol', new THREE.BufferAttribute(b.col.slice(0, b.v * 4), 4, true));
-      geo.setAttribute('aMat', new THREE.BufferAttribute(b.mat.slice(0, b.v * 4), 4, false));
-      geo.setIndex(new THREE.BufferAttribute(b.idx.slice(0, b.i), 1));
-      geo.computeBoundingSphere();
-      g.add(new THREE.Mesh(geo, material));
+  /** Everything drawn as one geometry, at full detail. */
+  whole(): THREE.BufferGeometry {
+    const all = new Solid();
+    const put = (s: Scope): void => {
+      all.shapes.push(...s.shapes);
+      s.inner.forEach(put);
+    };
+    put(this.root);
+    return all.level(0)!;
+  }
+
+  /** Everything drawn, sorted into the blocks of the map, and the parts drawn as copies. */
+  finish(): { blocks: Map<string, { block: Block; solid: Solid }>; copies: Copies[] } {
+    const times = new Map<string, number>();
+    const count = (s: Scope): void => {
+      if (s.key) times.set(s.key, (times.get(s.key) ?? 0) + 1);
+      s.inner.forEach(count);
+    };
+    count(this.root);
+    const blocks = new Map<string, { block: Block; solid: Solid }>();
+    const parts = new Map<string, Copies>();
+    const put = (s: Scope): void => {
+      if (s.key && times.get(s.key)! >= COPY_TIMES) {
+        let known = parts.get(s.key);
+        if (!known) {
+          known = { solid: new Solid(), first: s.matrix, at: [] };
+          const all = (q: Scope): void => {
+            known!.solid.shapes.push(...q.shapes);
+            q.inner.forEach(all);
+          };
+          all(s);
+          parts.set(s.key, known);
+        }
+        const e = s.matrix.elements;
+        known.at.push({ matrix: s.matrix, block: blockOf(e[12], e[13], e[14]) });
+        return;
+      }
+      for (const q of s.shapes) {
+        const [lo, hi] = extent(q.ps);
+        const block = blockOf((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
+        let b = blocks.get(block.id);
+        if (!b) blocks.set(block.id, (b = { block, solid: new Solid() }));
+        b.solid.shapes.push(q);
+      }
+      s.inner.forEach(put);
+    };
+    put(this.root);
+    return { blocks, copies: [...parts.values()] };
+  }
+}
+
+function extent(ps: ArrayLike<number>): [V3, V3] {
+  const lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < ps.length; i++) {
+    const a = i % 3;
+    if (ps[i] < lo[a]) lo[a] = ps[i];
+    if (ps[i] > hi[a]) hi[a] = ps[i];
+  }
+  return [lo, hi];
+}
+function sizeOf(ps: Float32Array): number {
+  const [lo, hi] = extent(ps);
+  return Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+}
+/** The side of a square as big as a shape's broadest face, about. */
+export function breadthOf(ps: ArrayLike<number>): number {
+  const [lo, hi] = extent(ps);
+  const d = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]].sort((a, b) => b - a);
+  return Math.sqrt(d[0] * d[1]);
+}
+
+/** Two scopes with the same key look the same in their own space, to half a millimetre. */
+function keyOf(s: Scope): string {
+  if (s.tris < COPY_MIN || s.tris > COPY_MAX) return '';
+  // Only moved, turned or evenly scaled: anything else would bend the normals of a copy.
+  const e = s.matrix.elements;
+  const sx = Math.hypot(e[0], e[1], e[2]), sy = Math.hypot(e[4], e[5], e[6]), sz = Math.hypot(e[8], e[9], e[10]);
+  if (Math.abs(sx - sy) > 1e-4 || Math.abs(sx - sz) > 1e-4 || s.matrix.determinant() < 0) return '';
+  const inv = s.matrix.clone().invert(), p = new THREE.Vector3();
+  let a = 7, b = 11;
+  const mix = (v: number): void => {
+    a = (Math.imul(a, 31) + v) | 0;
+    b = Math.imul(b ^ (v + 0x9e3779b9), 0x85ebca6b);
+    b ^= b >>> 13;
+  };
+  const walk = (q: Scope): void => {
+    for (const t of q.shapes) {
+      mix(t.ps.length);
+      mix(t.levels);
+      const c = t.paint;
+      mix(c.l * 4 + (c.k ?? 0));
+      for (const v of [c.c[0], c.c[1], c.c[2], c.r, c.w]) mix(Math.round(v * 4096));
+      for (let i = 0; i < t.ps.length; i += 3) {
+        p.set(t.ps[i], t.ps[i + 1], t.ps[i + 2]).applyMatrix4(inv);
+        // Offset, so that round numbers do not sit on a rounding edge.
+        mix(Math.floor(p.x * 2000 + 0.37));
+        mix(Math.floor(p.y * 2000 + 0.37));
+        mix(Math.floor(p.z * 2000 + 0.37));
+      }
     }
-    this.chunks.clear();
+    q.inner.forEach(walk);
+  };
+  walk(s);
+  return `${a},${b},${s.tris}`;
+}
+
+/** The solid geometry of one block or part. */
+export class Solid {
+  readonly shapes: Shape[] = [];
+
+  /** One level of detail, or null when nothing is left in it. `by` moves it (a copied part, to its own space). */
+  level(n: number, by?: THREE.Matrix4, near = true): THREE.BufferGeometry | null {
+    const list = this.shapes.filter((s) => {
+      if (!(s.levels & (1 << n))) return false;
+      if (n === MIRROR_LEVEL) return breadthOf(s.ps) >= (near ? BROAD : BROAD_FAR);
+      return SMALLEST[n] === 0 || sizeOf(s.ps) >= SMALLEST[n];
+    });
+    let nv = 0, ni = 0;
+    for (const s of list) {
+      nv += s.ps.length / 3;
+      ni += s.tri.length;
+    }
+    if (ni === 0) return null;
+    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Uint8Array(nv * 4), paint = new Uint8Array(nv * 4), idx = new Uint32Array(ni);
+    const p = new THREE.Vector3(), q = new THREE.Vector3(), nm = by && new THREE.Matrix3().getNormalMatrix(by);
+    let v = 0, i = 0;
+    for (const s of list) {
+      const a = s.paint;
+      const c = a.c.map((x) => Math.round(Math.sqrt(Math.min(1, x)) * 255));
+      for (const t of s.tri) idx[i++] = v + t;
+      for (let k = 0; k < s.ps.length; k += 3, v++) {
+        p.fromArray(s.ps, k);
+        q.fromArray(s.ns, k);
+        if (by) {
+          p.applyMatrix4(by);
+          q.applyMatrix3(nm!).normalize();
+        }
+        pos[v * 3] = p.x;
+        pos[v * 3 + 1] = p.y;
+        pos[v * 3 + 2] = p.z;
+        nor[v * 4] = q.x * 127;
+        nor[v * 4 + 1] = q.y * 127;
+        nor[v * 4 + 2] = q.z * 127;
+        col[v * 4] = c[0];
+        col[v * 4 + 1] = c[1];
+        col[v * 4 + 2] = c[2];
+        paint[v * 4] = a.l;
+        paint[v * 4 + 1] = Math.min(255, Math.round(a.r * 128));
+        paint[v * 4 + 2] = Math.min(255, Math.round(a.w * 128));
+        paint[v * 4 + 3] = a.k ?? 0;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+    g.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true));
+    g.setAttribute('aMat', new THREE.BufferAttribute(paint, 4, false));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
     return g;
+  }
+
+  /** All levels, finest first. */
+  levels(by?: THREE.Matrix4, near = true): (THREE.BufferGeometry | null)[] {
+    return Array.from({ length: LEVELS }, (_, n) => this.level(n, by, near));
   }
 }

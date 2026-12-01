@@ -5,7 +5,7 @@ import { conduit } from './houses';
 import { P } from './paint';
 import * as X from './props';
 
-/** CONCEPT ONLY. West lane: the elevated line, its station and concourse. */
+/** West lane: the elevated line, its station and concourse. */
 
 function track(k: Kit, x: number, z0: number, z1: number, y: number): void {
   const m = k.m;

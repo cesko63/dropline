@@ -3,7 +3,7 @@
 The look target is approved: the refined map, the concrete Z.E.R.O spawn and the
 "ZERO-CASUALTY ENGAGEMENT & REMOTE OPERATIONS" sign (`concepts/map.html`, images
 in `concepts/shots/map/`). This is how it gets from the preview into the game.
-Nothing here has been built yet.
+Parts 1 and 2 are built (numbers in the README, "The new look").
 
 **In short.** The picture can move over nearly as it is. Three things cannot:
 it is too heavy for most computers, it only lights the map (not pilots, mechs or
@@ -101,6 +101,10 @@ auto resolution does not hitch.
 
 *Done when:* under 400,000 triangles in the worst of the nine views, with the
 pictures still matching the approved ones.
+
+*Done:* 310,000 in the worst view and 99,000 in its reflection; the pictures
+differ from the approved ones by 2.3 to 4.7 of 255 on average. The table of what can be
+seen saves only 1% to 2% (the map is open), so the levels of detail carry the cut.
 
 ### 3. Solid where it looks solid (medium)
 

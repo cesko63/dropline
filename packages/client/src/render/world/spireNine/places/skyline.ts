@@ -6,7 +6,7 @@ import type { Kit } from '../kit';
 import { P } from './paint';
 import * as X from './props';
 
-/** CONCEPT ONLY. What stands beyond the walls (the game's backdrop anchors), and the air. */
+/** What stands beyond the walls (the game's backdrop anchors), and the air. */
 
 function tower(k: Kit, x: number, z: number, w: number, d: number, h: number, south: boolean, r: () => number): void {
   const m = k.m, side = south ? 1 : -1;

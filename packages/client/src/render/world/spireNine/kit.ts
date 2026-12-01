@@ -1,18 +1,24 @@
 import * as THREE from 'three';
-import { Mesher, lin, rng, type Mat, type V3 } from './build';
+import { Mesher, breadthOf, lin, rng, type Mat, type V3 } from './build';
+import { LEVELS, MIRROR_LEVEL, blockOf, type Block } from './blocks';
 import { Voxels, type Lamp } from './gi';
 import { L } from './textures';
 import { mat } from './build';
 
-/** CONCEPT ONLY. Everything a place is dressed with, collected and turned into a few meshes. */
+/** Everything a place is dressed with, collected and turned into a few meshes. */
 
-class Quads {
+/** Cards and small glowing shapes, each with attributes of its own. */
+export class Quads {
+  /** Levels of detail the next quads are part of, as bits (`build.ts`). */
+  levels = 15;
+  private lv: number[] = [];
   pos: number[] = [];
   nor: number[] = [];
   uv: number[] = [];
   ex: Record<string, { n: number; d: number[] }> = {};
   idx: number[] = [];
-  constructor(attrs: Record<string, number>) {
+  /** `facing` false when the material asks for no normals or picture coordinates. */
+  constructor(attrs: Record<string, number>, private readonly facing = true) {
     for (const k in attrs) this.ex[k] = { n: attrs[k], d: [] };
   }
   get count(): number {
@@ -32,6 +38,73 @@ class Quads {
     this.vert(ps[2], n, u1, v1, ex);
     this.vert(ps[3], n, u0, v1, ex);
     this.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    this.lv.push(this.levels, this.levels);
+  }
+  /**
+   * Sorted into the blocks of the map, every level of detail as a geometry.
+   * `thin` says for each level to keep only every n-th shape, grown to cover the
+   * rest; `broad` is the least breadth (metres) that shows in a reflection.
+   */
+  blocks(thin: number[] = [1, 1, 1, 1], broad = 0): { block: Block; levels: (THREE.BufferGeometry | null)[] }[] {
+    // Shapes are the runs of triangles that start at the same vertex.
+    const by = new Map<string, { block: Block; runs: [from: number, to: number][] }>();
+    for (let i = 0; i < this.idx.length; ) {
+      const base = this.idx[i];
+      let to = i + 3;
+      while (to < this.idx.length && this.idx[to] === base) to += 3;
+      const block = blockOf(this.pos[base * 3], this.pos[base * 3 + 1], this.pos[base * 3 + 2]);
+      let b = by.get(block.id);
+      if (!b) by.set(block.id, (b = { block, runs: [] }));
+      b.runs.push([i, to]);
+      i = to;
+    }
+    return [...by.values()].map(({ block, runs }) => {
+      const levels: (THREE.BufferGeometry | null)[] = [];
+      let last: [number, number][] = [];
+      for (let n = 0; n < LEVELS; n++) {
+        const list = runs.filter((r, i) => i % thin[n] === 0 && (this.lv[r[0] / 3] ?? 15) & (1 << n) && (n < MIRROR_LEVEL || broad === 0 || this.breadth(r) >= broad));
+        // A level that comes out like the one before is the one before.
+        const same = n > 0 && thin[n] === thin[n - 1] && list.length === last.length && list.every((r, i) => r === last[i]);
+        levels.push(same ? levels[n - 1] : this.pick(list, Math.sqrt(thin[n])));
+        last = list;
+      }
+      return { block, levels };
+    });
+  }
+  private breadth([from, to]: [number, number]): number {
+    const ps: number[] = [];
+    for (let t = from; t < to; t++) ps.push(...this.pos.slice(this.idx[t] * 3, this.idx[t] * 3 + 3));
+    return breadthOf(ps);
+  }
+  private pick(runs: [number, number][], grow: number): THREE.BufferGeometry | null {
+    if (runs.length === 0) return null;
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+    const ex: Record<string, number[]> = {};
+    for (const k in this.ex) ex[k] = [];
+    for (const [from, to] of runs) {
+      const vs = [...new Set(this.idx.slice(from, to))];
+      const mid = [0, 1, 2].map((a) => vs.reduce((s, v) => s + this.pos[v * 3 + a], 0) / vs.length);
+      const base = pos.length / 3;
+      for (const v of vs) {
+        for (let a = 0; a < 3; a++) {
+          pos.push(mid[a] + (this.pos[v * 3 + a] - mid[a]) * grow);
+          nor.push(Math.round(this.nor[v * 3 + a] * 127));
+        }
+        nor.push(0);
+        uv.push(this.uv[v * 2], this.uv[v * 2 + 1]);
+        for (const k in ex) for (let a = 0; a < this.ex[k].n; a++) ex[k].push(this.ex[k].d[v * this.ex[k].n + a]);
+      }
+      for (let t = from; t < to; t++) idx.push(base + vs.indexOf(this.idx[t]));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (this.facing) {
+      g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 4, true));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    }
+    for (const k in ex) g.setAttribute(k, new THREE.Float32BufferAttribute(ex[k], this.ex[k].n));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+    return g;
   }
   mesh(material: THREE.Material): THREE.Mesh {
     const g = new THREE.BufferGeometry();
@@ -114,7 +187,7 @@ export class Kit {
   vox = new Voxels();
   lamps: Lamp[] = [];
   atlas = new Atlas();
-  glow = new Quads({ aGlow: 4 });
+  glow = new Quads({ aGlow: 4 }, false);
   win = new Quads({ aWin: 4, aTint: 3 });
   decals = new Quads({ aSign: 4 });
   neons = new Quads({ aSign: 4 });
@@ -181,6 +254,13 @@ export class Kit {
   }
   /** A glowing ball, or an egg with ry. */
   glowBall(c: V3, rx: number, ry: number, hex: string, k: number, flicker = 0, seg = 8): void {
+    this.glow.levels = 1;
+    this.ball(c, rx, ry, hex, k, flicker, seg);
+    this.glow.levels = 14;
+    this.ball(c, rx, ry, hex, k, flicker, 5);
+    this.glow.levels = 15;
+  }
+  private ball(c: V3, rx: number, ry: number, hex: string, k: number, flicker: number, seg: number): void {
     const col = lin(hex), n = new THREE.Vector3(0, 1, 0), rings = Math.max(3, Math.round(seg * 0.6));
     const ex = { aGlow: [col[0] * k, col[1] * k, col[2] * k, flicker] };
     const P = (i: number, j: number): THREE.Vector3 => {
@@ -464,3 +544,4 @@ export class Kit {
 }
 
 export type { Mat };
+

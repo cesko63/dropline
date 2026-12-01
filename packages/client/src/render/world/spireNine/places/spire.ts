@@ -6,7 +6,7 @@ import { conduit } from './houses';
 import { P } from './paint';
 import * as X from './props';
 
-/** CONCEPT ONLY. East lane: the unfinished tower, its scaffold, the crane. */
+/** East lane: the unfinished tower, its scaffold, the crane. */
 
 const X0 = 22, X1 = 50;
 

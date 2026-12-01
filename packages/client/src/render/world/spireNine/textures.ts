@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 /**
- * CONCEPT ONLY. Every surface of the mockup comes from this one pair of texture
+ * Every surface of the map comes from this one pair of texture
  * arrays, drawn once on the GPU: A = colour + height, B = slope xy, roughness, mask.
  * The mask is the share of the surface that takes the paint tint.
  */

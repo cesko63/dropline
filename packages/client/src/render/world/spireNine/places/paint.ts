@@ -1,7 +1,7 @@
 import { mat, type Mat } from '../build';
 import { L } from '../textures';
 
-/** CONCEPT ONLY. The paint box: south is a warm living city, north is Z.E.R.O's. */
+/** The paint box: south is a warm living city, north is Z.E.R.O's. */
 export const P = {
   asphalt: mat(L.asphalt, '#ffffff'),
   paver: mat(L.paver, '#ffffff'),

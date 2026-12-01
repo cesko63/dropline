@@ -7,7 +7,7 @@ import { P } from './paint';
 import * as X from './props';
 import { unseen } from './zero';
 
-/** CONCEPT ONLY. The neighbours along both long edges, on the same flat faces as in the game. */
+/** The neighbours along both long edges, on the same flat faces as in the game. */
 
 interface Block {
   f: number;

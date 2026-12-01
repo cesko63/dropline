@@ -3,7 +3,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { G, NOISE, SKY, SUN_DIR } from './glsl';
 
 /**
- * CONCEPT ONLY. Bounced light. The map's boxes are put into a 0.5 m voxel grid;
+ * Bounced light. The map's boxes are put into a 0.5 m voxel grid;
  * a 1 m grid of probes then traces rays through it on the GPU (sky, sun on
  * surfaces, glowing surfaces, every lamp) and keeps the result as volume
  * textures, which surfaces and fog read. Baked once, behind the load screen.
@@ -184,7 +184,7 @@ export class GiBake {
         t.format = THREE.RGBAFormat;
         t.type = THREE.HalfFloatType;
         t.minFilter = t.magFilter = THREE.LinearFilter;
-        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        t.wrapS = t.wrapT = (t as THREE.Data3DTexture).wrapR = THREE.ClampToEdgeWrapping;
         t.generateMipmaps = false;
       }
       return rt;

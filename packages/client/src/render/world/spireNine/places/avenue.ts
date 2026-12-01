@@ -4,7 +4,7 @@ import { L } from '../textures';
 import { P } from './paint';
 import * as X from './props';
 
-/** CONCEPT ONLY. The mech street: jib, wrecks, cover, road paint, what hangs over it. */
+/** The mech street: jib, wrecks, cover, road paint, what hangs over it. */
 
 // ---------------------------------------------------------------- pictures painted on the ground
 

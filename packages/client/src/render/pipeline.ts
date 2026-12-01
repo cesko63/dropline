@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { patchShaders, setShine, type Look } from './look';
 import type { QualityPreset } from './quality';
+import type { World } from './world/world';
 
 /**
  * From the world to the screen in high range. The order:
@@ -13,6 +14,8 @@ import type { QualityPreset } from './quality';
  *   5. bloom, the eye's adaptation, the grade, edge smoothing
  *
  * Fog before 3 and 4: laid on last it would cover smoke close by and the arm.
+ *
+ * A map that draws itself (`world/`) brings its own lit fog for step 2.
  *
  * On Low there is no contact shade, so 1 to 3 are one pass and each surface takes
  * its own fog. (Without edge samples the depth to read would also be the depth
@@ -76,6 +79,7 @@ export class Pipeline {
   private readonly mAo: THREE.ShaderMaterial;
   private readonly mBlur: THREE.ShaderMaterial;
   private readonly mAir: THREE.ShaderMaterial;
+  private readonly mAirLit: THREE.ShaderMaterial;
   private readonly mDown: THREE.ShaderMaterial;
   private readonly mUp: THREE.ShaderMaterial;
   private readonly mEye: THREE.ShaderMaterial;
@@ -89,6 +93,7 @@ export class Pipeline {
   private contactShade = true;
   private firstEye = true;
   private time = 0;
+  private world: World | null = null;
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
@@ -150,12 +155,24 @@ export class Pipeline {
       }`,
       { tDepth: cam.tDepth, tAo: { value: this.ao.texture }, tHdr: { value: this.hdr.texture }, uAo: { value: 0 }, uFogDensity: { value: 0 }, uFog: { value: new THREE.Color() }, uNearFar: { value: new THREE.Vector2(0.05, 1200) } },
     );
-    this.mAir.transparent = true;
-    this.mAir.blending = THREE.CustomBlending;
-    this.mAir.blendSrc = THREE.OneFactor;
-    this.mAir.blendDst = THREE.SrcAlphaFactor;
-    this.mAir.blendSrcAlpha = THREE.ZeroFactor;
-    this.mAir.blendDstAlpha = THREE.OneFactor;
+    // The same from a world's own fog, which is in front of the sky too.
+    this.mAirLit = pass(
+      `uniform highp sampler2D tDepth; uniform sampler2D tAo,tHdr,tFog; uniform float uAo; varying vec2 vUv;
+      void main(){
+        float sh=1.; vec4 f=texture2D(tFog,vUv);
+        if(uAo>0.&&texture2D(tDepth,vUv).x<1.){ float l=dot(texture2D(tHdr,vUv).rgb,vec3(.3,.6,.1)); sh=mix(1.,texture2D(tAo,vUv).r,uAo*smoothstep(3.,.6,l)); }
+        gl_FragColor=vec4(f.rgb,f.a*sh);
+      }`,
+      { tDepth: cam.tDepth, tAo: { value: this.ao.texture }, tHdr: { value: this.hdr.texture }, tFog: { value: null }, uAo: { value: 0 } },
+    );
+    for (const m of [this.mAir, this.mAirLit]) {
+      m.transparent = true;
+      m.blending = THREE.CustomBlending;
+      m.blendSrc = THREE.OneFactor;
+      m.blendDst = THREE.SrcAlphaFactor;
+      m.blendSrcAlpha = THREE.ZeroFactor;
+      m.blendDstAlpha = THREE.OneFactor;
+    }
 
     this.mDown = pass(
       `uniform sampler2D tIn; uniform vec2 uPx; uniform float uFirst; varying vec2 vUv;
@@ -228,7 +245,14 @@ export class Pipeline {
     );
   }
 
+  /** The map draws itself from now on. */
+  setWorld(world: World): void {
+    this.world = world;
+    this.mFinal.uniforms.uExposure.value = this.look.exposure * world.exposure;
+  }
+
   setQuality(q: QualityPreset): void {
+    this.world?.setQuality(q);
     this.contactShade = q.contactShade;
     if (this.hdr.samples !== q.samples) {
       this.hdr.dispose();
@@ -310,10 +334,15 @@ export class Pipeline {
     const { hdr, look } = this;
     this.time += dt;
     this.sort(scene);
+    const layered = look.layered && hdr.samples > 0;
+    if (this.world) {
+      camera.updateMatrixWorld();
+      this.world.prepare(camera, hdr.width, hdr.height, dt, layered);
+    }
 
     r.setRenderTarget(hdr);
     r.clear();
-    if (look.layered && hdr.samples > 0) {
+    if (layered) {
       const fog = scene.fog;
       const shadows = r.shadowMap.autoUpdate;
       hdr.resolveDepthBuffer = true;
@@ -370,6 +399,17 @@ export class Pipeline {
       b.tIn.value = this.aoB.texture;
       b.uDir.value.set(0, 2 / h);
       this.run(this.mBlur, this.ao);
+    }
+    if (this.world) {
+      const t = this.world.fog(camera, this.hdr.depthTexture!, w, h);
+      if (t) {
+        const u = this.mAirLit.uniforms;
+        u.uAo.value = ao ? 0.85 : 0;
+        u.tFog.value = t;
+        this.run(this.mAirLit, this.hdr);
+        this.world.seeThrough(ao ? this.ao.texture : null, 0.85);
+        return;
+      }
     }
     const u = this.mAir.uniforms;
     u.uAo.value = ao ? 0.85 : 0;

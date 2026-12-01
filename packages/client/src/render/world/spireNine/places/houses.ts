@@ -4,7 +4,7 @@ import { L } from '../textures';
 import { P } from './paint';
 import * as X from './props';
 
-/** CONCEPT ONLY. West row: Transit Hall, the apartment blocks, the checkpoint offices, and the site huts. */
+/** West row: Transit Hall, the apartment blocks, the checkpoint offices, and the site huts. */
 
 const metalS: X.FrameStyle = { metal: P.cladTeal, sill: P.concS2 };
 const metalN: X.FrameStyle = { metal: P.black, sill: P.concDark };

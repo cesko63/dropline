@@ -43,15 +43,16 @@ import { Input, PAD_START } from './input/input';
 import type { Connection } from './net/connection';
 import { Avatar, TEAM_LOOK } from './render/avatar';
 import { Effects } from './render/effects';
-import { buildMapMeshes } from './render/mapMesh';
+import { buildMapMeshes, buildMapShadow } from './render/mapMesh';
 import { mechKit } from './render/mech/kit';
 import { ALLY_ZONE, ENEMY_ZONE, MechAvatar } from './render/mechAvatar';
 import { Ragdolls } from './render/pilot/ragdoll';
 import { AutoResolution, QUALITY } from './render/quality';
-import { lookFrom, undoToneCurve } from './render/look';
-import { Pipeline, highRangeWorks } from './render/pipeline';
+import { undoToneCurve, type Look } from './render/look';
+import { Pipeline } from './render/pipeline';
 import { createEnvironment, createRenderer, type Environment } from './render/scene';
 import { Viewmodel } from './render/viewmodel';
+import type { World, WorldMaker } from './render/world/world';
 import type { LoadoutStore } from './settings/loadout';
 import { verticalFov, type Settings, type SettingsStore } from './settings/settings';
 import { Coach, DEATH_TIPS, deathTipKey } from './ui/coach';
@@ -109,7 +110,9 @@ export interface GameOptions {
   /** Show frame time, draw calls and triangles in a corner (`?perf=1`). */
   perf?: boolean;
   /** Draw in high range with this look (`?look=new`, see render/look.ts); null draws straight to the screen. */
-  look?: string | null;
+  look?: Look | null;
+  /** Makes the map that draws itself, where there is one for the look. */
+  world?: WorldMaker | null;
 }
 
 /** How far the aim slowdown reaches around an enemy's chest, meters, and how far away it still works. */
@@ -147,6 +150,8 @@ export class Game {
   private readonly renderer: THREE.WebGLRenderer;
   /** The high-range picture, when a look asks for it; null draws straight to the screen. */
   private readonly pipeline: Pipeline | null;
+  /** The map drawing itself, or null when it is drawn as its boxes. */
+  private readonly place: World | null;
   private readonly scene = new THREE.Scene();
   private readonly env: Environment;
   private readonly fx: Effects;
@@ -218,8 +223,7 @@ export class Game {
     private readonly map: MapData,
     options: GameOptions,
   ) {
-    const wanted = lookFrom(options.look ?? null);
-    const look = wanted && highRangeWorks() ? wanted : null;
+    const look = options.look ?? null;
     this.renderer = createRenderer(canvas, look === null);
     this.pipeline = look && new Pipeline(this.renderer, look);
     canvas.addEventListener('webglcontextlost', (e) => {
@@ -230,10 +234,15 @@ export class Game {
     this.perf = options.perf ? { time: 0, frames: 0, work: 0, worst: 0 } : null;
     // Draw calls are counted over the whole frame (the world, its shadows and the arms), not per render.
     this.renderer.info.autoReset = false;
-    this.env = createEnvironment(this.scene, map.env && { ...map.env, ...look?.env }, look?.sky);
+    this.place = (this.pipeline && options.world?.(this.renderer)) ?? null;
+    this.env = createEnvironment(this.scene, map.env && { ...map.env, ...look?.env, ...this.place?.env }, look?.sky);
     // The fog's colour is the one to see at the end: here it still goes through the tone curve.
     if (look) undoToneCurve(this.scene.fog!.color, look.graded ? look.exposure * 0.55 : look.exposure);
-    this.scene.add(buildMapMeshes(map, this.renderer));
+    if (this.place) {
+      this.pipeline!.setWorld(this.place);
+      this.env.sky.visible = false;
+      this.scene.add(this.place.group, buildMapShadow(map));
+    } else this.scene.add(buildMapMeshes(map, this.renderer));
     this.fx = new Effects(this.scene, this.env, world);
     if (look) {
       this.fx.setGains(look.gains.fire, look.gains.smoke);
@@ -825,6 +834,8 @@ export class Game {
 
   /** The world to the screen, with the first-person arm or cockpit over it. */
   private draw(cam: THREE.PerspectiveCamera, arm: boolean, dt: number): void {
+    // The light of a map that draws itself is traced a little every frame, until it is done.
+    if (this.place && this.place.progress < 1) this.place.work();
     if (this.pipeline) {
       this.pipeline.render(this.scene, cam, arm ? this.viewmodel : null, dt);
       return;

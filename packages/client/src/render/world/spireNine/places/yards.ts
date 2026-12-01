@@ -8,7 +8,7 @@ import * as X from './props';
 import { crate, steelPile } from './spire';
 import { skip, zeroSpawn } from './zero';
 
-/** CONCEPT ONLY. East yard, the Line, the spawn yards behind it. */
+/** East yard, the Line, the spawn yards behind it. */
 
 function eastYard(k: Kit, s: 1 | -1): void {
   const m = k.m, zero = s < 0;

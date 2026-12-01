@@ -1,38 +1,30 @@
 import * as THREE from 'three';
 import { eulerDegToQuat, type MapData } from '@dropline/shared';
 import mapJson from '../../../../data/maps/spire-nine.json';
-import f5 from '../../../../assets/fonts/barlow-condensed-latin-500-normal.woff2?url';
-import f6 from '../../../../assets/fonts/barlow-condensed-latin-600-normal.woff2?url';
-import f7 from '../../../../assets/fonts/barlow-condensed-latin-700-normal.woff2?url';
+import { LOOKS } from '../../src/render/look';
 import { buildMapMeshes } from '../../src/render/mapMesh';
-import { createEnvironment } from '../../src/render/scene';
-import { GiBake } from './gi';
-import { G, SUN_DIR } from './glsl';
-import { Kit } from './kit';
-import { Post } from './post';
-import * as S from './shaders';
-import { makeSurfaceTextures } from './textures';
+import { Pipeline } from '../../src/render/pipeline';
+import { QUALITY } from '../../src/render/quality';
+import { createEnvironment, createRenderer } from '../../src/render/scene';
+import { loadSpireNine, type SpireNine } from '../../src/render/world/spireNine';
 import { VIEWS, type View } from './views';
-import { dress } from './world/dress';
 
 /**
- * CONCEPT ONLY — /concepts/map.html. A look target for Spire Nine: the same
- * layout (it reads data/maps/spire-nine.json and draws over those boxes), new
- * surfaces, light, dressing and air. Nothing here is imported by the game.
+ * CONCEPT ONLY — /concepts/map.html. The nine approved shots of Spire Nine's new
+ * look, drawn by the game's own map and picture pipeline, against the map as it
+ * is today.
  */
 
 const map = mapJson as unknown as MapData;
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.NoToneMapping;
+const renderer = createRenderer(canvas);
 renderer.info.autoReset = false;
 const params = new URLSearchParams(location.search);
 
 const camera = new THREE.PerspectiveCamera(60, 1, 0.08, 3200);
-const mirror = new THREE.PerspectiveCamera();
 const scene = new THREE.Scene();
-const post = new Post(renderer);
+const post = new Pipeline(renderer, LOOKS.new);
 
 // ---------------------------------------------------------------- load
 
@@ -42,130 +34,24 @@ const setLoad = (t: number, s: string): void => {
 };
 const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
 
-interface World {
-  kit: Kit;
-  ground: THREE.Object3D;
-  solids: THREE.Object3D[];
-  thin: THREE.Object3D[];
-}
-let world: World;
-let bake: GiBake;
-const reflRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+let world: SpireNine;
 
 async function load(): Promise<void> {
-  setLoad(0.02, 'Fonts');
-  await Promise.all(([[500, f5], [600, f6], [700, f7]] as const).map(async ([w, u]) => {
-    const f = new FontFace('Barlow Condensed', `url(${u})`, { weight: String(w) });
-    document.fonts.add(await f.load());
-  }));
-  setLoad(0.06, 'Painting surfaces');
+  setLoad(0.05, 'Building the district');
   await breathe();
-  const tex = makeSurfaceTextures(renderer);
-  G.uTexA.value = tex.a;
-  G.uTexB.value = tex.b;
-  setLoad(0.14, 'Building the district');
-  await breathe();
-  const kit = new Kit();
-  dress(kit, map);
-  kit.vox.sunlight();
-  setLoad(0.3, 'Sky');
-  await breathe();
-
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  G.uAtlas.value = kit.atlas.texture(aniso);
-  const surf = S.surfaceMaterial(false);
-  const ground = kit.ground.finish(S.surfaceMaterial(true));
-  const tris = kit.m.tris + kit.ground.tris;
-  const solid = kit.m.finish(surf);
-  const order = (o: THREE.Object3D, n: number): THREE.Object3D => {
-    o.renderOrder = n;
-    o.traverse((c) => (c.renderOrder = n));
-    return o;
-  };
-  const win = kit.win.mesh(S.windowMaterial());
-  const tow = kit.towers.mesh(S.towerMaterial());
-  const leaf = kit.leaves.mesh(S.leafMaterial());
-  const glow = kit.glow.mesh(S.glowMaterial());
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 32), S.skyMaterial());
-  sky.frustumCulled = false;
-  order(sky, 5);
-  const thin = [
-    order(kit.decals.mesh(S.signMaterial('decal')), 10),
-    order(kit.puffs.mesh(S.smokeMaterial()), 11),
-    order(kit.neons.mesh(S.signMaterial('neon')), 12),
-    order(kit.glasses.mesh(S.glassMaterial()), 13),
-    order(kit.holos.mesh(S.holoMaterial()), 14),
-    order(kit.cones.mesh(S.coneMaterial()), 15),
-  ];
-  const pg = new THREE.BufferGeometry();
-  pg.setAttribute('position', new THREE.Float32BufferAttribute(kit.pts.p, 3));
-  pg.setAttribute('aPt', new THREE.Float32BufferAttribute(kit.pts.a, 4));
-  pg.setAttribute('aTint', new THREE.Float32BufferAttribute(kit.pts.t, 3));
-  const pts = new THREE.Points(pg, S.pointMaterial());
-  pts.frustumCulled = false;
-  thin.push(order(pts, 16));
-  scene.add(ground, solid, win, tow, leaf, glow, sky, ...thin);
-  world = { kit, ground, solids: [solid, win, leaf], thin };
-  post.steam = kit.steam;
-
-  // The sky, kept as a cube for reflections.
-  const cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const cc = new THREE.CubeCamera(1, 2000, cube);
-  const only = new THREE.Scene();
-  only.add(sky);
-  cc.update(renderer, only);
-  scene.add(sky);
-  G.uEnv.value = cube.texture;
-
-  shadows(world.solids.concat(ground));
-  bake = new GiBake(renderer, kit.vox, kit.lamps);
-  const gl = renderer.getContext();
-  while (!bake.done) {
-    bake.step(60);
-    gl.finish();
-    setLoad(0.35 + 0.63 * bake.progress, `Tracing light  ${Math.round(bake.progress * 100)}%`);
+  world = (await loadSpireNine(map))(renderer) as SpireNine;
+  scene.add(world.group);
+  post.setWorld(world);
+  post.setQuality(QUALITY.high);
+  while (world.progress < 1) {
+    world.work();
+    renderer.getContext().finish();
+    setLoad(0.35 + 0.63 * world.progress, `Tracing light  ${Math.round(world.progress * 100)}%`);
     await breathe();
   }
   setLoad(1, 'Ready');
-  (window as unknown as Record<string, unknown>).mapConcept = { renderer, scene, camera, post, G, world, tris, go, kit, frame, aim: (f: [number, number, number], t: [number, number, number], fov = 62) => { state.fly = true; aim({ name: '', note: '', from: f, to: t, fov }); }, set: (k: string, v: unknown) => ((state as unknown as Record<string, unknown>)[k] = v) };
+  (window as unknown as Record<string, unknown>).mapConcept = { renderer, scene, camera, post, world, go, frame, aim: (f: [number, number, number], t: [number, number, number], fov = 62) => { state.fly = true; aim({ name: '', note: '', from: f, to: t, fov }); }, set: (k: string, v: unknown) => ((state as unknown as Record<string, unknown>)[k] = v) };
   document.body.classList.add('ready');
-}
-
-/** One static shadow map for the whole district. */
-function shadows(list: THREE.Object3D[]): void {
-  const cam = new THREE.OrthographicCamera();
-  cam.position.copy(SUN_DIR).multiplyScalar(220);
-  cam.lookAt(0, 0, 0);
-  cam.updateMatrixWorld();
-  const inv = cam.matrixWorld.clone().invert();
-  const b = new THREE.Box3();
-  for (const x of [-67, 62]) for (const y of [0, 30]) for (const z of [-84, 84]) b.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(inv));
-  for (const x of [20, 52]) for (const z of [-21, 21]) b.expandByPoint(new THREE.Vector3(x, 46, z).applyMatrix4(inv));
-  cam.left = b.min.x;
-  cam.right = b.max.x;
-  cam.bottom = b.min.y;
-  cam.top = b.max.y;
-  cam.near = -b.max.z - 60;
-  cam.far = -b.min.z + 5;
-  cam.updateProjectionMatrix();
-  const w = 8192, h = Math.min(8192, Math.ceil((8192 * (cam.top - cam.bottom)) / (cam.right - cam.left) / 256) * 256);
-  const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType });
-  const d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-  d.compareFunction = THREE.LessEqualCompare;
-  d.minFilter = d.magFilter = THREE.LinearFilter;
-  rt.depthTexture = d;
-  const s = new THREE.Scene();
-  const parents = list.map((o) => o.parent!);
-  s.add(...list);
-  s.overrideMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
-  renderer.setRenderTarget(rt);
-  renderer.clear();
-  renderer.render(s, cam);
-  renderer.setRenderTarget(null);
-  list.forEach((o, i) => parents[i].add(o));
-  G.uShadow.value = d;
-  G.uShadowPx.value.set(1 / w, 1 / h);
-  G.uShadowMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
 }
 
 // ---------------------------------------------------------------- the map as it is today, and the layout
@@ -296,65 +182,25 @@ function size(): void {
   const pr = Math.min(devicePixelRatio, 2) * state.scale;
   renderer.setPixelRatio(pr);
   renderer.setSize(w, h, false);
-  const W = Math.floor(w * pr), H = Math.floor(h * pr);
-  post.setSize(W, H);
-  reflRT.setSize(W >> 1, H >> 1);
+  post.resize();
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  for (const t of world?.thin ?? []) if (t instanceof THREE.Points) (t.material as THREE.ShaderMaterial).uniforms.uPx.value = H * 0.9;
 }
 addEventListener('resize', size);
-
-function reflect(): void {
-  // The world seen from below the wet ground.
-  const e = camera.matrixWorld.elements;
-  const p = new THREE.Vector3(camera.position.x, -camera.position.y, camera.position.z);
-  const f = new THREE.Vector3(-e[8], e[9], -e[10]);
-  mirror.copy(camera, false);
-  mirror.position.copy(p);
-  mirror.up.set(-e[4], e[5], -e[6]);
-  mirror.lookAt(p.clone().add(f));
-  mirror.updateMatrixWorld();
-  mirror.projectionMatrix.copy(camera.projectionMatrix);
-  mirror.matrixWorldInverse.copy(mirror.matrixWorld).invert();
-  G.uReflMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
-  world.ground.visible = false;
-  for (const t of world.thin) if (t instanceof THREE.Points) t.visible = false;
-  G.uClip.value = 0.015;
-  G.uReflOn.value = 0;
-  G.uRefl.value = null;
-  renderer.setRenderTarget(reflRT);
-  renderer.render(scene, mirror);
-  G.uRefl.value = reflRT.texture;
-  G.uReflOn.value = 1;
-  G.uClip.value = -1000;
-  world.ground.visible = true;
-  for (const t of world.thin) t.visible = true;
-}
 
 let last = performance.now();
 let fps = 60;
 export function frame(dt: number): void {
-  G.uTime.value += dt;
   move(dt);
   camera.updateProjectionMatrix();
   renderer.info.reset();
   const cut = Math.round((1 - state.wipe) * innerWidth);
   renderer.setScissorTest(false);
   if (state.wipe > 0) {
-    renderer.autoClear = true;
-    reflect();
-    renderer.setRenderTarget(post.hdr);
-    renderer.render(scene, camera);
-    renderer.setRenderTarget(null);
-    renderer.setScissorTest(true);
-    renderer.setScissor(cut, 0, innerWidth - cut, innerHeight);
-    post.render(camera, null);
+    post.render(scene, camera, null, dt);
     if (state.layout) {
-      renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(needBoxes() as THREE.Scene, camera);
-      renderer.autoClear = true;
     }
   }
   if (cut > 0) {
@@ -362,14 +208,9 @@ export function frame(dt: number): void {
     renderer.setRenderTarget(null);
     renderer.setScissorTest(true);
     renderer.setScissor(0, 0, cut, innerHeight);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.clear();
     todayEnv!.follow(camera.position.x, camera.position.y, camera.position.z);
     renderer.render(s, camera);
-    renderer.toneMapping = THREE.NoToneMapping;
-    renderer.shadowMap.enabled = false;
   }
   renderer.setScissorTest(false);
 }

@@ -13,7 +13,7 @@ import { spire } from './spire';
 import { yards } from './yards';
 
 /**
- * CONCEPT ONLY. The layout is the game's own box list. Every solid box is drawn
+ * The layout is the game's own box list. Every solid box is drawn
  * here or by one of the modules (which stay within a hand's width of it), and
  * all of them shape the light.
  */

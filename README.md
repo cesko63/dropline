@@ -78,6 +78,7 @@ seats with bots.
 | `pnpm build` | Production build of the client |
 | `pnpm balance` | Play the rules headless and print the balance report: time to kill per weapon and range, time to down each mech, and 24 bot matches on Spire Nine (`pnpm balance -- 60` for 60) |
 | `pnpm map:spire-nine` | Rebuild `data/maps/spire-nine.json` from its generator |
+| `pnpm sight:spire-nine` | Rebuild the new look's table of what can be seen from where (about 5 minutes; a test says when) |
 | `pnpm audio` | Rebuild `assets/audio`, `assets/music` and `AUDIO.md` from the CC0 recordings and music listed in `tools/audio/sounds.json` (needs ffmpeg) |
 
 Address options: `?map=gym` loads the test map (online, the server's map wins:
@@ -292,20 +293,50 @@ that cannot draw in high range keeps the old path. `client/src/render/look.ts`
 holds one table with the brightness of everything that shines. The hangar and
 the model viewers do not use it.
 
+Part 2 is the map itself (`client/src/render/world/spireNine/`): a map that draws
+itself instead of through `mapMesh.ts`, downloaded only when it is shown (84 KB).
+It builds its shapes from the boxes in `data/maps/spire-nine.json` with dice of
+its own, so they come out the same for everyone. They are cut into 20 m blocks
+with three levels of detail by distance and a fourth for the reflection; parts
+that come back (53 parts, 381 times) are drawn as copies. A table made offline
+says which blocks cannot be seen from where. The map is so open that this saves
+only 1% to 2%: over 2,000 random views it left out something visible in five,
+13 pixels at most. If the table is out of date, everything is drawn.
+
+Triangles in the nine approved views (map only; the preview they were approved in
+drew 722,000 to 854,000, and 628,000 to 852,000 in the reflection):
+
+| View | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Limit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Main | 293k | 239k | 267k | 283k | 163k | 254k | 301k | 286k | 310k | 400k |
+| Reflection | 87k | 74k | 67k | 73k | 52k | 78k | 83k | 89k | 99k | 100k |
+
+The map takes 49 draw calls, reflection and air included. The test suite keeps
+both limits.
+
 Graphics time per frame for the whole game on an RTX 4070 Ti at 1920 x 1080, in
-a bot match (median of about 460 frames; single frames swing up to 8 ms either
-way as the card changes its clock):
+a bot match (medians of about 200 frames; single frames swing up to 8 ms either
+way as the card changes its clock, and Medium read 2.0, 3.4 and 4.7 ms in three
+runs for that reason):
 
-| Graphics | Today | `?look=new` | Budget |
+| Graphics | Today | `?look=new` | Budget (part 6) |
 | --- | --- | --- | --- |
-| High | 0.8 ms | 1.3 to 1.5 ms | 4.0 ms |
-| Medium | 1.2 ms | 1.5 ms | 2.5 ms |
-| Low | 0.5 ms | 0.8 ms | 1.0 ms |
+| High | 0.8 ms | 2.5 to 2.6 ms | 4.0 ms |
+| Medium | 1.2 ms | 2.0 to 4.7 ms | 2.5 ms |
+| Low | 0.5 ms | 0.75 to 0.8 ms | 1.0 ms |
 
-A change of resolution costs one frame of 5 to 9 ms. With no shaders in the
-browser's cache, the first picture takes 0.4 s (0.26 s today), behind the start
-screen. Low has no contact shade and fogs each surface as it is drawn. A laptop
-has not been measured yet.
+Choosing what to draw costs the processor under 0.2 ms a frame. A change of
+resolution costs one frame of 8 to 12 ms. From the built game the start screen is
+up after about 2.5 s, of which 1.9 s is building the map. With no shaders in the
+browser's cache, the first picture takes 3.6 s more, behind the start screen.
+Shapes take 75 MB of graphics memory; textures and the sun's shadow are part 4. A
+laptop has not been measured yet. Low has no reflections and no lit fog.
+
+Not done yet: pilots and mechs are lit by the old lights and leave no shadow on
+the new ground, muzzle flashes do not light the new walls, and marks may float
+(part 5). Some new walls can be shot and walked through (part 3). The bounced
+light is traced on the player's card at load (part 4). Medium and Low are not
+tuned (part 6).
 
 ## Settings
 
@@ -742,10 +773,12 @@ packages/
     src/camera/           First / third person camera, recoil, zoom, shake
     src/render/           Scene, map, pilots, mechs, first-person weapons, cockpit, effects
     src/render/pipeline.ts, look.ts  The high-range picture and its brightness table (`?look=new`)
+    src/render/world/     Maps that draw themselves: Spire Nine in the new look
+    tools/                The sight table's maker, and the new Spire Nine without a browser
     src/render/fx/        Particle sprites and the effects' painted textures
     src/audio/            Sound: the recorded sound bank, effects, pilots' footsteps and movement, map ambience, music
     src/ui/               HUD, coaching lines, error cards, start screen, settings screen, pad menu navigation
-    tests/                Settings, bindings, stick, sound, coaching, look and bug report tests
+    tests/                Settings, bindings, stick, sound, coaching, look, new map and bug report tests
   server/             Dedicated game server (Node, WebSocket)
     src/index.ts          Sockets, the tick loop, /health
     src/rooms/room.ts     One match: seats, command queues, snapshots, reconnects
@@ -926,5 +959,6 @@ packages/
       4. Balance: weapons, mech frames and bots on bot matches (done)
 6. Spire Nine's new look (`?look=new`, plan in `packages/client/concepts`)
    1. The picture pipeline (done)
-   2. Parts 2 to 8
+   2. The map's shapes (done)
+   3. Parts 3 to 8
 7. Deployment

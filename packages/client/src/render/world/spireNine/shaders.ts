@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { LAYERS } from './textures';
-import { LIGHT, LIGHT_UNIFORMS, NOISE, SKY, uniforms } from './glsl';
+import { AIR, LIGHT, LIGHT_UNIFORMS, NOISE, SKY, uniforms } from './glsl';
 
-/** CONCEPT ONLY. The mockup's materials. */
+/** The map's materials. They light themselves from the baked light, the sun's fixed shadow and the sky; the scene's own lights do not reach them yet. */
 
 const cells = LAYERS.map((l) => l[0].toFixed(2)).join(',');
 const mbare = LAYERS.map((l) => l[1].toFixed(2)).join(',');
@@ -17,7 +17,13 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
     vertexShader: /* glsl */ `
       attribute vec4 aCol; attribute vec4 aMat;
       varying vec3 vP; varying vec3 vN; varying vec3 vC; flat varying vec4 vM;
-      void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=mat3(modelMatrix)*normal; vC=aCol.rgb*aCol.rgb; vM=aMat; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      #include <batching_pars_vertex>
+      void main(){
+        vec4 w=vec4(position,1.); vec3 n=normal;
+        #ifdef USE_BATCHING
+          mat4 bm=getBatchingMatrix(getIndirectIndex(gl_DrawID)); w=bm*w; float bs=length(bm[0].xyz); n=mat3(bm)*n/bs;
+        #endif
+        w=modelMatrix*w; vP=w.xyz; vN=mat3(modelMatrix)*n; vC=aCol.rgb*aCol.rgb; vM=aMat; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
       ${LIGHT_UNIFORMS}
       uniform mediump sampler2DArray uTexA; uniform mediump sampler2DArray uTexB;
@@ -28,6 +34,7 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
       const float MM[${N}]=float[${N}](${mmask});
       ${NOISE}
       ${LIGHT}
+      ${AIR}
       void main(){
         if(vP.y<uClip) discard;
         float len=length(vN); vec3 Ng=vN/max(len,1e-4); float edge=sat((.93-len)*4.5);
@@ -115,7 +122,7 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
         float sh=shadowAt(vP,Ng,gl_FragCoord.xy,10);
         vec3 c=shade(vP,Ng,Nn,V,alb,ro,me,sh,refl)+glow;
         if(l==14) c+=alb*uSunCol/PI*(max(dot(-Nn,uSun),0.)*.75+.12)*shadowAt(vP,-Ng,gl_FragCoord.xy,4);
-        gl_FragColor=vec4(safe(c),1.);
+        gl_FragColor=vec4(airSolid(safe(c),vP),1.);
       }`,
   });
 }
@@ -126,9 +133,9 @@ export function glowMaterial(): THREE.ShaderMaterial {
     uniforms: uniforms(),
     vertexShader: /* glsl */ `attribute vec4 aGlow; varying vec3 vP; varying vec4 vG; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vG=aGlow; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uClip; varying vec3 vP; varying vec4 vG; ${NOISE}
+      uniform float uTime; uniform float uClip; varying vec3 vP; varying vec4 vG; ${NOISE} ${AIR}
       void main(){ if(vP.y<uClip) discard; float f=1.; if(vG.a>0.){ float t=uTime*(2.+vG.a*3.)+vG.a*40.; f=.75+.25*step(.12,vn2(vec2(t*2.,vG.a*9.)))*(.8+.2*sin(t*9.)); if(vG.a>.8) f*=step(.18,vn2(vec2(uTime*5.,vG.a*31.))); }
-        gl_FragColor=vec4(vG.rgb*f,1.); }`,
+        gl_FragColor=vec4(airSolid(vG.rgb*f,vP),1.); }`,
   });
 }
 
@@ -144,6 +151,7 @@ export function windowMaterial(): THREE.ShaderMaterial {
       varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vW; flat varying vec3 vT;
       ${NOISE}
       ${LIGHT}
+      ${AIR}
       void main(){
         if(vP.y<uClip) discard;
         vec3 N=normalize(vN), V=normalize(cameraPosition-vP);
@@ -181,7 +189,7 @@ export function windowMaterial(): THREE.ShaderMaterial {
         float sh=shadowAt(vP,N,gl_FragCoord.xy,4);
         vec3 c=inside*(1.-F)+env*F*1.15+min(sunSpec(N,V,vec3(.05),.09),vec3(20.))*uSunCol*max(dot(N,uSun),0.)*sh*.5;
         vec3 fc=shade(vP,N,N,V,vec3(.035,.036,.04),.45,.2,sh,vec4(0.));
-        gl_FragColor=vec4(safe(mix(c,fc,fr)),1.);
+        gl_FragColor=vec4(airSolid(safe(mix(c,fc,fr)),vP),1.);
       }`,
   });
 }
@@ -199,16 +207,17 @@ export function signMaterial(kind: 'decal' | 'neon'): THREE.ShaderMaterial {
     vertexShader: /* glsl */ `attribute vec4 aSign; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vS; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; vS=aSign; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: kind === 'neon'
       ? /* glsl */ `
-        uniform sampler2D uAtlas; uniform float uTime; uniform float uClip; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vS; ${NOISE}
+        uniform sampler2D uAtlas; uniform float uTime; uniform float uClip; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vS; ${NOISE} ${AIR}
         void main(){ if(vP.y<uClip) discard; vec4 t=texture2D(uAtlas,vUv); float s=vS.w; float f=1.; if(s>0.) f=.82+.18*sin(uTime*37.+s*50.)*step(.6,vn2(vec2(uTime*1.7,s*20.))); if(s>.7) f*=mix(.15,1.,step(.22,vn2(vec2(uTime*6.,s*9.))));
-          vec3 c=t.rgb*t.rgb*vS.rgb*f; if(t.a<.02) discard; gl_FragColor=vec4(c,t.a); }`
+          vec3 c=t.rgb*t.rgb*vS.rgb*f; if(t.a<.02) discard; gl_FragColor=vec4(airOver(c,vP),t.a); }`
       : /* glsl */ `
         ${LIGHT_UNIFORMS}
         uniform sampler2D uAtlas; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vS;
         ${NOISE}
         ${LIGHT}
+        ${AIR}
         void main(){ if(vP.y<uClip) discard; vec4 t=texture2D(uAtlas,vUv); float wear=smoothstep(.36,.56,fbm2(vec2(vP.x+vP.z,vP.y)*2.1+vP.xz,4)*.62+fbm2(vec2(vP.x-vP.z,vP.y*1.3)*11.+vP.zx*3.,3)*.42+vS.w*.30); float a=t.a*wear; if(a<.02) discard;
-          vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; vec3 c=shade(vP,N,N,V,t.rgb*t.rgb*vS.rgb,.6,0.,shadowAt(vP,N,gl_FragCoord.xy,6),vec4(0.)); gl_FragColor=vec4(safe(c),a); }`,
+          vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; vec3 c=shade(vP,N,N,V,t.rgb*t.rgb*vS.rgb,.6,0.,shadowAt(vP,N,gl_FragCoord.xy,6),vec4(0.)); gl_FragColor=vec4(airShaded(safe(c),vP),a); }`,
   });
 }
 
@@ -222,7 +231,7 @@ export function holoMaterial(): THREE.ShaderMaterial {
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `attribute vec4 aHolo; attribute vec2 aDim; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vH; flat varying vec2 vD; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; vH=aHolo; vD=aDim; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uClip; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vH; flat varying vec2 vD; ${NOISE}
+      uniform float uTime; uniform float uClip; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vH; flat varying vec2 vD; ${NOISE} ${AIR}
       void main(){
         if(vP.y<uClip) discard;
         float kind=floor(vH.w), seed=fract(vH.w); vec2 u=vUv; vec2 p=(u-.5)*vD/min(vD.x,vD.y); float t=uTime+seed*50.;
@@ -235,7 +244,7 @@ export function holoMaterial(): THREE.ShaderMaterial {
         vec3 c=mix(vH.rgb,c2,.25*sin(u.y*5.+t*.4)+.15)*v;
         float scan=.72+.28*sin(vUv.y*vD.y*90.-t*5.); vec2 e=smoothstep(vec2(0.),vec2(.05),vUv)*smoothstep(vec2(0.),vec2(.05),1.-vUv);
         float body=.07*(.6+.4*vn2(vUv*8.+t));
-        gl_FragColor=vec4((c*1.0+vH.rgb*body)*scan*e.x*e.y*(1.-.5*gl),1.);
+        gl_FragColor=vec4((c*1.0+vH.rgb*body)*scan*e.x*e.y*(1.-.5*gl)*airAt(vP).a,1.);
       }`,
   });
 }
@@ -253,6 +262,7 @@ export function glassMaterial(): THREE.ShaderMaterial {
       varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vG;
       ${NOISE}
       ${LIGHT}
+      ${AIR}
       void main(){
         if(vP.y<uClip) discard;
         vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N;
@@ -264,7 +274,7 @@ export function glassMaterial(): THREE.ShaderMaterial {
         float sh=shadowAt(vP,N,gl_FragCoord.xy,4);
         vec3 c=env*F*1.25+min(sunSpec(N,V,vec3(.06),.08),vec3(30.))*uSunCol*max(dot(N,uSun),0.)*sh+irr*vec3(.30,.29,.27)*smoothstep(.5,.8,dirt)*.25+vG.rgb*.20*irr;
         float a=sat(F*1.1+vG.a+.16*smoothstep(.5,.8,dirt));
-        gl_FragColor=vec4(safe(c),a);
+        gl_FragColor=vec4(airOver(safe(c),vP),a);
       }`,
   });
 }
@@ -282,6 +292,7 @@ export function leafMaterial(): THREE.ShaderMaterial {
       varying vec3 vP; varying vec3 vN; varying vec3 vC;
       ${NOISE}
       ${LIGHT}
+      ${AIR}
       void main(){
         if(vP.y<uClip) discard;
         vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N;
@@ -289,7 +300,7 @@ export function leafMaterial(): THREE.ShaderMaterial {
         float nl=max(dot(N,uSun),0.), bl=max(dot(-N,uSun),0.); float tr=pow(max(dot(-V,uSun),0.),3.);
         vec3 c=vC/PI*uSunCol*sh*(nl*.9+.15)+vC*vec3(1.05,1.15,.7)/PI*uSunCol*sh*(bl*.7+tr*.6)+vC*irr*1.05;
         float s=pow(max(dot(reflect(-uSun,N),V),0.),20.); c+=s*sh*.35*uSunCol*.1;
-        gl_FragColor=vec4(safe(c),1.);
+        gl_FragColor=vec4(airSolid(safe(c),vP),1.);
       }`,
   });
 }
@@ -304,6 +315,7 @@ export function towerMaterial(): THREE.ShaderMaterial {
       varying vec3 vP; varying vec3 vN; flat varying vec4 vT;
       ${NOISE}
       ${SKY}
+      ${AIR}
       void main(){
         if(vP.y<uClip) discard;
         vec3 N=normalize(vN),V=normalize(cameraPosition-vP); float seed=vT.y;
@@ -326,7 +338,7 @@ export function towerMaterial(): THREE.ShaderMaterial {
         float belt=step(.955,fract(u.y/(cell.y*7.))); c=mix(c,c*1.5+wc*.02,belt*(1.-roof)); win*=1.-belt;
         float mul=step(.46,abs(fract(f.x*2.)-.5)); gl*=mix(1.,.45,mul*(1.-far)); gl*=.55+.45*smoothstep(.2,.9,f.y+rnd*.3);
         c=mix(c,gl,win);
-        gl_FragColor=vec4(safe(c),1.);
+        gl_FragColor=vec4(airSolid(safe(c),vP),1.);
       }`,
   });
 }
@@ -341,8 +353,8 @@ export function coneMaterial(): THREE.ShaderMaterial {
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `attribute vec4 aCone; varying vec3 vP; varying vec3 vN; varying vec2 vUv; varying vec4 vC; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; vC=aCone; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uClip; varying vec3 vP; varying vec3 vN; varying vec2 vUv; varying vec4 vC; ${NOISE}
-      void main(){ if(vP.y<uClip) discard; vec3 V=normalize(cameraPosition-vP); float e=pow(sat(abs(dot(normalize(vN),V))),2.2); float a=pow(sat(1.-vUv.y),1.6)*e; a*=.7+.5*vn3(vP*.8+vec3(0.,-uTime*.2,uTime*.1)); a*=smoothstep(.5,4.,length(cameraPosition-vP)); gl_FragColor=vec4(vC.rgb*vC.a*a,1.); }`,
+      uniform float uTime; uniform float uClip; varying vec3 vP; varying vec3 vN; varying vec2 vUv; varying vec4 vC; ${NOISE} ${AIR}
+      void main(){ if(vP.y<uClip) discard; vec3 V=normalize(cameraPosition-vP); float e=pow(sat(abs(dot(normalize(vN),V))),2.2); float a=pow(sat(1.-vUv.y),1.6)*e; a*=.7+.5*vn3(vP*.8+vec3(0.,-uTime*.2,uTime*.1)); a*=smoothstep(.5,4.,length(cameraPosition-vP)); gl_FragColor=vec4(vC.rgb*vC.a*a*airAt(vP).a,1.); }`,
   });
 }
 
@@ -354,15 +366,15 @@ export function pointMaterial(): THREE.ShaderMaterial {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
-      attribute vec4 aPt; attribute vec3 aTint; uniform float uTime; uniform float uPx; varying vec4 vC; ${NOISE}
+      attribute vec4 aPt; attribute vec3 aTint; uniform float uTime; uniform float uPx; varying vec4 vC; varying vec3 vP; ${NOISE}
       void main(){
         vec3 p=position; float t=uTime*aPt.y+aPt.z*100.; float k=aPt.w;
         if(k<.5){ p+=vec3(sin(t*.31+aPt.z*9.),sin(t*.23+aPt.z*5.),cos(t*.27))*vec3(2.5,1.,2.5); }
         else { float life=fract(t*.05+aPt.z); p.y+=life*16.; p+=vec3(sin(t*.7+aPt.z*20.),0.,cos(t*.5+aPt.z*30.))*(1.+life*3.); p.z+=life*5.; }
-        vec4 mv=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; float s=aPt.x*uPx/max(-mv.z,.5); gl_PointSize=clamp(s,1.2,26.);
+        vP=p; vec4 mv=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; float s=aPt.x*uPx/max(-mv.z,.5); gl_PointSize=clamp(s,1.2,26.);
         float tw=.6+.4*sin(t*3.+aPt.z*60.); float life2=k<.5?1.:sin(fract(t*.05+aPt.z)*3.1416);
         vC=vec4(aTint*tw*life2*min(1.,s/1.6)*smoothstep(.4,1.6,-mv.z),1.); }`,
-    fragmentShader: /* glsl */ `varying vec4 vC; void main(){ vec2 q=gl_PointCoord-.5; float d=1.-smoothstep(.0,.5,length(q)); gl_FragColor=vec4(vC.rgb*d*d,1.); }`,
+    fragmentShader: /* glsl */ `varying vec4 vC; varying vec3 vP; ${AIR} void main(){ vec2 q=gl_PointCoord-.5; float d=1.-smoothstep(.0,.5,length(q)); gl_FragColor=vec4(vC.rgb*d*d*airAt(vP).a,1.); }`,
   });
 }
 
@@ -381,12 +393,12 @@ export function smokeMaterial(): THREE.ShaderMaterial {
       attribute vec4 aPuff; varying vec2 vUv; varying vec3 vP; flat varying vec4 vF;
       void main(){ vec3 c=position; vec3 f=cameraPosition-c; f.y=0.; f=normalize(f); vec3 r=normalize(cross(vec3(0.,1.,0.),f)); vec3 w=c+r*(uv.x-.5)*aPuff.x+vec3(0.,uv.y*aPuff.y,0.); vP=w; vUv=uv; vF=aPuff; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uClip; uniform vec3 uSun; uniform vec3 uSunCol; varying vec2 vUv; varying vec3 vP; flat varying vec4 vF; ${NOISE}
+      uniform float uTime; uniform float uClip; uniform vec3 uSun; uniform vec3 uSunCol; varying vec2 vUv; varying vec3 vP; flat varying vec4 vF; ${NOISE} ${AIR}
       float dens(vec2 u){ float s=vF.z*40.; float sp=vF.w>.5&&vF.w<1.5?.35:.045; vec2 q=vec2((u.x-.5)*2.2,u.y*3.4-uTime*sp*3.); q.x+=(fbm2(vec2(u.y*2.-uTime*sp,s),3)-.5)*1.2*u.y; float n=fbm2(q*1.7+s,5); float wd=mix(.16,.62,pow(u.y,.7)); float e=smoothstep(wd,wd*.15,abs(u.x-.5+.16*(fbm2(vec2(u.y*1.4-uTime*sp*.5,s+3.),3)-.5)*u.y*2.)); return sat(e*(n*1.7-.42))*smoothstep(0.,.06,u.y)*smoothstep(1.,.55,u.y); }
       void main(){ if(vP.y<uClip) discard; float d=dens(vUv); if(d<.004) discard; float d2=dens(vUv+vec2(-.035,.05)); float l=sat(.5+(d-d2)*2.2);
         vec3 c=vF.w<.5?mix(vec3(.05,.045,.06),vec3(.70,.34,.19),l*.75):vF.w<1.5?mix(vec3(.30,.27,.30),vec3(1.5,1.0,.7),l):mix(vec3(.03,.016,.022),vec3(.75,.10,.12),l*.6);
         c+=vF.w<.5||vF.w>1.5?vec3(2.2,.55,.12)*smoothstep(.16,.0,vUv.y)*d*1.2:vec3(0.);
-        float a=sat(d*(vF.w>.5&&vF.w<1.5?.30:1.25)); gl_FragColor=vec4(c*a,a); }`,
+        float a=sat(d*(vF.w>.5&&vF.w<1.5?.30:1.25)); vec4 air=airAt(vP); gl_FragColor=vec4((c*air.a+air.rgb)*a,a); }`,
   });
 }
 

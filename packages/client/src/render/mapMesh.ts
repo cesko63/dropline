@@ -287,6 +287,28 @@ function material(key: string, style: Style, anisotropy: number): THREE.MeshStan
  * Solid boxes cast and catch shadows; backdrop boxes (scenery and flat trim)
  * only catch them. `clip` boxes are never drawn.
  */
+/**
+ * The map's boxes as nothing but shadow, for a world that draws itself: they
+ * shade pilots and mechs, which still take the scene's own sun. Never seen.
+ */
+export function buildMapShadow(map: MapData): THREE.Mesh {
+  const geos: THREE.BufferGeometry[] = [];
+  const q = new THREE.Quaternion(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+  for (const box of map.boxes) {
+    if (box.mat === 'clip' || STYLES[box.mat]?.shadow === false) continue;
+    const geo = new THREE.BoxGeometry(...box.size);
+    const r = eulerDegToQuat(box.rot);
+    geos.push(geo.applyMatrix4(m.compose(new THREE.Vector3(...box.pos), q.set(r.x, r.y, r.z, r.w), one)));
+  }
+  const mesh = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false }));
+  for (const g of geos) g.dispose();
+  mesh.castShadow = true;
+  // Drawn to the shadow map only: in the picture it has no triangles left to draw.
+  mesh.onBeforeRender = () => mesh.geometry.setDrawRange(0, 0);
+  mesh.onAfterRender = () => mesh.geometry.setDrawRange(0, Infinity);
+  return mesh;
+}
+
 export function buildMapMeshes(map: MapData, renderer: THREE.WebGLRenderer): THREE.Group {
   const group = new THREE.Group();
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());

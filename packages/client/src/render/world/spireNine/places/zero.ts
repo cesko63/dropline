@@ -6,7 +6,7 @@ import { P, Z } from './paint';
 import * as X from './props';
 
 /**
- * CONCEPT ONLY. Z.E.R.O's end of the map: one raw concrete complex grown over the
+ * Z.E.R.O's end of the map: one raw concrete complex grown over the
  * Line and round the spawn yard. Same boxes as in the game; whatever reaches out
  * further than a hand does so above head height or outside the map.
  */
@@ -24,7 +24,7 @@ export function skip(k: Kit, n: number): void {
 /** Runs `fn` for its dice only; what it draws is thrown away. */
 export function unseen(k: Kit, fn: () => void): void {
   const nul = { count: 0, vert() {}, quad() {}, idx: { push() {} } };
-  const swap: Record<string, unknown> = { m: new Mesher(), vox: { box() {} }, lamps: [] };
+  const swap: Record<string, unknown> = { m: new Mesher(false), vox: { box() {} }, lamps: [] };
   for (const q of ['glow', 'win', 'decals', 'neons', 'holos', 'glasses', 'leaves', 'cones', 'puffs', 'towers']) swap[q] = nul;
   const o = k as unknown as Record<string, unknown>, keep: Record<string, unknown> = {};
   for (const q in swap) {

@@ -29,6 +29,7 @@ export function createRenderer(canvas: HTMLCanvasElement, antialias = true): THR
 }
 
 export interface Environment {
+  sky: THREE.Object3D;
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
   /** Keeps the shadow area and sky centred on the player. */
@@ -104,6 +105,7 @@ export function createEnvironment(scene: THREE.Scene, mapEnv?: MapEnv, skyGain =
   (sky.material as THREE.ShaderMaterial).uniforms.sunDir.value.copy(sunOffset).normalize();
 
   return {
+    sky,
     sun,
     hemi,
     follow(x, y, z) {

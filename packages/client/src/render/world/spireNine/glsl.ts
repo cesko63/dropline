@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** CONCEPT ONLY. Shader code and uniforms shared by every material of the mockup. */
+/** Shader code and uniforms shared by every material of the map. */
 
 export const SUN_DIR = new THREE.Vector3(-70, 37, 34).normalize();
 
@@ -29,6 +29,13 @@ export const G = {
   uClip: { value: -1000 },
   uWet: { value: 1 },
   uAtlas: { value: null as THREE.Texture | null },
+  /** The fog and contact shade in front of what is solid, for see-through things to take too (`AIR`). */
+  uAirFog: { value: null as THREE.Texture | null },
+  uAirAo: { value: null as THREE.Texture | null },
+  uAirPx: { value: new THREE.Vector2(1, 1) },
+  /** 0 none, 1 from the pictures above, 2 worked out on the spot (Low). */
+  uAirMode: { value: 0 },
+  uAirShade: { value: 0 },
 };
 
 export const NOISE = /* glsl */ `
@@ -74,6 +81,27 @@ uniform highp sampler3D uGiR; uniform highp sampler3D uGiG; uniform highp sample
 uniform vec3 uGiOrg; uniform vec3 uGiDim; uniform float uGiOn;
 uniform samplerCube uEnv;
 uniform float uClip;
+`;
+
+/**
+ * Air in front of a surface. Solid things take theirs from the pipeline; what is
+ * see-through is drawn after that and takes the same here. On Low everything does,
+ * from a plain sum.
+ */
+export const AIR = /* glsl */ `
+uniform sampler2D uAirFog; uniform sampler2D uAirAo; uniform vec2 uAirPx; uniform float uAirMode; uniform float uAirShade;
+vec4 airPlain(vec3 p){
+  vec3 d=p-cameraPosition; float z=length(d); d/=max(z,1e-3);
+  float h=exp(-max((p.y+cameraPosition.y)*.5,0.)/9.);
+  float tr=exp(-min(z,130.)*(.0012+.0046*h)-max(z-130.,0.)*.0016);
+  vec3 s=normalize(vec3(-70.,37.,34.)); float az=.5+.5*dot(normalize(d.xz+1e-4),normalize(s.xz)); float n=pow(max(-normalize(d.xz+1e-4).y,0.),4.);
+  vec3 c=mix(vec3(.20,.23,.34),vec3(1.05,.60,.34),az*az*az); c=mix(c,vec3(.34,.07,.08),n*.8);
+  return vec4(c*(1.-tr),tr);
+}
+vec4 airAt(vec3 p){ return uAirMode<.5?vec4(0.,0.,0.,1.):uAirMode<1.5?texture2D(uAirFog,gl_FragCoord.xy*uAirPx):airPlain(p); }
+vec3 airOver(vec3 c, vec3 p){ if(uAirMode<.5) return c; vec4 a=airAt(p); return c*a.a+a.rgb; }
+vec3 airShaded(vec3 c, vec3 p){ if(uAirMode<.5) return c; if(uAirMode<1.5&&uAirShade>0.){ float l=dot(c,vec3(.3,.6,.1)); c*=mix(1.,texture2D(uAirAo,gl_FragCoord.xy*uAirPx).r,uAirShade*smoothstep(3.,.6,l)); } vec4 a=airAt(p); return c*a.a+a.rgb; }
+vec3 airSolid(vec3 c, vec3 p){ if(uAirMode<1.5) return c; vec4 a=airPlain(p); return c*a.a+a.rgb; }
 `;
 
 export const LIGHT = /* glsl */ `

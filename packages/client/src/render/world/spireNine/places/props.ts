@@ -3,7 +3,7 @@ import type { Kit } from '../kit';
 import { L } from '../textures';
 import { P } from './paint';
 
-/** CONCEPT ONLY. Parts placed all over the map. On a face, local +z points out of the wall, +y up. */
+/** Parts placed all over the map. On a face, local +z points out of the wall, +y up. */
 
 export const AMBER = '#ffb15a', CYAN = '#2fd2ff', CRIMSON = '#ff1230', MAGENTA = '#ff2f8e', GOLD = '#ffc94a', LIME = '#b8ff4a', VIOLET = '#9a5cff';
 export const AUTUMN = ['#e8742a', '#f2a233', '#d9492b', '#f5c542', '#c8631f'];
