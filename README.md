@@ -215,7 +215,7 @@ show the balance a player meets offline. Results of 48 matches:
 
 | | Result |
 |---|---|
-| Sides | Corps 44%, Z.E.R.O 56%. Over 240 matches Corps 43%, and 41% on the map before its overhangs were solid: the overhangs did not shift it, but Z.E.R.O's lead is more than chance |
+| Sides | Corps 51%, Z.E.R.O 49% of 2,400 matches (`pnpm balance -- 240` alone: 46% and 54%, within chance). Before, Z.E.R.O won 54% of 1,200: bots decided in turn, so the later ids aimed at fresher positions |
 | Match length | 4.9 min median, 4.0 to 6.0 |
 | Pilots killed by | Carbine 26%, Scattergun 24%, Halberd 20%, Marksman 10%, Lynx 10%, Bastion 9% |
 | Bot roles on foot, kills per death | Scattergun 0.81, Carbine 0.54, Marksman 0.51 |

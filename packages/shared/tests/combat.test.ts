@@ -9,6 +9,7 @@ import {
   TICK_DT,
   WEAPONS,
   canSee,
+  createBrain,
   createMatch,
   firstHumanId,
   damageFalloff,
@@ -225,6 +226,36 @@ describe('sides', () => {
       expect(humans[0].name).toBe('You');
       expect(m.actors.filter((a) => a.team === 0).length).toBe(m.actors.filter((a) => a.team === 1).length);
     }
+  });
+});
+
+describe('fairness between the sides', () => {
+  it('lets every bot aim from the same moment, whichever side it is on', () => {
+    const { m, me, foe } = duel();
+    for (const [a, o] of [[me, foe], [foe, me]]) {
+      a.brain = { ...createBrain('rifle', a.id), state: 'engage', target: o.id, visible: true, thinkIn: 1, strafeIn: 1 };
+      a.p.vel.x = 6;
+    }
+    // Both run the same way, so each is where the other saw it before the tick.
+    const [dx, dz] = [foe.p.pos.x - me.p.pos.x, foe.p.pos.z - me.p.pos.z];
+    stepMatch(m, world, [null, null], TICK_DT);
+    expect(Math.abs(me.p.pos.x)).toBeGreaterThan(0.05);
+    expect(Math.sin(me.brain!.aimYaw - Math.atan2(-dx, -dz))).toBeCloseTo(0, 10);
+    expect(Math.sin(foe.brain!.aimYaw - Math.atan2(dx, dz))).toBeCloseTo(0, 10);
+  });
+
+  it('gives neither side the first shot when both fire in the same tick', () => {
+    const first = (wait: number): number => {
+      const { m, me, foe } = duel();
+      const cmd = (a: Actor, fire: boolean): InputCmd => ({ ...emptyInput(), yaw: a.p.yaw, fire, ads: true });
+      const step = (fire: boolean): void => stepMatch(m, world, [cmd(me, fire), cmd(foe, fire)], TICK_DT);
+      for (let i = 0; i < 60 + wait; i++) step(false);
+      me.health = foe.health = 1;
+      step(true);
+      expect(me.alive).not.toBe(foe.alive);
+      return me.alive ? 0 : 1;
+    };
+    expect(first(0) + first(1)).toBe(1);
   });
 });
 

@@ -414,8 +414,14 @@ export function stepMatch(m: MatchState, world: CollisionWorld, cmds: readonly (
   m.tick++;
   m.time += dt;
 
+  // Every bot decides before anyone moves, so all of them aim from the same
+  // moment. Deciding on their own turn, the later ids (Z.E.R.O) would see where
+  // the earlier ones (the Corps) have just gone, and those where the others were.
+  for (const a of m.actors) m.cmds[a.id] = a.alive && a.brain ? botCmd(m, a, world, dt) : null;
+
   // Everyone moves first, then everyone shoots, so no one fires at a stale position.
   for (const a of m.actors) {
+    const plan = m.cmds[a.id];
     m.cmds[a.id] = null;
     a.stalled = false;
     if (!a.alive) {
@@ -428,7 +434,7 @@ export function stepMatch(m: MatchState, world: CollisionWorld, cmds: readonly (
       a.p.events = 0;
       continue;
     }
-    let cmd = a.brain ? botCmd(m, a, world, dt) : (cmds[a.id] ?? IDLE);
+    let cmd = (a.brain ? plan : cmds[a.id]) ?? IDLE;
     // Giving up the position for a fresh start at a spawn point. Not from a cockpit: climb out first.
     const redeploy = cmd.redeploy && !a.redeployHeld && !a.inMech;
     a.redeployHeld = cmd.redeploy;
@@ -448,7 +454,11 @@ export function stepMatch(m: MatchState, world: CollisionWorld, cmds: readonly (
   stepMechs(m, world, dt);
   if (m.over) return;
 
-  for (const a of m.actors) {
+  // Of two pilots who fire at each other in the same tick, the first may kill the
+  // second before they shoot: every other tick the order is turned around.
+  const n = m.actors.length;
+  for (let i = 0; i < n; i++) {
+    const a = m.actors[m.tick % 2 ? i : n - 1 - i];
     const cmd = m.cmds[a.id];
     // A held pilot's weapon waits with it, but its health and protection run on the match's clock.
     if (!a.alive || (!cmd && !a.stalled)) continue;
