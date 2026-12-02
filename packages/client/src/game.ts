@@ -42,12 +42,13 @@ import { ACTIONS, codeLabel, type Action } from './input/bindings';
 import { Input, PAD_START } from './input/input';
 import type { Connection } from './net/connection';
 import { Avatar, TEAM_LOOK } from './render/avatar';
+import { suitSkin } from './render/pilot/suits';
 import { Effects, type Surfaces } from './render/effects';
 import { Blobs } from './render/fx/blobs';
 import { buildMapMeshes } from './render/mapMesh';
-import { mechKit } from './render/mech/kit';
 import { ALLY_ZONE, ENEMY_ZONE, MechAvatar } from './render/mechAvatar';
 import { Ragdolls } from './render/pilot/ragdoll';
+import { stainMaterials } from './render/pilot/wounds';
 import { AutoResolution, QUALITY } from './render/quality';
 import { undoToneCurve, type Look } from './render/look';
 import { Pipeline } from './render/pipeline';
@@ -66,6 +67,8 @@ const RAISE_HOLD = 1.6;
 const OWN_TRACER = '#ffe2b0';
 const IMPACT_SPARK = '#ffcf8a';
 const CRIT_SPARK = '#ffd23f';
+/** A scrap of surface for warming the stain shaders on (`compile`). */
+const STAIN_PROBE = new THREE.PlaneGeometry(0.01, 0.01);
 /** Ids for rockets drawn from prediction, well clear of the server's own. */
 const LOCAL_ROCKETS = 1_000_000;
 /** Points short of the score limit at which a side is close to winning: the HUD says so and the final-moments music starts. */
@@ -173,6 +176,14 @@ export class Game {
   private drawn: Vec3[] = [];
   private mechPrev: Vec3[] = [];
   private mechDrawn: Vec3[] = [];
+  /** Mechs that are never drawn, kept so their shaders stay made (`compile`). */
+  private readonly spares: MechAvatar[] = [];
+  /**
+   * Whether the card has finished the shaders `compile` started. Until then the
+   * characters are left out of the frame: drawn before their shader was done, the
+   * frame waited for it (the suits' take about a second), and the start screen froze.
+   */
+  private shadersDone = false;
   private raise: number[] = [];
   /** The way the last blow to each pilot came, for the body it tears apart. */
   private hitDir: THREE.Vector3[] = [];
@@ -254,6 +265,21 @@ export class Game {
       this.scene.add(this.blobs.mesh);
     } else this.scene.add(buildMapMeshes(map, this.renderer));
     this.fx = new Effects(this.scene, this.env, surfaces, place ? 5 : 2);
+    // The suits' shader is the biggest (over a second on the card): started on now,
+    // it is done by the time the rest of the game is set up, not a second after.
+    if (this.pipeline) {
+      for (const team of [0, 1]) {
+        const probe = new Avatar(team, false);
+        // The suit alone (its gun's own materials would be made twice): the rest is started on with everything else (`compile`).
+        const skin = suitSkin(team);
+        const early = new THREE.Group();
+        probe.root.traverse((o) => {
+          if ((o as THREE.Mesh).material === skin) early.add(o.clone(false));
+        });
+        this.pipeline.warmEarly(early, this.scene, this.rig.camera);
+        probe.dispose();
+      }
+    }
     if (look) {
       this.fx.setGains(look.gains.fire, look.gains.smoke);
       this.viewmodel.setLightGain(look.gains.arm);
@@ -394,6 +420,7 @@ export class Game {
       sun.shadow.map = null;
     }
     this.pipeline?.setQuality(q);
+    for (const avatar of this.avatars) avatar.nearest(q.nearestSuit);
     if (!s.autoResolution) this.autoRes.reset();
     this.resize();
   }
@@ -468,7 +495,10 @@ export class Game {
     const me = this.me;
     this.viewmodel.setTeam(me.team);
     this.avatars = this.match.actors.map((a) => new Avatar(a.team, a.team === me.team && a !== me, a.id));
-    for (const avatar of this.avatars) this.scene.add(avatar.root, avatar.laser);
+    for (const avatar of this.avatars) {
+      avatar.nearest(QUALITY[this.settings.value.graphics].nearestSuit);
+      this.scene.add(avatar.root, avatar.laser);
+    }
     this.foley = this.match.actors.map((a) => new PilotFoley(this.sfx, this.surfaces, a.id));
     this.mechAvatars = this.match.mechs.map((k) => new MechAvatar(k.team, k.team === me.team, frameOf(k)));
     for (const avatar of this.mechAvatars) this.scene.add(avatar.root);
@@ -638,13 +668,24 @@ export class Game {
       const b = nav.open[(i * 104729 + n / 2) % n | 0];
       findPath(nav, nodeX(nav, a), nav.nodeY[a], nodeZ(nav, a), nodeX(nav, b), nav.nodeY[b], nodeZ(nav, b), path);
     }
+    this.hud.warmUp();
+    void this.afterShaders();
+  }
+
+  /** The rest of `warmUp`, which draws: after the card has finished the shaders `compile` started. */
+  private async afterShaders(): Promise<void> {
+    const programs = (): { isReady?: () => boolean }[] => (this.renderer.info.programs ?? []) as { isReady?: () => boolean }[];
+    for (let i = 0; i < 1000 && !programs().every((p) => p.isReady?.() ?? true); i++) await new Promise((ok) => setTimeout(ok, 16));
+    this.shadersDone = true;
     // One body, dropped under the floor where no camera sees it, falls for half a second.
+    // Drawn before its suit's shader was done, the next frame waited 0.7 s for it.
     const dummy = new Avatar(0, false);
     dummy.root.position.set(0, -10, 0);
     this.ragdolls.spawn(-1, dummy.corpse(0, { x: 0, y: 0, z: 0 }), null, true);
     for (let i = 0; i < 30; i++) this.ragdolls.update(1 / 60);
     this.ragdolls.clear();
     dummy.dispose();
+    await this.drawOnce();
   }
 
   /**
@@ -653,12 +694,119 @@ export class Game {
    * the first frame: it works on several at a time, where a frame asks for one after another.
    */
   compile(): void {
-    for (const F of FRAME_LIST) for (const team of [0, 1]) mechKit(F, team);
+    const done = this.stage();
+    this.warm();
+    // Cloaked, their materials blend: shaders of their own.
+    for (const a of this.spares) a.showAll(0.5);
+    this.warm();
+    for (const a of this.spares) a.showAll(1);
+    done();
+  }
+
+  /**
+   * A model goes to the card at its first draw: a close-up suit is a stall of tens of
+   * milliseconds the first time anyone comes near. So once the card has finished the
+   * shaders `compile` started (waited for between frames, while the start screen runs),
+   * every character is drawn once, at every detail level, wherever it stands, and every
+   * picture is sent: one character a frame, as the card still finishes each shader at its
+   * first draw. All in one go was a page that did not answer for a second and a half.
+   */
+  private async drawOnce(): Promise<void> {
+    const next = (): Promise<void> => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
+    const roots = [...this.avatars, ...this.mechAvatars, ...this.spares].map((a) => a.root);
+    for (let i = 0; i <= roots.length; i++) {
+      await next();
+      const done = this.stage();
+      // The first frame draws what is out already (the cockpits, the stains, the reflection) and sends the pictures.
+      const unfold = this.unfold(i === 0 ? [] : [roots[i - 1]]);
+      this.warm(true);
+      if (i === 0) this.upload([this.scene, this.viewmodel.scene]);
+      unfold();
+      done();
+    }
+  }
+
+  /**
+   * Puts out what `compile` and `drawOnce` work on besides the match: one of each mech
+   * frame in each finish with every part out (shield, flames, landing ring), every
+   * cockpit, the mechs not yet called, and a scrap of each stain (a pilot's first wound
+   * brings stains of each fluid). The spares are kept: a shader whose last material goes
+   * is thrown away. Returns the way back.
+   */
+  private stage(): () => void {
+    if (!this.spares.length) for (const F of FRAME_LIST) for (const team of [0, 1]) this.spares.push(new MechAvatar(team, team === this.side, F));
+    for (const a of this.spares) {
+      a.showAll();
+      this.scene.add(a.root);
+    }
     const hidden = this.mechAvatars.filter((a) => !a.root.visible);
     for (const a of hidden) a.root.visible = true;
-    if (this.pipeline) this.pipeline.warm(this.scene, this.rig.camera, this.viewmodel.scene, this.viewmodel.camera);
-    else this.renderer.compile(this.scene, this.rig.camera);
-    for (const a of hidden) a.root.visible = false;
+    const back = this.viewmodel.showCockpits();
+    const stains = new THREE.Group();
+    for (const m of stainMaterials()) stains.add(new THREE.Mesh(STAIN_PROBE, m));
+    this.scene.add(stains);
+    return () => {
+      back();
+      for (const a of hidden) a.root.visible = false;
+      for (const a of this.spares) this.scene.remove(a.root);
+      this.scene.remove(stains);
+    };
+  }
+
+  /** Has the card make every shader the scenes need as they stand; `draw` also draws them once. */
+  private warm(draw = false): void {
+    if (this.pipeline) this.pipeline.warm(this.scene, this.rig.camera, this.viewmodel.scene, this.viewmodel.camera, draw);
+    else {
+      this.renderer.compile(this.scene, this.rig.camera);
+      if (draw) this.renderer.render(this.scene, this.rig.camera);
+    }
+  }
+
+  /**
+   * Sends every texture a material in `roots` holds to the card. A texture goes there at
+   * its first draw, and effects that have nothing to show are not drawn: the first
+   * blast's smoke and fire pictures (with their smaller copies) were a 40 ms stall.
+   */
+  private upload(roots: THREE.Object3D[]): void {
+    const done = new Set<THREE.Texture>();
+    const send = (v: unknown): void => {
+      if (!(v instanceof THREE.Texture) || done.has(v) || v.isRenderTargetTexture) return;
+      done.add(v);
+      if (v.image || (v as THREE.DataTexture).source?.data) this.renderer.initTexture(v);
+    };
+    const look = (m: THREE.Material): void => {
+      for (const v of Object.values(m)) send(v);
+      const u = (m as THREE.ShaderMaterial).uniforms;
+      if (u) for (const { value } of Object.values(u)) send(value);
+    };
+    for (const root of roots)
+      root.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (m) for (const x of Array.isArray(m) ? m : [m]) look(x);
+      });
+  }
+
+  /** Shows all of each of `roots`, every detail level and out of view too; returns the way back. */
+  private unfold(roots: THREE.Object3D[]): () => void {
+    const undo: (() => void)[] = [];
+    for (const root of roots)
+      root.traverse((o) => {
+        const { visible, frustumCulled } = o;
+        if (o.userData.neverDrawn) {
+          o.visible = false;
+          undo.push(() => (o.visible = visible));
+          return;
+        }
+        o.visible = true;
+        o.frustumCulled = false;
+        undo.push(() => ((o.visible = visible), (o.frustumCulled = frustumCulled)));
+        if (o instanceof THREE.LOD) {
+          const auto = o.autoUpdate;
+          o.autoUpdate = false;
+          undo.push(() => (o.autoUpdate = auto));
+        }
+      });
+    return () => undo.reverse().forEach((u) => u());
   }
 
   /** Run the loop again after a crash. */
@@ -859,6 +1007,13 @@ export class Game {
 
   /** The world to the screen, with the first-person arm or cockpit over it. */
   private draw(cam: THREE.PerspectiveCamera, arm: boolean, dt: number): void {
+    const hidden = this.shadersDone ? [] : [...this.avatars, ...this.mechAvatars].map((a) => a.root).filter((r) => r.visible);
+    for (const r of hidden) r.visible = false;
+    this.drawScene(cam, arm, dt);
+    for (const r of hidden) r.visible = true;
+  }
+
+  private drawScene(cam: THREE.PerspectiveCamera, arm: boolean, dt: number): void {
     if (this.pipeline) {
       this.pipeline.render(this.scene, cam, arm ? this.viewmodel : null, dt);
       return;

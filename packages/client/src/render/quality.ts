@@ -18,12 +18,14 @@ export interface QualityPreset {
   contactShade: boolean;
   /** How much graphics memory a map that draws itself may take: all it has, half-size surfaces, or as little as it can. */
   memory: Memory;
+  /** The closest detail level a pilot's suit is drawn at (pilot/suits.ts `LOD_AT`): 0 the full suit, 1 the middle one. */
+  nearestSuit: number;
 }
 
 export const QUALITY: Record<Quality, QualityPreset> = {
-  high: { maxPixelRatio: 2, shadowSize: 2048, samples: 4, contactShade: true, memory: 'full' },
-  medium: { maxPixelRatio: 1.25, shadowSize: 1024, samples: 2, contactShade: true, memory: 'half' },
-  low: { maxPixelRatio: 1, shadowSize: 0, samples: 0, contactShade: false, memory: 'little' },
+  high: { maxPixelRatio: 2, shadowSize: 2048, samples: 4, contactShade: true, memory: 'full', nearestSuit: 0 },
+  medium: { maxPixelRatio: 1.25, shadowSize: 1024, samples: 2, contactShade: true, memory: 'half', nearestSuit: 0 },
+  low: { maxPixelRatio: 1, shadowSize: 0, samples: 0, contactShade: false, memory: 'little', nearestSuit: 1 },
 };
 
 /** Seconds of frames averaged before each decision. */

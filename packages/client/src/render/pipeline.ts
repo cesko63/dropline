@@ -320,6 +320,13 @@ export class Pipeline {
     this.known.add(m);
     setShine(m, this.look.gains, near);
     this.world?.adopt(m, near);
+    // See-through and two-sided, three.js draws the back faces and then the front ones:
+    // two draws and two shaders. Where the order cannot show, one pass draws the same:
+    // light that adds up, or one even colour (no picture, no vertex colours, no shader
+    // of its own) that writes no depth. Five shaders fewer for glows, flames and shields.
+    const plain = m as THREE.MeshBasicMaterial;
+    const even = !plain.map && !plain.alphaMap && !m.vertexColors && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile;
+    if (m.transparent && m.side === THREE.DoubleSide && !m.depthWrite && (m.blending === THREE.AdditiveBlending || even)) m.forceSinglePass = true;
   }
 
   private run(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void {
@@ -332,20 +339,49 @@ export class Pipeline {
    * Compile every shader the picture needs, behind the start screen: the world's
    * and the arm's as this pipeline draws them, and its own passes.
    */
-  warm(scene: THREE.Scene, camera: THREE.Camera, arm: THREE.Scene, armCamera: THREE.Camera): void {
+  warm(scene: THREE.Scene, camera: THREE.Camera, arm: THREE.Scene, armCamera: THREE.Camera, draw = false): void {
     const r = this.renderer;
     this.resize();
     this.sort(scene);
     this.sort(arm, true);
     r.setRenderTarget(this.hdr);
     const fog = scene.fog;
-    r.compile(scene, camera);
+    // Layered, the solid world is drawn without fog: those shaders are the ones the first
+    // frames need, so the card starts on them first.
     if (this.look.layered && fog) {
       scene.fog = null;
       r.compile(scene, camera);
       scene.fog = fog;
     }
+    r.compile(scene, camera);
     r.compile(arm, armCamera);
+    if (draw) {
+      if (this.world && camera instanceof THREE.PerspectiveCamera) {
+        this.world.warm?.(camera, this.hdr.width, this.hdr.height);
+        r.setRenderTarget(this.hdr);
+      }
+      // Drawn once, models and pictures go to the card now rather than at their first sight.
+      const [a, b] = [camera.layers.mask, armCamera.layers.mask];
+      camera.layers.enable(SEE_THROUGH);
+      armCamera.layers.enable(SEE_THROUGH);
+      r.render(scene, camera);
+      r.render(arm, armCamera);
+      camera.layers.mask = a;
+      armCamera.layers.mask = b;
+    }
+    r.setRenderTarget(null);
+  }
+
+  /** Has the card start on the shaders of `root` alone, lit as it will be in `scene`. */
+  warmEarly(root: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera): void {
+    const r = this.renderer;
+    this.resize();
+    this.sort(root);
+    r.setRenderTarget(this.hdr);
+    const fog = scene.fog;
+    if (this.look.layered) scene.fog = null;
+    r.compile(root, camera, scene);
+    scene.fog = fog;
     r.setRenderTarget(null);
   }
 

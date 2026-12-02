@@ -183,6 +183,8 @@ export interface CorpseParts {
   flames: THREE.Object3D[];
   /** The copy's own suit lights, which die with it. */
   lights: THREE.MeshBasicMaterial;
+  /** The lights' full brightness. */
+  lightGain: number;
   halo: THREE.SpriteMaterial;
   haloOpacity: number;
   /** Lights that flicker as they go (a Z.E.R.O frame). */
@@ -582,7 +584,7 @@ export class Ragdolls {
     const p = c.parts;
     let level = Math.max(0, 1 - c.age / 1.2);
     if (p.flicker && level > 0 && Math.random() < 0.3) level *= 0.2;
-    p.lights.color.setScalar(0.08 + 0.92 * level);
+    p.lights.color.setScalar(p.lightGain * (0.08 + 0.92 * level));
     p.halo.opacity = p.haloOpacity * level;
   }
 

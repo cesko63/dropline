@@ -14,6 +14,7 @@
     "fit:spire-nine": "pnpm --filter @dropline/server exec tsx ../client/tools/spireNineFit.ts",
     "sight:spire-nine": "pnpm --filter @dropline/server exec tsx ../client/tools/spireNineSight.ts",
     "bake:spire-nine": "pnpm --filter @dropline/server exec tsx ../client/tools/spireNineBake.ts",
+    "perf:spire-nine": "pnpm --filter @dropline/server exec tsx ../client/tools/spireNinePerf.ts",
     "audio": "node tools/audio/build.mjs",
     "balance": "pnpm --filter @dropline/server balance"
   },

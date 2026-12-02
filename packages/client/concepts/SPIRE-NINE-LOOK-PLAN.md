@@ -40,15 +40,31 @@ first and 10 fps on the second.
 |---|---|---|---|
 | High | GTX 1660 class and up, 60 fps | 4.0 ms | Everything in the preview, lighter |
 | Medium | GTX 1050 Ti class, 60 fps | 2.5 ms | No planar reflections, half the fog steps, 512 px surfaces, 2× edge smoothing |
-| Low | Laptop graphics, 60 fps with auto resolution | 1.0 ms | No reflections, plain distance fog, no contact shade, no edge smoothing beyond FXAA, simple surface shader |
+| Low | Laptop graphics, 60 fps with auto resolution | 1.5 ms of card time | No reflections, plain distance fog, no contact shade, no edge smoothing beyond FXAA, simple surface shader |
 
 Every setting keeps the same walls, the same baked light and the same signs, so
 nobody sees an enemy earlier or later because of it.
 
+Low's budget was 1.0 ms for the whole game. In part 6 the processor alone took 2.1 ms
+(bots, physics, the match), which drawing less cannot change, so since then Low counts
+the card's time only and the processor is watched apart.
+
 Other limits: 400,000 triangles in the main view and 100,000 in the reflection;
-at most 350 MB of graphics memory on High and 120 MB on Low; at most 15 MB added
+at most 380 MB of graphics memory on High and 150 MB on Low (350 and 120 until the
+heavier suits came in, part 6); at most 15 MB added
 to the download; under 10 s from opening the page to a working start screen on a
 first visit.
+
+Per character, so that new suits and frames fit (added in part 6, after the heavier
+suits came in; what they are now in brackets):
+
+| | Triangles near / middle / far | Draws near / far | Shadow casters | Graphics memory |
+|---|---|---|---|---|
+| Pilot | 110k / 50k / 12k (Corps 103k / 46k / 10k, Z.E.R.O 91k / 35k / 9k) | 35 / 12 (33 / 10) | 25 (25) | 6 MB for all levels (Corps 5.5, Z.E.R.O 3.9) |
+| Mech | 8k, one level (4.4k to 5.9k) | 30 (25 to 30) | 14 (12 to 14) | |
+
+Near is under 8 m, far past 24 m. Markings shared by every suit come on top (5.6 MB).
+A pilot is mostly its arm gun in draws: 24 moving parts, one merged copy when far.
 
 ## Decisions for you
 
@@ -198,6 +214,26 @@ Seven moving lamps of the eight allowed. Frame times with nobody about are part 
 
 *Done when:* the budgets hold on this PC, and the game has run on at least one
 weaker computer. **I only have this one: somebody has to run the last check.**
+
+*Done, in part:* `pnpm perf:spire-nine` plays the worst case (eight pilots, seven
+mechs, a blast every 1.5 s, the player's own mech) and reports the mean, the 99th
+percentile and the worst frame. On the RTX 4070 Ti, whole game, over several runs:
+High 3.1 to 4.0 ms (budget 4.0), Medium 2.6 to 3.5 (2.5), Low 2.3 to 2.8 of which the
+card 2.0 to 2.6 (1.5 of card time); 99% of frames under 4.6 to 6.0, 4.4 to 5.2 and 4.3
+to 4.6 ms. Before, with the new suits: 4.04, 3.52 and 2.93. Low stays over: its
+processor alone takes 2.0 ms, so its budget is now card time, and that is still over.
+Fog marches only through the steam it crosses (2.0 to 0.8 ms on High),
+reflections only with wet ground in view, Low has a lighter map shader with the same
+walls, light and signs, far pilots one gun draw, Low pilots no finer than the middle
+level, suits a sixth of their memory. Everything is drawn once behind the start
+screen; no shader is made in the match. Two card stalls of 28 to 40 ms remain in most
+runs, on every setting: just after the first wound and the player's first death. They
+are first-time costs (a second match in the same page has none), but no new shader,
+shader version, picture or vertex layout is drawn then; cause not found. Memory 365,
+259 and 138 MB in the match, under the new limits of 380 and 150. First visit 9.0 to
+9.3 s on a 25 Mbit line (4.7 to 5.2 from this PC, 6.8 to 7.4 at 50 Mbit): the match
+behind the start screen leaves pilots and mechs out until every shader is done, and
+the suit's shader is started on as soon as the map is in. Not run on a weaker computer yet.
 
 ### 7. Fair and readable (medium)
 

@@ -356,6 +356,13 @@ export class MechAvatar {
     for (const mesh of this.casters) mesh.castShadow = !fading;
   }
 
+  /** Every part shown at once, for having the card make its shaders before play; `seen` below 1 as a cloak fades it. */
+  showAll(seen = 1): void {
+    this.setSeen((this.seen = seen));
+    for (const o of [this.root, this.rig, this.zone, this.muzzleFlash, this.bones.crew, ...this.flames, ...this.retros]) o.visible = true;
+    if (this.shieldWall) this.shieldWall.visible = true;
+  }
+
   /** The cockpit's lights: off, on, or anything between. */
   private setPower(level: number): void {
     this.power = level;

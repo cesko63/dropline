@@ -21,6 +21,8 @@ export interface World {
   touch(pos: THREE.Vector3Like, normal: THREE.Vector3Like): { pos: THREE.Vector3; normal: THREE.Vector3 } | null;
   /** Before `prepare`: what casts light and shadow and moves. The lamps of the scene, those of the first-person one, and the sun with the shadow of what moves (null: no shadows). */
   moving(camera: THREE.Camera, lamps: readonly THREE.PointLight[], near: readonly THREE.PointLight[], sun: THREE.DirectionalLight | null): void;
+  /** Behind the start screen: draw once what is otherwise first drawn mid-match (the reflection), so its first time is not a stall. */
+  warm?(camera: THREE.PerspectiveCamera, width: number, height: number): void;
   /** Before a frame: what to draw of it from here, and its reflection. */
   prepare(camera: THREE.PerspectiveCamera, width: number, height: number, dt: number, layered: boolean): void;
   /** The fog in front of the solid picture: added light and what gets through. Null to use the scene's own fog. */

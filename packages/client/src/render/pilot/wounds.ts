@@ -41,6 +41,11 @@ function material(fluid: number, tile: number): THREE.MeshStandardMaterial {
   })());
 }
 
+/** Every stain material, for having the card make their shaders before play. */
+export function stainMaterials(): THREE.Material[] {
+  return [0, 1].flatMap((fluid) => [SPLAT, DROPS].map((tile) => material(fluid, tile)));
+}
+
 const raycaster = new THREE.Raycaster();
 const projector = new THREE.Object3D();
 const origin = new THREE.Vector3();
@@ -62,6 +67,8 @@ export class Wounds {
     /** The suit's parts, one per bone, that a stain can land on. */
     private readonly parts: THREE.Mesh[],
     private readonly fluid: number,
+    /** What carries a part's stains, where that is not the part itself (its bone, for a part drawn at several detail levels). */
+    private readonly carriers = new Map<THREE.Mesh, THREE.Object3D>(),
   ) {}
 
   /** A round struck at `at` flying along `dir` (unit); `damage` sets how big the stain is. Parts' world matrices must be current. */
@@ -97,10 +104,12 @@ export class Wounds {
       geo.dispose();
       return;
     }
-    // Built in world space; kept in the part's own space so it moves with the limb.
-    geo.applyMatrix4(inverse.copy(part.matrixWorld).invert());
+    // Built in world space; kept in the space of what carries it (the part's bone,
+    // so it shows whichever detail level is drawn) and moves with the limb.
+    const carrier = this.carriers.get(part) ?? part;
+    geo.applyMatrix4(inverse.copy(carrier.matrixWorld).invert());
     const mesh = new THREE.Mesh(geo, material(this.fluid, tile));
-    part.add(mesh);
+    carrier.add(mesh);
     this.worn.push(mesh);
     if (this.worn.length > MAX_WOUNDS) this.remove(this.worn.shift()!);
   }

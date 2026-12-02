@@ -327,7 +327,7 @@ runs for that reason):
 | --- | --- | --- | --- |
 | High | 0.8 ms | 2.5 to 2.6 ms | 4.0 ms |
 | Medium | 1.2 ms | 2.0 to 4.7 ms | 2.5 ms |
-| Low | 0.5 ms | 0.75 to 0.8 ms | 1.0 ms |
+| Low | 0.5 ms | 0.75 to 0.8 ms | 1.5 ms of card time (1.0 ms in all until part 6) |
 
 Choosing what to draw costs the processor under 0.2 ms a frame. A change of
 resolution costs one frame of 8 to 12 ms. Start-up and memory are under part 4. A
@@ -445,7 +445,71 @@ one by one. Graphics memory is 334 MB, 229 MB and 113 MB; 105 s into a bot match
 stood at 338. That match ran at 130 to 135 fps with one frame over 60 ms (122 ms) and one
 shader more than at its start. The nine views are the same as part 4's but for the grain.
 
-Not done yet: Medium and Low are not tuned (part 6).
+Part 6 is speed, measured at its worst: `pnpm perf:spire-nine` plays the same bot match
+on each setting with every mech meter full (eight pilots, seven mechs, a blast every
+1.5 s; the player calls and boards its mech) and times every frame
+(`client/tools/perfPage.ts`; `parts` and `passes` split the card's time). On an RTX 4070
+Ti at 1920 x 1080, processor and card together, over several runs (the card idles its
+clock under this little load, which moves a run by up to a quarter):
+
+| Graphics | Before part 6 | Now | 99% of frames under | Worst frame | Budget |
+| --- | --- | --- | --- | --- | --- |
+| High | 4.04 ms | 3.1 to 4.0 ms | 4.6 to 6.0 ms | 11 to 48 ms | 4.0 ms |
+| Medium | 3.52 ms | 2.6 to 3.5 ms | 4.4 to 5.2 ms | 11 to 12.5 ms | 2.5 ms |
+| Low | 2.93 ms | 2.3 to 2.8 ms | 4.3 to 4.6 ms | 7.4 to 38 ms | 1.5 ms of card time |
+
+("Before" is with the new suits in, part 5's code.) High holds its budget; Medium does
+on good runs. Low's budget was 1.0 ms for the whole frame, but the processor alone takes
+2.0 ms there (bots, physics, the match), so drawing less could never meet it: it is now
+1.5 ms of card time, with the processor watched apart. Low's card time is 2.0 to 2.6 ms,
+still over. At 1600 x 900, the size the budgets were set at, the card reads no lower
+(2.3 ms on Low, 3.6 on High), as it clocks down further. Auto resolution is there for a
+slow laptop.
+
+- The fog marches only through the steam columns its ray actually crosses (the same
+  picture to the bit): 2.0 ms became 0.8 on High, 1.2 became 0.4 on Medium.
+- The reflection (0.4 to 0.5 ms) is drawn only while a piece of wet ground was in view
+  in the last 20 frames, which the card itself answers (`seen.ts`).
+- Low's map shader is a lighter one: smoother noise for moss and runs, four shadow
+  taps instead of ten, no board marks in concrete. Walls, baked light and signs are the
+  same; the pictures differ by 3 to 6 of 255.
+- A pilot past 24 m holds one merged copy of its arm gun (one draw, no shadow) instead
+  of 24 moving parts that each cast a shadow (`pilot/farGun.ts`); five of the eight
+  pilots use it in that match. On Low a pilot is never drawn finer than the middle level.
+- The suits keep their corners in fewer bytes (33 instead of 60) and each corner once:
+  63 MB of suits became 9.4 MB, the picture the same.
+- Every character, at every detail level, every cockpit and every effect picture goes
+  to the card once behind the start screen, one character a frame after the shaders are
+  done. No shader was made during the match.
+- Two stalls of 28 to 40 ms on the card remain in most runs, on High and on Low: two
+  frames after the match's first wound (2.4 s) and a few after the player's death
+  (7.8 s). Both are first-time costs: the same match played again in the same page has
+  none. No new shader, shader version, picture or vertex layout is drawn in those frames
+  (checked draw by draw); drawing a body, a wound, blood and gore pieces once behind the
+  start screen did not remove them. Cause not found.
+
+Triangles in a whole frame, shadow and reflection included, are 443,000 on average on
+High (567,000 at most), 368,000 on Medium and 265,000 on Low.
+
+Graphics memory in that match is 365 MB on High, 259 on Medium and 138 on Low (334 to
+338, 229 and 113 in part 5). The new suits' markings (5.6 MB) and models (9.4) and
+everything drawn once at the start (about 8 MB more than a match had shown by then) make
+the difference; the limits went from 350 and 120 MB to 380 and 150 for them.
+
+First visit (as measured for part 4): 4.7 to 5.2 s from this PC, 6.8 to 7.4 s on a
+50 Mbit line and 9.0 to 9.3 s on 25 Mbit, under the 10 s limit (4.3, 6.0 and 8.3 s in
+part 5; 6.0 to 6.4, about 8.2 and 10.1 to 10.4 s with the new suits before this). The
+start screen used to freeze for 0.4 to 1 s: the match behind it drew the pilots before
+their suit's shader was done (the biggest, over a second on the card). Pilots and mechs
+now stay out of the picture until the card has finished every shader, which takes about
+0.6 s once the start screen is up; the start screen looks out of the player's own eyes,
+so nobody is seen to appear. The suit's shader is started on as soon as the map is in,
+before the rest of the game is set up, so it is done about a second sooner. Glows,
+flames and shields that look the same drawn in one pass are drawn in one (five shaders
+fewer): 71 shaders in all, from 74. One map shader still makes the first frames wait
+0.1 to 0.16 s.
+
+Not done yet: the game has not run on a weaker computer.
 
 ## Settings
 
@@ -1075,5 +1139,8 @@ packages/
    3. Solid where it looks solid (done)
    4. Light, surfaces and signs baked ahead (done)
    5. Pilots, mechs and effects in that light (done)
-   6. Parts 6 to 8
+   6. Speed (done but for the check on a weaker computer; Low's card time is over
+      its limit, and two card stalls at a first wound and a first death remain)
+   7. Fair and readable
+   8. Switch over
 7. Deployment

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMBAT, WEAPONS, clamp, frameOf, lenH, type Actor, type Mech } from '@dropline/shared';
+import { COMBAT, FRAME_LIST, WEAPONS, clamp, frameOf, lenH, type Actor, type Mech } from '@dropline/shared';
 import { spring, stepSpring } from '../util/spring';
 import { ArmGun, GUN_FINISH } from './armGun';
 import { ParticleLayer, emitTemplate } from './fx/particles';
@@ -389,6 +389,27 @@ export class Viewmodel {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.cockpit?.resize(this.camera.fov, aspect);
+  }
+
+  /** Every cockpit in the scene, for having the card make its shaders before play. Returns what takes them out again. */
+  showCockpits(): () => void {
+    const shown: Cockpit[] = [];
+    for (const frame of FRAME_LIST)
+      for (const team of [0, 1]) {
+        const key = `${frame.id}:${team}`;
+        let c = this.cockpits.get(key);
+        if (!c) this.cockpits.set(key, (c = new Cockpit(frame, team)));
+        if (c === this.cockpit) continue;
+        this.scene.add(c.root);
+        this.cannon.add(c.cannon);
+        shown.push(c);
+      }
+    return () => {
+      for (const c of shown) {
+        this.scene.remove(c.root);
+        this.cannon.remove(c.cannon);
+      }
+    };
   }
 
   /** Sit in this mech's cockpit: its frame's, in its side's finish. */

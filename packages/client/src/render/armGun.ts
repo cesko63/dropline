@@ -138,6 +138,11 @@ export class ArmGun {
     this.root.add(this.muzzle);
   }
 
+  /** The weapon shown while no change is under way ('none' with the barrel drawn in); null mid-change. */
+  get steady(): string | null {
+    return this.phase === 'idle' ? this.target : null;
+  }
+
   /** A shot: the form's own reaction (prongs snap open, the brake jumps, the bolt cycles). */
   fire(): void {
     this.kick = 1;

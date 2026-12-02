@@ -19,6 +19,7 @@ import { piecesOf, printPieces } from './pieces';
 import { dress } from './places/dress';
 import { Press } from './press';
 import * as S from './shaders';
+import { Seen } from './seen';
 import { Sight } from './sight';
 import sightTable from './sightTable.json';
 import { Touch } from './touch';
@@ -100,6 +101,8 @@ function put(lamps: readonly THREE.PointLight[], at: THREE.Vector4[], colour: TH
 }
 
 const never = (): boolean => false;
+/** Frames the reflection is still drawn after the wet ground was last on screen: so it does not blink at the edge of view. */
+const KEEP = 20;
 
 export class SpireNine implements World {
   readonly group = new THREE.Group();
@@ -112,6 +115,10 @@ export class SpireNine implements World {
   everything = false;
 
   private ground!: THREE.Mesh;
+  /** Whether the wet ground is on screen: only it shows the reflection. */
+  private groundSeen!: Seen;
+  /** The eye the last frame was drawn from. */
+  private eye: THREE.Camera | null = null;
   private batches: Batch[] = [];
   private points!: THREE.Points;
   private air: Air | null = null;
@@ -121,6 +128,9 @@ export class SpireNine implements World {
   private memory: Memory;
   private mirrors: boolean;
   private fogSteps: number;
+  /** Low: the surfaces' simpler shader (shaders.ts LITE). */
+  private lite: boolean;
+  private surfaceMats: THREE.ShaderMaterial[] = [];
   /** Blocks that cannot be seen from where the eye is. */
   sight!: Sight;
 
@@ -132,6 +142,7 @@ export class SpireNine implements World {
     this.memory = quality.memory;
     this.mirrors = quality.samples >= 4;
     this.fogSteps = this.mirrors ? 30 : 15;
+    this.lite = quality.samples === 0;
     this.refl = new THREE.WebGLRenderTarget(4, 4, { ...lightFormat(renderer), generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   }
 
@@ -153,6 +164,8 @@ export class SpireNine implements World {
       holo: S.holoMaterial(),
       cone: S.coneMaterial(),
     };
+    this.surfaceMats = [mat.solid, mat.ground];
+    this.setLite();
     compile(this.renderer, Object.values(mat));
 
     let kit = new Kit(BAKED.signs);
@@ -185,6 +198,7 @@ export class SpireNine implements World {
 
     // The ground is in no block: it is always in view, and its wet surface is a shader of its own.
     this.ground = new THREE.Mesh(kit.ground.whole(), mat.ground);
+    this.groundSeen = new Seen(this.renderer, this.ground, (c) => c === this.eye);
     const win = kit.win.mesh(mat.win);
     const order = <T extends THREE.Object3D>(o: T, n: number): T => {
       o.renderOrder = n;
@@ -275,6 +289,8 @@ export class SpireNine implements World {
     this.mirrors = q.samples >= 4;
     this.fogSteps = q.samples >= 4 ? 30 : 15;
     if (this.air) this.air.steps = this.fogSteps;
+    this.lite = q.samples === 0;
+    this.setLite();
     const order: Memory[] = ['little', 'half', 'full'];
     if (order.indexOf(q.memory) > order.indexOf(this.memory)) {
       this.memory = q.memory;
@@ -315,8 +331,13 @@ export class SpireNine implements World {
     const zoom = TAN / Math.tan((camera.fov * Math.PI) / 360);
     (this.points.material as THREE.ShaderMaterial).uniforms.uPx.value = height * 0.9 * zoom;
     G.uAirMode.value = 0;
-    if (this.mirrors && layered) this.reflect(camera, width, height);
-    else G.uReflOn.value = 0;
+    this.eye = camera;
+    this.groundSeen.update();
+    if (this.mirrors && layered && G.uWet.value > 0 && this.groundSeen.since < KEEP) this.reflect(camera, width, height);
+    else {
+      G.uReflOn.value = 0;
+      this.stats.mirror.tris = this.stats.mirror.calls = 0;
+    }
     const e = camera.matrixWorld.elements;
     const hidden = this.everything ? never : this.sight.hider(e[12], e[13], e[14]);
     for (const b of this.batches) b.pick(camera, zoom, hidden);
@@ -335,6 +356,23 @@ export class SpireNine implements World {
     G.uAirAo.value = shade;
     G.uAirShade.value = shade ? amount : 0;
     G.uAirMode.value = 1;
+  }
+
+  warm(camera: THREE.PerspectiveCamera, width: number, height: number): void {
+    if (!this.mirrors) return;
+    camera.updateMatrixWorld();
+    this.reflect(camera, width, height);
+    G.uReflOn.value = 0;
+  }
+
+  /** Gives the surfaces the shader the setting asks for. */
+  private setLite(): void {
+    for (const m of this.surfaceMats) {
+      if ('LITE' in m.defines === this.lite) continue;
+      if (this.lite) m.defines.LITE = '';
+      else delete m.defines.LITE;
+      m.needsUpdate = true;
+    }
   }
 
   /** The world as the wet ground shows it: seen from as far below the ground as the eye is above. */

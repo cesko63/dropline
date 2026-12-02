@@ -46,12 +46,22 @@ export class Air {
         float L=min(sky?1e4:dist,130.); float j=ign(gl_FragCoord.xy);
         float cs=dot(dir,uSun); float g=.72; float ph=(1.-g*g)/(4.*PI*pow(1.+g*g-2.*g*cs,1.5))*.75+.25*.0796;
         vec3 acc=vec3(0.); float tr=1.;
+        // The steam columns this ray passes through, and where along it: most pass none,
+        // and a step need only look at those. (Each column's reach, as below, at its widest.)
+        int near[10]; vec2 span[10]; int nn=0;
+        for(int k=0;k<10;k++){ vec4 s=uSteam[k]; if(s.w<=0.) break;
+          float R=.75+.098*s.w; vec2 o=uCam.xz-s.xz; float a=dot(dir.xz,dir.xz), b=dot(o,dir.xz), c=dot(o,o)-R*R;
+          vec2 tt=vec2(-1e9,1e9);
+          if(a>1e-8){ float h=b*b-a*c; if(h<0.) continue; h=sqrt(h); tt=vec2(-b-h,-b+h)/a; } else if(c>0.) continue;
+          if(abs(dir.y)>1e-6){ vec2 ty=(vec2(s.y,s.y+s.w)-uCam.y)/dir.y; tt=vec2(max(tt.x,min(ty.x,ty.y)),min(tt.y,max(ty.x,ty.y))); } else if(uCam.y<s.y||uCam.y>s.y+s.w) continue;
+          tt=vec2(max(tt.x,0.),min(tt.y,L)); if(tt.x>tt.y) continue;
+          near[nn]=k; span[nn]=tt; nn++; }
         for(int i=0;i<STEPS;i++){
           float f0=float(i)/float(STEPS), f1=(float(i)+1.)/float(STEPS); float a=L*f0*f0, b=L*f1*f1; float t=mix(a,b,j); float ds=b-a;
           vec3 q=uCam+dir*t; if(q.y<-.5) break;
           float dn=.0012+.0062*exp(-max(q.y,0.)/5.5)*(.45+1.1*fbm3(q*.11+vec3(uTime*.05,0.,uTime*.03),2));
           dn+=.0065*smoothstep(-30.,-75.,q.z)*exp(-max(q.y,0.)/14.);
-          for(int k=0;k<10;k++){ vec4 s=uSteam[k]; if(s.w<=0.) break; vec3 e=q-s.xyz; float hh=e.y/s.w; if(hh<0.||hh>1.) continue; float rr=(.25+hh*.28*s.w*.35); float m=smoothstep(rr,0.,length(e.xz-vec2(sin(uTime*.7+hh*4.),cos(uTime*.5+hh*3.))*hh*.5)); if(m<=0.) continue; dn+=m*1.1*(1.-hh)*smoothstep(.35,.75,fbm3(q*1.5-vec3(0.,uTime*1.5,0.),3)+.15*(1.-hh)); }
+          for(int n=0;n<nn;n++){ if(t<span[n].x||t>span[n].y) continue; vec4 s=uSteam[near[n]]; vec3 e=q-s.xyz; float hh=e.y/s.w; if(hh<0.||hh>1.) continue; float rr=(.25+hh*.28*s.w*.35); float m=smoothstep(rr,0.,length(e.xz-vec2(sin(uTime*.7+hh*4.),cos(uTime*.5+hh*3.))*hh*.5)); if(m<=0.) continue; dn+=m*1.1*(1.-hh)*smoothstep(.35,.75,fbm3(q*1.5-vec3(0.,uTime*1.5,0.),3)+.15*(1.-hh)); }
           vec4 sc=uShadowMat*vec4(q,1.); float sh=1.; vec3 sp=sc.xyz/sc.w; if(all(greaterThan(sp,vec3(0.)))&&all(lessThan(sp,vec3(1.)))) sh=texture(uShadow,vec3(sp.xy,sp.z-.0005));
           vec3 amb=vec3(.16,.15,.22);
           if(uGiOn>.5){ vec3 uv=(q-uGiOrg+.25)/uGiDim; vec3 ed=abs(uv-.5); if(max(ed.x,ed.z)<.49){ uv.y=clamp(uv.y,.02,.98); amb=texture(uGiL,uv).rgb/max(texture(uGiD,vec3(uv.x,(uv.y+2.)/3.,uv.z)).w,.08); } }

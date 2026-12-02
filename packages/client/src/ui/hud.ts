@@ -744,6 +744,16 @@ export class Hud {
     this.hurt = Math.min(0.7, this.hurt + 0.15 + amount / 120);
   }
 
+  /** Paints and decodes the splats ahead: the first hit took 15 ms making them. */
+  warmUp(): void {
+    for (const team of [0, 1])
+      for (const url of splatImages(team)) {
+        const img = new Image();
+        img.src = url;
+        void img.decode().catch(() => undefined);
+      }
+  }
+
   /**
    * Blood thrown across the view by a hit, nearer the edges than the middle so
    * it never hides the target: the Corps' own red, or a Z.E.R.O frame's crude.

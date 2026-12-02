@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Vec3 } from '@dropline/shared';
 import { BONES, type BoneName, type Skeleton } from '../pilot/rig';
-import { suitKit } from '../pilot/suits';
+import { MID, suit } from '../pilot/suits';
+import { suitMaterial } from '../pilot/vanguard/surface';
 import { ParticleLayer, emitTemplate, rand, scatter, type Emit } from './particles';
 import { floorBelow, type Surfaces } from './surfaces';
 import { dropAtlas, stainAtlas } from './textures';
@@ -231,14 +232,11 @@ export class Gore {
 
   /** The suit's own parts, one per bone, in a material that has seen the inside of them, and the loose bits. */
   private buildBody(team: number, loose: Extra[]): Body {
-    const kit = suitKit(team);
-    const skin = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      flatShading: true,
-      roughness: kit.roughness,
-      metalness: kit.metalness,
-      color: team === 0 ? '#b08a84' : '#77736f',
-    });
+    // The suit as it is drawn in the middle distance: pieces fly far and fast.
+    const kit = suit(team).levels[MID];
+    const skin = suitMaterial({ grime: Math.min(1, kit.grime + 0.35), emissive: kit.emissive, emissiveIntensity: kit.emissiveIntensity });
+    skin.side = THREE.DoubleSide;
+    skin.color.set(team === 0 ? '#b08a84' : '#77736f');
     const dead = new THREE.MeshStandardMaterial({ color: team === 0 ? '#16303c' : '#3a0608', roughness: 0.4, flatShading: true });
     const body: Body = { team, pieces: [], pools: 0 };
     const add = (obj: THREE.Object3D, bone: BoneName | null, geo: THREE.BufferGeometry, loose: Extra | null): void => {

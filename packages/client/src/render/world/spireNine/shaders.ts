@@ -36,6 +36,16 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
       ${NOISE}
       ${LIGHT}
       ${AIR}
+      // LITE (Low): the same walls, light and signs, with less cut into the surface by hand.
+      #ifdef LITE
+        #define MOSS_N macro2
+        #define RUN_N macro2
+        #define SHADOW_TAPS 4
+      #else
+        #define MOSS_N fbm2(vP.xz*1.1+vP.y*.8+4.,4)
+        #define RUN_N fbm2(vec2((vP.x+vP.z)*2.3,vP.y*.22),4)
+        #define SHADOW_TAPS 10
+      #endif
       void main(){
         if(vP.y<uClip) discard;
         float len=length(vN); vec3 Ng=vN/max(len,1e-4); float edge=sat((.93-len)*4.5);
@@ -51,6 +61,7 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
         tex*=.78+.44*macro;
         vec3 alb=mix(tex,tex*vC,mk); float me=mix(MB[l],MM[l],mk); ro=clamp(ro*vM.y/128.,.05,1.);
         // raw concrete: the boards it was cast against, each day's pour, tie holes, years of rain
+        #ifndef LITE
         if(vM.w>.5&&vM.w<1.5){
           bool lie=w.y>max(w.x,w.z); vec2 b=lie?vP.xz:(w.x>w.z?vP.zy:vP.xy); vec2 fw=fwidth(b)+1e-4;
           float lift=floor(b.y/2.4), ly=fract(b.y/2.4)*2.4; float bx=b.x/.2+h11(lift*3.7)*5., bd=floor(bx), bf=fract(bx);
@@ -66,13 +77,14 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
             alb*=1.-.22*exp(-(2.4-ly)*1.6); }
           ro=min(1.,ro+.06);
         }
+        #endif
 
         // worn edges
         float wear=edge*smoothstep(.30,.62,macro2*.6+hgt*.5)*min(weather,1.);
         alb=mix(alb,mix(alb*1.35+.02,vec3(.40,.38,.36),.2),wear*.42);
         // grime: splashed up from the ground, run down from ledges
         float side=1.-abs(Ng.y);
-        float run=fbm2(vec2((vP.x+vP.z)*2.3,vP.y*.22),4);
+        float run=RUN_N;
         float splash=smoothstep(1.4,0.,vP.y+macro2*.7)*side;
         float grime=weather*(.55*splash+.42*side*smoothstep(.48,.78,run)+.35*smoothstep(.45,.75,macro)*(1.-side));
         alb*=1.-.55*sat(grime); ro=mix(ro,min(1.,ro+.12),sat(grime));
@@ -80,7 +92,7 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
         float south=smoothstep(-6.,18.,vP.z+(macro-.5)*18.);
         float up=smoothstep(.55,.92,Ng.y);
         vec2 ga=uGiOn>.5?giOpen(giClamp(giUv(vP+Ng*.7))):vec2(1.);
-        float moss=south*weather*smoothstep(.60,.72,fbm2(vP.xz*1.1+vP.y*.8+4.,4)+.16*(up-.5)+.14*splash)*step(.01,up+splash+.25*step(4.,vP.y))*(l==2||l==8?.12:1.)*(l==3?.5:1.);
+        float moss=south*weather*smoothstep(.60,.72,MOSS_N+.16*(up-.5)+.14*splash)*step(.01,up+splash+.25*step(4.,vP.y))*(l==2||l==8?.12:1.)*(l==3?.5:1.);
         moss*=.55*smoothstep(.35,.8,uGiOn>.5?sat(ga.x*2.):1.); if(l==9||l==5||l==17||l==14) moss*=.15;
         alb=mix(alb,vec3(.085,.125,.030)*(.7+.8*macro2),moss*.65); ro=mix(ro,.95,moss*.7); me*=1.-moss;
 
@@ -121,7 +133,7 @@ export function surfaceMaterial(ground: boolean): THREE.ShaderMaterial {
           alb=mix(alb,alb*vec3(.62,.56,.60),north*.6);
         }
         vec3 V=normalize(cameraPosition-vP);
-        float sh=shadowAt(vP,Ng,gl_FragCoord.xy,10);
+        float sh=shadowAt(vP,Ng,gl_FragCoord.xy,SHADOW_TAPS);
         vec3 c=shade(vP,Ng,Nn,V,alb,ro,me,sh,refl)+glow;
         if(l==14) c+=alb*uSunCol/PI*(max(dot(-Nn,uSun),0.)*.75+.12)*shadowAt(vP,-Ng,gl_FragCoord.xy,4);
         gl_FragColor=vec4(airSolid(safe(c),vP),1.);
