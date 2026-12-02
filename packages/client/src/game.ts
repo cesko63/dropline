@@ -126,6 +126,11 @@ const ASSIST_RANGE = 70;
 /** The tightest field of view multiplier aiming reaches over the shoulder, before a scope takes the view in. */
 const OUTSIDE_ZOOM = 0.72;
 
+/** Carries a case from the arm's view into the world. */
+const caseP = new THREE.Vector3();
+const caseV = new THREE.Vector3();
+const caseQ = new THREE.Quaternion();
+
 export class Game {
   readonly input: Input;
   readonly rig = new CameraRig();
@@ -265,6 +270,21 @@ export class Game {
       this.scene.add(this.blobs.mesh);
     } else this.scene.add(buildMapMeshes(map, this.renderer));
     this.fx = new Effects(this.scene, this.env, surfaces, place ? 5 : 2);
+    this.viewmodel.useEnvironment(this.renderer);
+    // A case the arm threw has left the player's view: it carries on in the world,
+    // from the eye's space into the world's, with the player's own speed.
+    this.viewmodel.onCaseOut = (kind, side, p, v, q, heat) => {
+      const cam = this.rig.camera;
+      cam.updateMatrixWorld();
+      cam.getWorldQuaternion(caseQ);
+      const vel = this.me.p.vel;
+      caseP.copy(p).applyMatrix4(cam.matrixWorld);
+      caseV.copy(v).applyQuaternion(caseQ);
+      caseV.x += vel.x;
+      caseV.y += vel.y;
+      caseV.z += vel.z;
+      this.fx.casing(kind, side, caseP, caseV, caseQ.multiply(q), heat);
+    };
     // The suits' shader is the biggest (over a second on the card): started on now,
     // it is done by the time the rest of the game is set up, not a second after.
     if (this.pipeline) {
@@ -421,6 +441,8 @@ export class Game {
     }
     this.pipeline?.setQuality(q);
     for (const avatar of this.avatars) avatar.nearest(q.nearestSuit);
+    this.viewmodel.setDetail(q.armDetail);
+    this.fx.setCasingRest(q.casingRest);
     if (!s.autoResolution) this.autoRes.reset();
     this.resize();
   }
@@ -495,9 +517,14 @@ export class Game {
     const me = this.me;
     this.viewmodel.setTeam(me.team);
     this.avatars = this.match.actors.map((a) => new Avatar(a.team, a.team === me.team && a !== me, a.id));
-    for (const avatar of this.avatars) {
+    for (const [i, avatar] of this.avatars.entries()) {
       avatar.nearest(QUALITY[this.settings.value.graphics].nearestSuit);
       this.scene.add(avatar.root, avatar.laser);
+      // Spent cases: the player's own always (in third person), other pilots' only close by (quality.casingRange).
+      avatar.onEject = (kind, side, p, v, q, heat) => {
+        if (i !== this.meId && p.distanceTo(this.rig.camera.position) > QUALITY[this.settings.value.graphics].casingRange) return;
+        this.fx.casing(kind, side, p, v, q, heat);
+      };
     }
     this.foley = this.match.actors.map((a) => new PilotFoley(this.sfx, this.surfaces, a.id));
     this.mechAvatars = this.match.mechs.map((k) => new MechAvatar(k.team, k.team === me.team, frameOf(k)));

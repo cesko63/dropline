@@ -613,7 +613,7 @@ export class Sfx {
   }
 
   /**
-   * Changing weapons, in time with what the player sees (render/armGun). The
+   * Changing weapons, in time with what the player sees (render/weapon/gun.ts). The
    * arm's barrel draws in on a falling servo, the printer whirs as it makes the
    * next one, and each barrel locks with its own sound: the scattergun with two
    * heavy clacks and a thump, the carbine with a run of crisp clicks, the

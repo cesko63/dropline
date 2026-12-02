@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { WEAPONS, lenH, type Actor, type PlayerState, type Vec3 } from '@dropline/shared';
-import { ArmGun, GUN_FINISH } from './armGun';
 import { PilotAnimator } from './pilot/animate';
 import type { CorpseParts } from './pilot/ragdoll';
 import { BONES, buildSkeleton, type BoneName, type Skeleton } from './pilot/rig';
-import { farGunGeometry, farGunMaterial } from './pilot/farGun';
 import { LOD_AT, MID, POD_MUZZLE, suit, suitSkin } from './pilot/suits';
 import { decalMaterial } from './pilot/vanguard/decals';
 import { BOOM, PIVOT, POD_X, RAISED, RAM_AT, RAM_BASE, STOWED, type MountPart } from './pilot/vanguard/launcher';
 import { SLOTS } from './pilot/vanguard/skinned';
 import { glowMaterial } from './pilot/vanguard/surface';
 import { Wounds } from './pilot/wounds';
+import { MuzzleFlash, type CaseKind } from './weapon/casings';
+import { ArmGun, steadyGun } from './weapon/gun';
+import { gunMats } from './weapon/parts';
 
 /** Per-team look. Allies also carry a chevron overhead, so teams never rest on colour alone. */
 export const TEAM_LOOK = [
@@ -55,11 +56,14 @@ const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1.05, 0), 1.45);
 /**
  * Where the barrel's collar sits on the right forearm (which hangs down its own
  * -Y): at the front of the housing, on the barrel line along its top (-Z). The
- * gun is the first-person model (render/armGun) without its smallest parts,
+ * gun is the first-person one (render/weapon/gun.ts) a detail level down,
  * turned to run down the forearm and scaled up a little to read at range.
  */
 const GUN_AT = new THREE.Vector3(0, -0.265, -0.075);
 const GUN_SCALE = 1.2;
+/** The forms the barrel takes ('none': drawn in while the pod is up), each held still at range. */
+const STEADY_IDS = ['carbine', 'scattergun', 'longshot', 'none'];
+const NO_GEO = new THREE.BufferGeometry();
 
 let noticeTexture: THREE.CanvasTexture | null = null;
 let haloTexture: THREE.CanvasTexture | null = null;
@@ -118,6 +122,9 @@ const qA = new THREE.Quaternion();
 const qB = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
+const ejectAt = new THREE.Vector3();
+const ejectV = new THREE.Vector3();
+const ejectQ = new THREE.Quaternion();
 
 /**
  * A pilot: the faction's suit on the shared skeleton (render/pilot), animated
@@ -125,9 +132,10 @@ const DOWN = new THREE.Vector3(0, -1, 0);
  * both have the same proportions, so they match the same hitbox. The model
  * faces -Z like the camera.
  *
- * The suit carries its weapons: a housing on the right forearm that extends
- * one barrel at a time, and a launcher on the right shoulder, on a lift arm
- * that swings it up while it is the weapon in use.
+ * The suit carries its weapons: a housing on the right forearm that prints
+ * and runs out one barrel at a time (the first-person arm's gun, which throws
+ * its cases through `onEject`), and a launcher on the right shoulder, on a
+ * lift arm that swings it up while it is the weapon in use.
  *
  * Every part of the suit is drawn at one of three detail levels by its distance
  * from the camera (pilot/suits.ts). The jet nozzles turn on ball joints, so the
@@ -150,11 +158,25 @@ export class Avatar {
   /** Z.E.R.O lights breathe; Corps lights hold steady. */
   private readonly pulse: number;
   private readonly gun: ArmGun;
-  private readonly gunMat: THREE.MeshStandardMaterial;
-  /** The gun far off: one still mesh in place of its moving parts (pilot/farGun.ts). */
-  private readonly farGun: THREE.Mesh;
-  private readonly finish: number;
+  /**
+   * The gun at range while it holds one form: its parts as one still mesh, and
+   * its markings as another, in place of the four dozen moving ones (weapon/gun.ts steadyGun).
+   */
+  private readonly steady = new THREE.Group();
+  private readonly steadyBody: THREE.Mesh;
+  private readonly steadyDecal: THREE.Mesh;
+  private steadyKey = '';
+  private readonly side: 0 | 1;
+  /** The barrel's own flash, shaped by its muzzle; the octahedron is the pod's, and the arm's at range. */
+  private readonly gunFlash = new MuzzleFlash(4);
   private readonly muzzleFlash: THREE.Mesh;
+  /** How fast the pilot moves, so a thrown case carries it. */
+  private readonly vel = new THREE.Vector3();
+  /**
+   * The gun threw a case: where, how fast, lying how (world space), and how hot.
+   * Never called while the pilot is drawn only for its shadow.
+   */
+  onEject: ((kind: CaseKind, side: 0 | 1, p: THREE.Vector3, v: THREE.Vector3, q: THREE.Quaternion, heat: number) => void) | null = null;
   private readonly podMuzzle = new THREE.Object3D();
   private readonly vent = new THREE.Object3D();
   private readonly flames: THREE.Group[] = [];
@@ -216,10 +238,9 @@ export class Avatar {
       toneMapped: false,
     });
     this.pulse = kit.pulse;
-    const finish = GUN_FINISH[machine ? 1 : 0];
-    this.gunMat = new THREE.MeshStandardMaterial({ color: finish.gun, roughness: 0.5, metalness: 0.55, flatShading: true });
+    this.side = machine ? 1 : 0;
     // The suit's own geometry and material are shared by every pilot of the team.
-    this.owned.push(this.lights, this.halo, this.gunMat);
+    this.owned.push(this.lights, this.halo);
 
     // Stains are cut on a hidden shell of each part (the middle detail level),
     // and hang on the bone itself, so they show at every level.
@@ -294,24 +315,28 @@ export class Avatar {
       }
     }
 
-    // The weapon is part of the right forearm, so raising the arm points it.
-    const gunPlate = new THREE.MeshStandardMaterial({ color: finish.plate, roughness: 0.6, metalness: 0.4, flatShading: true });
-    const gunDark = new THREE.MeshStandardMaterial({ color: finish.dark, roughness: 0.6, metalness: 0.5, flatShading: true });
-    const gunSteel = new THREE.MeshStandardMaterial({ color: finish.steel, roughness: 0.32, metalness: 0.85, flatShading: true });
-    this.owned.push(gunPlate, gunDark, gunSteel);
-    this.gun = new ArmGun({ gun: this.gunMat, plate: gunPlate, dark: gunDark, steel: gunSteel }, true);
-    this.gun.root.position.copy(GUN_AT);
-    this.gun.root.rotation.x = -Math.PI / 2;
-    this.gun.root.scale.setScalar(GUN_SCALE);
-    this.finish = machine ? 1 : 0;
-    this.farGun = new THREE.Mesh(farGunGeometry(this.finish, 'carbine') ?? new THREE.BufferGeometry(), farGunMaterial(this.finish));
-    this.farGun.position.copy(GUN_AT);
-    this.farGun.rotation.x = -Math.PI / 2;
-    this.farGun.scale.setScalar(GUN_SCALE);
-    this.farGun.visible = false;
-    this.bones.foreArmR.add(this.farGun);
+    // The weapon is part of the right forearm, so raising the arm points it. It
+    // wears the suit's finish (weapon/parts.ts GUN_PAL), in the suit's own surface.
+    this.gun = new ArmGun(this.side, 1);
+    this.gun.muzzle.add(this.gunFlash.root);
+    this.gun.onEject = (e) => this.eject(e.kind, e.port);
+    this.owned.push(this.gunFlash, this.gun);
+    const M = gunMats(this.side);
+    this.steadyBody = new THREE.Mesh(NO_GEO, M.body);
+    this.steadyDecal = new THREE.Mesh(NO_GEO, M.decal);
+    this.steadyDecal.renderOrder = 1;
+    this.steady.add(this.steadyBody, this.steadyDecal);
+    this.steady.visible = false;
+    // Each still form is made once per side and level, shared by every pilot; made now, not the first time one is seen far off.
+    for (const id of STEADY_IDS) for (const level of [1, 2]) steadyGun(this.side, id, level);
+    for (const g of [this.gun.root, this.steady]) {
+      g.position.copy(GUN_AT);
+      g.rotation.x = -Math.PI / 2;
+      g.scale.setScalar(GUN_SCALE);
+      this.bones.foreArmR.add(g);
+    }
     this.vent.position.set(-0.1, -0.14, -0.02);
-    this.bones.foreArmR.add(this.gun.root, this.vent);
+    this.bones.foreArmR.add(this.vent);
     this.podMuzzle.position.set(...POD_MUZZLE);
     this.bones.pod.add(this.podMuzzle);
     this.bones.pod.rotation.x = 1.15;
@@ -385,7 +410,21 @@ export class Avatar {
   fireFlash(): void {
     this.shot = 1;
     this.anim.shot();
-    if (!this.shoulder) this.gun.fire();
+    if (this.shoulder) return;
+    this.gun.fire();
+    const f = this.gun.form;
+    if (f) this.gunFlash.fire(f.flash);
+  }
+
+  /** A case leaves the port: thrown out of it and up, carrying the pilot's own speed. */
+  private eject(kind: CaseKind, port: THREE.Object3D): void {
+    if (!this.onEject || !this.root.visible || this.root.userData.unseen) return;
+    port.getWorldPosition(ejectAt);
+    port.getWorldQuaternion(ejectQ);
+    ejectV.set((Math.random() - 0.5) * 0.4, 1.5 + Math.random() * 0.5, -0.1 + Math.random() * 0.3).applyQuaternion(ejectQ);
+    ejectV.y += 1.1 + Math.random() * 0.4;
+    ejectV.add(this.vel);
+    this.onEject(kind, this.side, ejectAt, ejectV, ejectQ, 1);
   }
 
   /**
@@ -512,6 +551,7 @@ export class Avatar {
     // Only the player's own shadow: never so close-up a build that it costs, never so coarse that it shows.
     this.holdLevel(shadow && !show ? MID : -1);
     const s = a.p;
+    this.vel.set(s.vel.x, s.vel.y, s.vel.z);
     if (a.loadout[a.weapon] !== this.weapon) {
       this.weapon = a.loadout[a.weapon];
       this.shoulder = WEAPONS[this.weapon]?.mount === 'shoulder';
@@ -578,13 +618,24 @@ export class Avatar {
     this.halo.opacity = this.haloOpacity * level * HALO_AT[this.lod.getCurrentLevel()];
     // The barrel reshapes itself for each weapon, and draws in while the pod is up.
     this.gun.update(dt, this.shoulder ? 'none' : this.weapon);
-    // Far off (the suit's last detail level), its two dozen moving parts give way to
-    // one still copy, without a shadow: a single draw instead of four dozen.
-    const steady = this.heldLevel < 0 && this.lod.getCurrentLevel() === LOD_AT.length - 1 ? this.gun.steady : null;
-    const far = steady === null ? null : farGunGeometry(this.finish, steady);
-    if (far) this.farGun.geometry = far;
-    this.farGun.visible = far !== null;
-    this.gun.root.visible = far === null;
+    this.gunFlash.update(dt);
+    // Past the closest detail level, while it is not changing, its moving parts give
+    // way to one still copy at the suit's own level: two draws instead of four dozen,
+    // and the farthest casts no shadow.
+    const lod = this.heldLevel >= 0 ? this.heldLevel : this.lod.getCurrentLevel();
+    const still = lod > 0 ? this.gun.steady : null;
+    if (still !== null) {
+      const key = `${still} ${lod}`;
+      if (key !== this.steadyKey) {
+        this.steadyKey = key;
+        const g = steadyGun(this.side, still, lod);
+        this.steadyBody.geometry = g.body ?? NO_GEO;
+        this.steadyDecal.geometry = g.decal ?? NO_GEO;
+      }
+      this.steadyBody.castShadow = lod < LOD_AT.length - 1;
+    }
+    this.steady.visible = still !== null;
+    this.gun.root.visible = still === null;
 
     // The jets fire to jump, and drive a slide or a wallrun along with a longer, tighter flame.
     const boost = a.alive && !s.thrusting && (s.sliding || s.wallrun.active) && speed > 2;
@@ -599,8 +650,9 @@ export class Avatar {
 
     if (a.alive) {
       this.shot = Math.max(0, this.shot - dt * 16);
-      this.muzzleFlash.visible = this.shot > 0;
-      if (this.shot > 0) {
+      // The barrel's own flash is on it close up; the pod, and the barrel at range, flash big and simple.
+      this.muzzleFlash.visible = this.shot > 0 && (this.shoulder || still !== null);
+      if (this.muzzleFlash.visible) {
         this.root.updateMatrixWorld(true);
         this.root.worldToLocal(this.muzzleWorld(this.muzzleFlash.position));
         this.muzzleFlash.scale.setScalar((0.6 + this.shot * 0.9) * (this.shoulder ? 1.5 : 1));
@@ -676,6 +728,5 @@ export class Avatar {
     // The suit's geometry is shared by every pilot of the team; only this pilot's own things go.
     for (const o of this.owned) o.dispose();
     this.wounds.clear();
-    this.gun.dispose();
   }
 }

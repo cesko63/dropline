@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { WEAPONS } from '@dropline/shared';
-import { block, rod } from './pilot/rig';
+import { block, rod } from '../../src/render/pilot/rig';
 
 /**
+ * CONCEPT ONLY: the arm gun the game used before render/weapon (the "today" column of the weapon concept pages).
+ *
  * The weapon on a pilot's right forearm: one barrel that the housing's ammo
  * printer reshapes for each weapon. The same model is drawn in first person
  * (full detail) and on every pilot in third person (`lite`, without the

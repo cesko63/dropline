@@ -1,24 +1,22 @@
 import * as THREE from 'three';
 import { COMBAT, FRAME_LIST, WEAPONS, clamp, frameOf, lenH, type Actor, type Mech } from '@dropline/shared';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { spring, stepSpring } from '../util/spring';
-import { ArmGun, GUN_FINISH } from './armGun';
-import { ParticleLayer, emitTemplate } from './fx/particles';
-import { smokeAtlas } from './fx/textures';
 import { Cockpit } from './mech/cockpit';
-import { block, rod } from './pilot/rig';
+import { rod } from './pilot/rig';
+import { FirstPersonArm } from './weapon/arm';
+import { NearFx, type CaseKind } from './weapon/casings';
 
 /** Where the suit's arm sits at the hip, raised to aim, and lowered while the shoulder pod is in use. */
 const ARM_REST = new THREE.Vector3(0.2, -0.2, -0.56);
 const ARM_AIM = new THREE.Vector3(0.1, -0.14, -0.52);
 const ARM_STOWED = new THREE.Vector3(0.3, -0.43, -0.46);
-/** Height of the firing barrel's axis on the arm: along the top of the housing, where the player can see it. */
-const BARREL_Y = 0.05;
-/** Where the barrel's collar sits, against the hinge plate at the front of the housing. */
-const GUN_Z = -0.183;
+/** The arm is drawn a little under life size, so it frames the view instead of filling it. */
+const ARM_SCALE = 0.78;
 /** The arm is turned a little toward the middle of the view, so its length shows. */
 const ARM_YAW = 0.1;
-/** Where the coolant cell sits in its port on top of the housing. */
-const CELL_SEAT = new THREE.Vector3(-0.03, 0.094, 0.05);
+/** A case flies in the arm's own view this long at most, then carries on in the world (`onCaseOut`). */
+const CASE_IN_VIEW = 0.8;
 /** The mech's cannon arm, seen from the cockpit. */
 const CANNON_REST = new THREE.Vector3(0.5, -0.37, -0.8);
 /** The shoulder pod: swung up beside the head, pulled in to aim, and folded away behind the shoulder. */
@@ -26,24 +24,12 @@ const POD_UP = new THREE.Vector3(0.5, 0.27, -0.75);
 const POD_AIM = new THREE.Vector3(0.41, 0.245, -0.78);
 const POD_AWAY = new THREE.Vector3(0.66, 0.56, -0.3);
 
-/** Reload, as a share of its time: the spent cell leaves, the housing vents, a fresh cell seats. */
-const CELL_OUT = 0.14;
-const VENT_END = 0.6;
-const CELL_IN = 0.85;
-
-/**
- * The arm's finish per team. The weapon is the same gear on both (the machines
- * were built to use it) in the team's gun finish (GUN_FINISH, shared with the
- * pilots seen in third person); the Corps wear it over an olive sleeve and a
- * glove, Z.E.R.O on a black frame. No lights: heat shows as the metal itself
- * does, dark when cold, a dull red as it warms and orange at its hottest.
- */
-const HEAT = { cool: '#000000', warm: '#6e1a06', hot: '#ff6a14' };
 /** The mech shield's light, in the team's colour: Corps blue, Z.E.R.O crimson. */
 const SHIELD_LIGHT = ['#58d6ff', '#ff2236'];
-const ARM_LOOK = [
-  { ...GUN_FINISH[0], sleeve: '#4a5034', glove: '#3a4029' },
-  { ...GUN_FINISH[1], sleeve: '#33373e', glove: '#24272d' },
+/** The shoulder pod's finish per team, in the suit's colours: the Corps' shell over dark paint, Z.E.R.O's black ceramic. */
+const POD_LOOK = [
+  { plate: '#747d85', gun: '#2a2e33', dark: '#16181a', sleeve: '#1b1d21' },
+  { plate: '#26282c', gun: '#1a1b1e', dark: '#0b0c0e', sleeve: '#3a1216' },
 ];
 const HALF_PI = Math.PI / 2;
 
@@ -51,7 +37,7 @@ const damp = (current: number, target: number, rate: number, dt: number): number
   current + (target - current) * (1 - Math.exp(-rate * dt));
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
-/** Something thrown clear of the weapon: a mech's spent casing, a pilot's spent coolant cell. */
+/** Something thrown clear of the weapon: a mech's spent casing. */
 interface Debris {
   mesh: THREE.Mesh;
   vel: THREE.Vector3;
@@ -66,12 +52,14 @@ const tmp = new THREE.Vector3();
  * built-in weapon and the launcher pod on the shoulder, in a mech the cannon arm
  * and the cockpit. The arm and pod wear the player's team finish (`setTeam`).
  *
- * The arm is a heavy housing with one barrel (render/armGun), which its ammo
- * printer reshapes for each weapon: switching draws the barrel in, prints the
- * next one and runs it out. There is no magazine: an ammo printer behind a side window makes
- * the rounds, the heat they leave shows on the heat sinks under the cooling
- * fins, and a reload throws out the spent coolant cell, opens the fins to vent
- * the housing and seats a fresh cell.
+ * The arm is the suit's weapon housing with one barrel (render/weapon), which
+ * its ammo printer reshapes for each weapon: switching draws the barrel in,
+ * prints the next one and runs it out. There is no magazine: the printer
+ * behind a side window makes the rounds, every shot cycles the barrel's action
+ * and throws a hot case out to the right (it carries on into the world once it
+ * leaves the view), the heat shows on the heat sinks under the cooling fins,
+ * and a reload throws out the spent coolant cell, opens the fins to vent the
+ * housing and seats a fresh cell.
  *
  * Drawn in its own scene after the world with the depth buffer cleared, so it
  * never pokes through walls and keeps its own field of view while the world
@@ -82,41 +70,29 @@ export class Viewmodel {
   readonly camera = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
   /** Carries the arm on foot and the cannon in a mech. */
   private readonly rig = new THREE.Group();
+  /** Holds the arm in use on the rig. */
   private readonly arm = new THREE.Group();
-  /** The barrel; it slides back on its pistons when it fires. The same model pilots carry in third person. */
-  private readonly gun: ArmGun;
-  private recoil = 0;
-
-  /** The ammo printer's coils, seen through the window on the side facing the player. */
-  private readonly coils = new THREE.Group();
-  private coilSpin = 0;
-  /** The cooling fins over the heat sinks; they open while the housing vents. */
-  private readonly fins: THREE.Object3D[] = [];
-  private readonly pistonRods: THREE.Object3D[] = [];
-  /** Each team's hand: a gloved fist or a machine's bare fingers. */
-  private readonly hands: THREE.Group[] = [];
-  private readonly sleevePiston = new THREE.Group();
+  /** Each side's arm (its housing, barrel, hand and what it throws), built when first worn. */
+  private readonly arms: (FirstPersonArm | null)[] = [null, null];
+  private fp: FirstPersonArm | null = null;
+  /** Detail the arm is built at: 0 close up, 1 on a slow computer. */
+  private armLevel = 0;
+  /** The arm's smoke, steam and sparks. */
+  private readonly near: NearFx;
+  /**
+   * A case the arm threw has left the view: where it is, how it moves and how
+   * it lies, in this view's space (the eye at the origin looking down -Z), for
+   * the world to carry on with.
+   */
+  onCaseOut: ((kind: CaseKind, side: 0 | 1, p: THREE.Vector3, v: THREE.Vector3, q: THREE.Quaternion, heat: number) => void) | null = null;
   private readonly look = {
     plate: new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.4, flatShading: true }),
     gun: new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.6, flatShading: true }),
     dark: new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.5, flatShading: true }),
     sleeve: new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.1, flatShading: true }),
-    glove: new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0.05, flatShading: true }),
-    steel: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.85, flatShading: true }),
   };
-  private readonly cool = new THREE.Color();
-  private readonly warm = new THREE.Color();
-  private readonly hot = new THREE.Color();
   private team = -1;
-  private readonly cell = new THREE.Group();
-  /** Where steam leaves the housing. */
-  private readonly vents = new THREE.Object3D();
-  /** One material for everything on the arm that shows heat: the strip, the slats and the cell. */
-  private readonly heatMat: THREE.MeshStandardMaterial;
-  private heat = 0;
-  private pulse = 0;
-  private cellOut = false;
-  private steamT = 0;
+  private lightGain = 1;
 
   private readonly pod = new THREE.Group();
   private readonly podMuzzles: THREE.Object3D[] = [];
@@ -144,11 +120,6 @@ export class Viewmodel {
   private readonly flashLight = new THREE.PointLight('#ffc27a', 0, 3, 2);
   private readonly casings: Debris[] = [];
   private nextCasing = 0;
-  private readonly spentCell: Debris;
-  private readonly spentMat: THREE.MeshStandardMaterial;
-  /** Steam from the housing, drawn in the view's own small scale. */
-  private readonly puffs = new ParticleLayer({ capacity: 60, map: smokeAtlas(), additive: false, sorted: true, nearFade: [0, 0.001] });
-  private readonly puff = emitTemplate();
   private bob = 0;
   private idle = 0;
   private swayX = 0;
@@ -164,8 +135,6 @@ export class Viewmodel {
   private seated = 0;
 
   constructor() {
-    this.heatMat = new THREE.MeshStandardMaterial({ color: '#1c1e20', roughness: 0.6, metalness: 0.6, emissiveIntensity: 0.8 });
-
     const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0): THREE.Mesh => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       mesh.position.set(x, y, z);
@@ -173,8 +142,6 @@ export class Viewmodel {
       return mesh;
     };
 
-    // --- The suit's right arm. Its origin is the wrist; the forearm runs back and
-    // down out of view toward the elbow, so it reads as the player's own arm.
     const L = this.look;
     const part = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Mesh => {
       const mesh = new THREE.Mesh(geo, mat);
@@ -186,101 +153,12 @@ export class Viewmodel {
     const tube = (r: number, len: number, mat: THREE.Material, x: number, y: number, z: number, sides = 10): THREE.Mesh =>
       part(rod(r, len, sides), mat, x, y, z, HALF_PI);
 
-    // The sleeve: the suit's forearm, an armoured bracer over it.
-    this.arm.add(
-      part(block(0.09, 0.088, 0.62, 0.02), L.sleeve, 0.045, -0.085, 0.37, 0.17, 0.12),
-      part(block(0.112, 0.04, 0.34, 0.012), L.plate, 0.04, -0.035, 0.3, 0.17, 0.12),
-      part(block(0.05, 0.012, 0.2, 0.004), L.dark, 0.04, -0.012, 0.27, 0.17, 0.12),
-    );
-    // A machine's forearm shows its piston.
-    this.sleevePiston.add(
-      part(rod(0.011, 0.3, 8), L.steel, -0.02, -0.12, 0.34, HALF_PI + 0.17),
-      part(rod(0.018, 0.12, 8), L.dark, -0.02, -0.11, 0.24, HALF_PI + 0.17),
-    );
-    this.sleevePiston.rotation.y = 0.12;
-    this.arm.add(this.sleevePiston);
-
-    // The housing round the wrist: a heavy block with armour on its outer side.
-    this.arm.add(
-      part(block(0.13, 0.11, 0.32, 0.014), L.gun, 0, 0, -0.01),
-      part(block(0.02, 0.092, 0.27, 0.006), L.plate, 0.072, 0.004, -0.005),
-      part(block(0.02, 0.092, 0.13, 0.006), L.plate, -0.072, 0.004, 0.085),
-      part(block(0.02, 0.012, 0.12, 0.003), L.steel, 0.083, 0.03, -0.02),
-      // Hinge plate and knuckles where the drum is carried.
-      part(block(0.13, 0.11, 0.022, 0.006), L.dark, 0, 0, -0.172),
-      part(rod(0.013, 0.03, 8), L.steel, 0.05, -0.05, -0.172, 0, 0, HALF_PI),
-      part(rod(0.013, 0.03, 8), L.steel, -0.05, -0.05, -0.172, 0, 0, HALF_PI),
-    );
-
-    // The ammo printer, behind a window on the side the player sees: a lit core
-    // that fabricates rounds, with feed coils turning round it.
-    this.arm.add(
-      part(block(0.024, 0.014, 0.18, 0.004), L.dark, -0.07, 0.045, -0.075),
-      part(block(0.024, 0.014, 0.18, 0.004), L.dark, -0.07, -0.037, -0.075),
-      part(block(0.024, 0.09, 0.012, 0.003), L.dark, -0.07, 0.004, -0.163),
-      part(block(0.006, 0.05, 0.15, 0.002), this.heatMat, -0.05, 0.004, -0.075),
-    );
-    this.coils.position.set(-0.06, 0.004, -0.075);
-    const coilMat = new THREE.MeshStandardMaterial({ color: '#b5814a', roughness: 0.3, metalness: 0.9, flatShading: true });
-    this.coils.add(tube(0.006, 0.16, L.steel, 0, 0, 0, 6));
-    for (const z of [-0.06, -0.025, 0.01, 0.045]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0045, 5, 10), coilMat);
-      ring.position.z = z;
-      this.coils.add(ring);
-    }
-    this.coils.add(part(block(0.004, 0.03, 0.12, 0.001), L.steel, 0, 0.02, -0.005));
-    this.arm.add(this.coils);
-
-    // The cooling chamber on top: heat-sink pads under a row of fins in a cage.
-    this.arm.add(
-      part(block(0.1, 0.01, 0.15, 0.003), L.dark, 0, 0.06, -0.095),
-      part(block(0.008, 0.036, 0.15, 0.002), L.gun, 0.05, 0.076, -0.095),
-      part(block(0.008, 0.036, 0.15, 0.002), L.gun, -0.05, 0.076, -0.095),
-    );
-    for (const z of [-0.14, -0.1, -0.06]) this.arm.add(part(block(0.074, 0.006, 0.028, 0.002), this.heatMat, 0, 0.068, z));
-    for (const z of [-0.16, -0.12, -0.08, -0.04]) {
-      const fin = new THREE.Group();
-      fin.position.set(0, 0.07, z);
-      fin.add(part(block(0.088, 0.03, 0.006, 0.002), L.plate, 0, 0.016, 0));
-      this.fins.push(fin);
-      this.arm.add(fin);
-    }
-    this.vents.position.set(0, 0.1, -0.1);
-    // The coolant cell sits in a port behind the chamber, toward the player.
-    // A canister with a window that shows the heat inside.
-    this.arm.add(part(block(0.064, 0.012, 0.15, 0.003), L.dark, -0.03, 0.062, 0.05));
-    this.cell.position.copy(CELL_SEAT);
-    this.cell.add(part(block(0.046, 0.04, 0.13, 0.008), L.plate, 0, 0, 0), part(block(0.02, 0.006, 0.1, 0.002), this.heatMat, 0, 0.021, 0));
-    this.arm.add(this.vents, this.cell);
-
-    // The fist under the drum: the Corps' gloved hand, or a machine's bare fingers.
-    const glove = new THREE.Group();
-    glove.add(
-      part(block(0.085, 0.075, 0.11, 0.015), L.glove, -0.005, -0.08, -0.15),
-      part(block(0.092, 0.03, 0.06, 0.008), L.plate, -0.005, -0.058, -0.19),
-    );
-    const claw = new THREE.Group();
-    claw.add(part(block(0.08, 0.05, 0.08, 0.01), L.plate, -0.005, -0.07, -0.13));
-    for (const x of [-0.035, -0.012, 0.011, 0.034]) claw.add(part(block(0.016, 0.06, 0.022, 0.004), L.steel, x, -0.1, -0.18, 0.5));
-    this.hands.push(glove, claw);
-    this.arm.add(glove, claw);
-
-    // Recoil pistons along the underside, from the housing to the drum.
-    for (const x of [-0.045, 0.045]) {
-      this.arm.add(tube(0.011, 0.08, L.dark, x, -0.06, -0.12, 8));
-      const rodPart = tube(0.0065, 0.07, L.steel, x, -0.06, -0.175, 6);
-      this.pistonRods.push(rodPart);
-      this.arm.add(rodPart);
-    }
-
-    // The barrel, on its collar at the front of the housing, along the top.
-    this.gun = new ArmGun({ gun: L.gun, plate: L.plate, dark: L.dark, steel: L.steel });
-    this.gun.root.position.set(0, BARREL_Y, GUN_Z);
-    this.arm.add(this.gun.root);
-    this.muzzle = this.gun.muzzle;
-    this.arm.scale.setScalar(0.78);
+    // --- The suit's right arm (render/weapon/arm.ts), worn when the team is known (`setTeam`).
+    // Its origin is the wrist; the forearm runs back and down out of view toward the elbow.
+    this.near = new NearFx(this.scene);
     this.arm.visible = false;
     this.rig.add(this.arm);
+    this.muzzle = this.arm;
 
     // --- The launcher pod on the right shoulder: two round tubes clamped
     // together, on an arm that leads back and down to the shoulder it is hinged on.
@@ -335,17 +213,6 @@ export class Viewmodel {
       this.scene.add(mesh);
       this.casings.push({ mesh, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0 });
     }
-    // The spent cell glows as it is thrown out and goes dark as it falls.
-    this.spentMat = new THREE.MeshStandardMaterial({ color: '#1a0d06', emissiveIntensity: 2 });
-    const spent = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.031, 0.1), this.spentMat);
-    spent.visible = false;
-    this.scene.add(spent);
-    this.spentCell = { mesh: spent, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0 };
-
-    this.puffs.setLight(new THREE.Color(1.15, 1.2, 1.25), new THREE.Color(0.45, 0.5, 0.56));
-    this.scene.add(this.puffs.mesh);
-    Object.assign(this.puff, { size0: 0.03, alpha: 0.5, fadeIn: 0.08, spin: 1.5 });
-
     this.scene.add(this.rig);
     // Matches the world's light rig: cool sky fill, warm sun from the same side.
     this.key.position.set(-1, 2, 1);
@@ -357,31 +224,87 @@ export class Viewmodel {
   setLightGain(gain: number): void {
     this.fill.intensity *= gain;
     this.key.intensity *= gain;
-    this.puffs.setLight(new THREE.Color(1.15, 1.2, 1.25).multiplyScalar(gain), new THREE.Color(0.45, 0.5, 0.56).multiplyScalar(gain));
+    this.lightGain *= gain;
+    this.near.setLight(this.lightGain);
   }
 
-  /** Wear the team's finish: the Corps' olive sleeve and blue lights, or Z.E.R.O's black frame and crimson ones. */
+  /**
+   * Soft reflections for the arm's metal and ceramic, the way the suits get
+   * them from the world: a small room's light, made once on the card.
+   */
+  useEnvironment(renderer: THREE.WebGLRenderer): void {
+    if (this.scene.environment) return;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(room, 0.04).texture;
+    this.scene.environmentIntensity = 0.3;
+    room.dispose();
+    pmrem.dispose();
+  }
+
+  /** Wear the team's suit: the Corps hardsuit's arm and glove, or the Z.E.R.O frame's steel hand. */
   setTeam(team: number): void {
     const t = team === 1 ? 1 : 0;
     if (t === this.team) return;
     this.team = t;
-    const look = ARM_LOOK[t];
+    const look = POD_LOOK[t];
     const L = this.look;
     L.plate.color.set(look.plate);
     L.gun.color.set(look.gun);
     L.dark.color.set(look.dark);
     L.sleeve.color.set(look.sleeve);
-    L.glove.color.set(look.glove);
-    L.steel.color.set(look.steel);
-    this.cool.set(HEAT.cool);
-    this.warm.set(HEAT.warm);
-    this.hot.set(HEAT.hot);
     this.shieldMat.color.set(SHIELD_LIGHT[t]);
-    this.heatMat.emissive.copy(this.cool);
-    this.spentMat.emissive.copy(this.hot);
-    this.hands[0].visible = t === 0;
-    this.hands[1].visible = t === 1;
-    this.sleevePiston.visible = t === 1;
+    this.useArm();
+  }
+
+  /**
+   * Build the arm at another detail: 0 close up, 1 on a slow computer
+   * (quality.armDetail). Arms already built are made again when next worn.
+   */
+  setDetail(level: number): void {
+    const l = level > 0 ? 1 : 0;
+    if (l === this.armLevel) return;
+    this.armLevel = l;
+    if (this.fp) {
+      this.arm.remove(this.fp.root);
+      this.scene.remove(...this.fp.loose);
+      this.fp = null;
+    }
+    for (let i = 0; i < 2; i++) {
+      this.arms[i]?.dispose();
+      this.arms[i] = null;
+    }
+    if (this.team >= 0) this.useArm();
+  }
+
+  /** Put on the team's arm, building it the first time. */
+  private useArm(): void {
+    const t = this.team === 1 ? 1 : 0;
+    let next = this.arms[t];
+    if (!next) this.arms[t] = next = this.buildArm(t);
+    if (next === this.fp) return;
+    if (this.fp) {
+      this.arm.remove(this.fp.root);
+      this.scene.remove(...this.fp.loose);
+    }
+    this.fp = next;
+    this.arm.add(next.root);
+    this.scene.add(...next.loose);
+  }
+
+  private buildArm(side: 0 | 1): FirstPersonArm {
+    const fp = new FirstPersonArm(this.near, side, this.armLevel);
+    fp.setScale(ARM_SCALE);
+    // A case flies in this view until it leaves the frame or its time here is
+    // up, then the world carries it on (it lands, rolls and lies there).
+    const v = new THREE.Vector3();
+    fp.casings.leaves = (p, age) => {
+      if (age > CASE_IN_VIEW) return true;
+      v.copy(p).project(this.camera);
+      return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1;
+    };
+    fp.casings.escaped = (kind, p, vel, q, heat) => this.onCaseOut?.(kind, side, p, vel, q, heat);
+    return fp;
   }
 
   resize(aspect: number): void {
@@ -404,11 +327,17 @@ export class Viewmodel {
         this.cannon.add(c.cannon);
         shown.push(c);
       }
+    // The arm's parts that are out only now and then: the flash, the spent cell, the cases.
+    const arm = this.fp?.showAll();
+    const armWas = this.arm.visible;
+    this.arm.visible = true;
     return () => {
       for (const c of shown) {
         this.scene.remove(c.root);
         this.cannon.remove(c.cannon);
       }
+      arm?.();
+      this.arm.visible = armWas;
     };
   }
 
@@ -446,20 +375,19 @@ export class Viewmodel {
   fire(): void {
     this.back.v += this.kickBack * 60;
     this.climb.v += this.kickUp * 60;
-    this.flashT = 1;
-    this.pulse = 1;
     if (this.mode === 'pod') {
+      this.flashT = 1;
       // The two tubes take turns.
       this.muzzle = this.podMuzzles[this.tube];
       this.tube = 1 - this.tube;
       return;
     }
     if (this.mode === 'arm') {
-      this.recoil = 1;
-      this.gun.fire();
-      if (this.heat > 0.55) this.steam(1);
+      // The barrel's own flash, smoke and case (render/weapon/arm.ts).
+      this.fp?.fire();
       return;
     }
+    this.flashT = 1;
     const cockpit = this.cockpit;
     if (!cockpit) return;
     cockpit.fire();
@@ -484,23 +412,6 @@ export class Viewmodel {
     const eye = worldCamera.position;
     out.sub(eye).normalize().multiplyScalar(depth).add(eye);
     return out;
-  }
-
-  /** Let steam out of the housing's vents. */
-  private steam(count: number): void {
-    const p = this.puff;
-    for (let i = 0; i < count; i++) {
-      this.vents.getWorldPosition(tmp);
-      p.x = tmp.x + (Math.random() - 0.5) * 0.03;
-      p.y = tmp.y;
-      p.z = tmp.z + (Math.random() - 0.5) * 0.1;
-      p.vx = -0.06 - Math.random() * 0.1;
-      p.vy = 0.16 + Math.random() * 0.16;
-      p.vz = (Math.random() - 0.5) * 0.08;
-      p.life = 0.4 + Math.random() * 0.3;
-      p.size1 = 0.13 + Math.random() * 0.06;
-      this.puffs.emit(p);
-    }
   }
 
   /** `mech` is the machine the pilot sits in, or null on foot. */
@@ -542,10 +453,10 @@ export class Viewmodel {
     } else if (mode === 'pod') {
       this.kickBack = 0.11;
       this.kickUp = 0.2;
-    } else {
-      this.muzzle = this.gun.muzzle;
-      this.kickBack = this.gun.kickBack;
-      this.kickUp = this.gun.kickUp;
+    } else if (this.fp) {
+      this.muzzle = this.fp.muzzle;
+      this.kickBack = this.fp.kickBack;
+      this.kickUp = this.fp.kickUp;
     }
 
     const speed = lenH(s.vel);
@@ -638,12 +549,18 @@ export class Viewmodel {
     const r = this.rig.rotation;
     r.set(damp(r.x, tip, 18, dt), damp(r.y, turn, 14, dt), damp(r.z, roll, 10, dt));
 
-    if (!mech) this.updateArm(dt, a, mode === 'arm', reloading);
+    if (!mech) this.updateArm(dt, a, mode === 'arm', reloading, changing > 0);
     this.updatePod(dt, a, shoulder, up, k, reloading, calm);
 
     this.flashT = Math.max(0, this.flashT - dt * 18);
     this.flash.visible = this.flashT > 0;
     this.flashLight.intensity = this.flashT * 1.6;
+    // The arm's barrel draws its own flash; the light it throws on the hand and housing is this one.
+    const armLight = mode === 'arm' && this.fp ? this.fp.flash.light : 0;
+    if (armLight > 0) {
+      this.muzzle.getWorldPosition(this.flashLight.position);
+      this.flashLight.intensity = Math.max(this.flashLight.intensity, armLight * 1.6);
+    }
     if (this.flashT > 0) {
       this.muzzle.getWorldPosition(this.flash.position);
       this.flashLight.position.copy(this.flash.position);
@@ -654,92 +571,30 @@ export class Viewmodel {
     }
 
     for (const c of this.casings) this.fall(c, dt);
-    const spent = this.spentCell;
-    if (spent.life > 0) {
-      this.fall(spent, dt);
-      this.spentMat.emissiveIntensity = 2 * clamp(spent.life / 0.7, 0, 1);
-    }
-    this.puffs.update(dt, this.camera, 0, 0);
+    this.near.update(dt, this.camera);
   }
 
-  /** The barrel, the printer, the heat it shows, the fins and the coolant cell. */
-  private updateArm(dt: number, a: Actor, active: boolean, reloading: number): void {
-    const def = WEAPONS[a.loadout[a.weapon]];
-    // The barrel draws in while the shoulder pod is the weapon.
-    this.gun.update(dt, active ? a.loadout[a.weapon] : 'none');
-    // A barrel locking in knocks the arm, a short shove back and a dip, and the breech blows off steam.
-    if (this.gun.justLocked) {
+  /** The arm: its barrel in the weapon's form, the printer, the heat it shows, the fins and the coolant cell. */
+  private updateArm(dt: number, a: Actor, active: boolean, reloading: number, changing: boolean): void {
+    const fp = this.fp;
+    if (!fp) return;
+    const slot = a.weapon;
+    const def = WEAPONS[a.loadout[slot]];
+    fp.update(dt, {
+      // The barrel draws in while the shoulder pod is the weapon.
+      id: active ? def.id : 'none',
+      ammo: a.ammo[slot],
+      mag: def.magSize,
+      reloading: active ? reloading : -1,
+      // Every shot fills the cell, so the rounds left are how much it can still take.
+      filled: active ? 1 - a.ammo[slot] / def.magSize : 0,
+      changing,
+    });
+    // A barrel locking in knocks the arm: a short shove back and a dip.
+    if (fp.gun.justLocked) {
       this.back.v += 0.7;
       this.climb.v -= 0.6;
-      this.steam(3);
     }
-    // A shot slides the barrel back on its pistons.
-    this.recoil = Math.max(0, this.recoil - dt * 14);
-    const slide = 0.016 * this.recoil * this.recoil;
-    this.gun.root.position.z = GUN_Z + slide;
-    for (const r of this.pistonRods) r.position.z = -0.175 + slide;
-    // The printer's coils turn slowly, and fast while it makes rounds: after a
-    // shot, through a reload, and fastest while it prints a new barrel.
-    this.coilSpin = damp(this.coilSpin, 1.5 + 30 * this.pulse + (reloading >= 0 ? 14 : 0) + 60 * this.gun.printing, 6, dt);
-    this.coils.rotation.z += this.coilSpin * dt;
-
-    // Heat: every shot fills the cell, so the rounds left are how much it can still take.
-    const filled = active ? 1 - a.ammo[a.weapon] / def.magSize : 0;
-    const cooled = reloading < 0 ? 1 : clamp(1 - (reloading - CELL_OUT) / (VENT_END - CELL_OUT), 0, 1);
-    this.heat = damp(this.heat, filled * cooled, 10, dt);
-    this.pulse = Math.max(0, this.pulse - dt * 9);
-    const h = this.heat;
-    if (h < 0.5) this.heatMat.emissive.copy(this.cool).lerp(this.warm, h * 2);
-    else this.heatMat.emissive.copy(this.warm).lerp(this.hot, h * 2 - 1);
-    // The fins over the heat sinks open while the housing vents.
-    const venting = reloading >= CELL_OUT && reloading < CELL_IN ? 1 : 0;
-    for (let i = 0; i < this.fins.length; i++) {
-      const fin = this.fins[i];
-      fin.rotation.x = damp(fin.rotation.x, venting * (0.75 - i * 0.08), 12 - i, dt);
-    }
-    // A full cell flickers, so "about to vent" reads without looking at the count.
-    const flicker = h > 0.85 ? 0.5 * Math.sin(this.idle * 26) : 0;
-    this.heatMat.emissiveIntensity = 0.7 + 1.5 * h + 0.7 * this.pulse + flicker;
-
-    // The cell: thrown out hot, the port stands open while the housing vents, a fresh one slides in.
-    const cell = this.cell;
-    if (reloading < 0 || !active) {
-      this.cellOut = false;
-      cell.visible = true;
-      cell.position.copy(CELL_SEAT);
-      return;
-    }
-    if (reloading < CELL_OUT) {
-      // It rises out of its port first.
-      cell.visible = true;
-      cell.position.copy(CELL_SEAT);
-      cell.position.y += 0.03 * smooth(reloading / CELL_OUT);
-      return;
-    }
-    if (!this.cellOut) {
-      this.cellOut = true;
-      const spent = this.spentCell;
-      cell.getWorldPosition(spent.mesh.position);
-      spent.vel.set(-0.55 - Math.random() * 0.2, 1.25 + Math.random() * 0.2, 0.1);
-      spent.spin.set(7 + Math.random() * 5, 3, 9 + Math.random() * 5);
-      spent.life = 0.9;
-      spent.mesh.visible = true;
-      this.spentMat.emissive.copy(this.heatMat.emissive);
-      this.steam(5);
-    }
-    if (reloading < VENT_END) {
-      cell.visible = false;
-      // Steam thins out as the housing cools.
-      this.steamT += dt * (1.2 - (reloading - CELL_OUT) / (VENT_END - CELL_OUT));
-      if (this.steamT > 0.05) {
-        this.steamT = 0;
-        this.steam(1);
-      }
-      return;
-    }
-    const seat = smooth(clamp((reloading - VENT_END) / (CELL_IN - VENT_END), 0, 1));
-    cell.visible = true;
-    cell.position.set(CELL_SEAT.x, CELL_SEAT.y + 0.02 * (1 - seat), CELL_SEAT.z + 0.2 * (1 - seat));
   }
 
   /** The shoulder pod: up beside the head when it is the weapon, folded away otherwise. */

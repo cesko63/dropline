@@ -20,12 +20,18 @@ export interface QualityPreset {
   memory: Memory;
   /** The closest detail level a pilot's suit is drawn at (pilot/suits.ts `LOD_AT`): 0 the full suit, 1 the middle one. */
   nearestSuit: number;
+  /** Detail of the first-person arm and its barrel (render/weapon): 0 the full build, 1 a lighter one. */
+  armDetail: number;
+  /** Other pilots this close (metres) throw their spent cases into the world; 0 for none. */
+  casingRange: number;
+  /** Seconds a spent case lies on the ground before it goes; 0: the player's own leave with the view, and no case reaches the world. */
+  casingRest: number;
 }
 
 export const QUALITY: Record<Quality, QualityPreset> = {
-  high: { maxPixelRatio: 2, shadowSize: 2048, samples: 4, contactShade: true, memory: 'full', nearestSuit: 0 },
-  medium: { maxPixelRatio: 1.25, shadowSize: 1024, samples: 2, contactShade: true, memory: 'half', nearestSuit: 0 },
-  low: { maxPixelRatio: 1, shadowSize: 0, samples: 0, contactShade: false, memory: 'little', nearestSuit: 1 },
+  high: { maxPixelRatio: 2, shadowSize: 2048, samples: 4, contactShade: true, memory: 'full', nearestSuit: 0, armDetail: 0, casingRange: 25, casingRest: 6 },
+  medium: { maxPixelRatio: 1.25, shadowSize: 1024, samples: 2, contactShade: true, memory: 'half', nearestSuit: 0, armDetail: 0, casingRange: 12, casingRest: 3 },
+  low: { maxPixelRatio: 1, shadowSize: 0, samples: 0, contactShade: false, memory: 'little', nearestSuit: 1, armDetail: 1, casingRange: 0, casingRest: 0 },
 };
 
 /** Seconds of frames averaged before each decision. */

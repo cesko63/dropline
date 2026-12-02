@@ -7,12 +7,15 @@ import { fireAtlas, markAtlas, smokeAtlas } from './fx/textures';
 import { FINISH } from './mech/kit';
 import type { Skeleton } from './pilot/rig';
 import type { Environment } from './scene';
+import { Casings, type CaseKind } from './weapon/casings';
 
 const TRACERS = 64;
 const SMOKE = 900;
 const FIRE = 600;
 const SPARKS = 700;
 const DEBRIS = 80;
+/** The most spent cases of one kind on the ground per side: past it, the oldest goes. */
+const CASINGS = 40;
 const ROCKETS = 24;
 const RINGS = 6;
 /** Tracer streaks fly at this speed, meters a second, and are this long. */
@@ -171,6 +174,9 @@ export class Effects {
   private nextLight = 0;
   private nextRing = 0;
   private time = 0;
+  /** Spent cases on the ground, one pool per side's finish (render/weapon). */
+  private readonly casings: [Casings, Casings];
+  private casingRest = 3;
 
   constructor(
     scene: THREE.Scene,
@@ -186,6 +192,9 @@ export class Effects {
     this.sparkLayer = new ParticleLayer({ capacity: SPARKS, map: fire, additive: true, sorted: false, nearFade: [0.1, 0.5] });
     scene.add(this.smokeLayer.mesh, this.fireLayer.mesh, this.sparkLayer.mesh);
     this.gore = new Gore(scene, surfaces, (p) => this.sparkShower(p, null, 3, 3, HOT.spark, HOT.sparkCool, 0.025));
+    // Too small to cast a shadow worth its draw.
+    this.casings = [new Casings(0, CASINGS, 1, false, 0.35), new Casings(1, CASINGS, 1, false, 0.35)];
+    for (const c of this.casings) scene.add(c.root);
 
     const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false };
     this.tracerMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(additive), TRACERS);
@@ -823,8 +832,29 @@ export class Effects {
     r.mesh.visible = false;
   }
 
+  /**
+   * A spent case thrown from a gun: from `p` along `v` (world space), lying
+   * along `q`, `heat` 0..1 at its mouth. It falls to the floor below it,
+   * bounces, lies there `setCasingRest` seconds and goes.
+   */
+  casing(kind: CaseKind, side: 0 | 1, p: THREE.Vector3, v: THREE.Vector3, q: THREE.Quaternion, heat: number): void {
+    if (this.casingRest <= 0) return;
+    const floor = this.floorBelow(p.x, p.y, p.z);
+    this.casings[side].spawn(kind, p, v, q, floor < -1e8 ? null : floor, heat);
+  }
+
+  /** How long spent cases lie on the ground (quality.casingRest); 0 for none at all. */
+  setCasingRest(seconds: number): void {
+    this.casingRest = seconds;
+    for (const c of this.casings) {
+      c.rest = seconds;
+      if (seconds <= 0) c.clear();
+    }
+  }
+
   /** Remove every mark and effect (new match). */
   clear(): void {
+    for (const c of this.casings) c.clear();
     for (const t of this.tracers) t.head = -1;
     this.smokeLayer.clear();
     this.fireLayer.clear();
@@ -853,6 +883,7 @@ export class Effects {
   update(dt: number, camera: THREE.Camera): void {
     this.time += dt;
     this.updateLight();
+    for (const c of this.casings) c.update(dt);
     this.updateTracers(dt);
     this.updateRockets(dt);
     this.updateDebris(dt);
