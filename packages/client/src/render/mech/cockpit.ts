@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { COMBAT, clamp, type Mech, type MechFrame } from '@dropline/shared';
 import { KitBuilder, block, rod, type BoneMeshes } from '../pilot/rig';
-import { FINISH, mechKit, type Finish } from './kit';
+import { glowMaterial, suitMaterial } from '../pilot/vanguard/surface';
+import { FINISH, type Finish } from './kit';
+import { mechLook } from './model';
 
 /**
  * The cockpit from inside, drawn in the first-person pass: the frame round the
  * window, the dashboard with its readouts, the pilot's hands on the sticks, and
  * the mech's own cannon arm out to the right. Each frame has its own window,
  * matching the cockpit seen from outside: the Halberd's wide chest window, the
- * Bastion's narrow bunker slit, the Lynx's bubble canopy. A Corps cockpit looks
- * out through scratched glass; a Z.E.R.O cockpit is armoured shut, so its
- * pilot sees a camera feed.
+ * Bastion's narrow bunker slit, the Lynx's bubble canopy. Neither side has
+ * glass: every cab is sealed, so its pilot sees the world on a camera feed fed
+ * by the sensors bolted on outside.
  *
  * Space: the viewmodel camera at the origin looking down -Z, the window about
  * 0.6 m ahead. The readouts sit low between the HUD's corners, never under them.
@@ -22,7 +24,7 @@ type Bone = 'shell' | 'pillarL' | 'pillarR' | 'stickL' | 'stickR' | 'trigger' | 
 const Z = -0.6;
 /** The readout screens' face on the dash. */
 const SCREEN_Z = Z + 0.024;
-/** The glass (or the feed) just beyond the window frame. */
+/** The camera feed just beyond the window frame. */
 const VIEW_Z = Z - 0.04;
 /**
  * The cannon arm is the mech's own arm, scaled down into the viewmodel's space.
@@ -78,52 +80,27 @@ function stutter(online: number, at: number, t: number): number {
   return Math.sin(t * 53 + at * 17) > 0.4 - u ? 0.5 + u * 0.5 : 0.1;
 }
 
-/** The glass's wear (Corps) or the camera feed's lines (Z.E.R.O), drawn once per side. */
-function overlayTexture(open: boolean, light: string): THREE.CanvasTexture {
+/** The camera feed's lines in the side's light, drawn once per side. */
+function overlayTexture(light: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 256;
   const g = c.getContext('2d')!;
-  if (open) {
-    // Scratches and a few chips, brightest at the edges where the glass is worst.
-    let seed = 7;
-    const rand = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    g.strokeStyle = 'rgba(255,255,255,0.5)';
-    for (let i = 0; i < 22; i++) {
-      const x = rand() < 0.5 ? rand() * 70 : 442 + rand() * 70;
-      const y = rand() * 256;
-      g.lineWidth = 0.5 + rand() * 0.6;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + (rand() - 0.5) * 50, y + (rand() - 0.5) * 30);
-      g.stroke();
-    }
-    g.fillStyle = 'rgba(255,255,255,0.6)';
-    for (let i = 0; i < 12; i++) g.fillRect(rand() * 512, rand() < 0.5 ? rand() * 40 : 216 + rand() * 40, 2, 2);
-    const edge = g.createLinearGradient(0, 0, 0, 256);
-    edge.addColorStop(0, 'rgba(255,255,255,0.18)');
-    edge.addColorStop(0.15, 'rgba(255,255,255,0)');
-    edge.addColorStop(0.85, 'rgba(255,255,255,0)');
-    edge.addColorStop(1, 'rgba(255,255,255,0.22)');
-    g.fillStyle = edge;
-    g.fillRect(0, 0, 512, 256);
-  } else {
-    // Scan lines across the feed and brackets in its corners.
-    g.fillStyle = light;
-    for (let y = 0; y < 256; y += 4) {
-      g.globalAlpha = 0.18;
-      g.fillRect(0, y, 512, 1);
-    }
-    g.globalAlpha = 1;
-    g.strokeStyle = light;
-    g.lineWidth = 3;
-    for (const [x, y, dx, dy] of [[8, 8, 1, 1], [504, 8, -1, 1], [8, 248, 1, -1], [504, 248, -1, -1]]) {
-      g.beginPath();
-      g.moveTo(x + dx * 40, y);
-      g.lineTo(x, y);
-      g.lineTo(x, y + dy * 24);
-      g.stroke();
-    }
+  // Scan lines across the feed and brackets in its corners.
+  g.fillStyle = light;
+  for (let y = 0; y < 256; y += 4) {
+    g.globalAlpha = 0.18;
+    g.fillRect(0, y, 512, 1);
+  }
+  g.globalAlpha = 1;
+  g.strokeStyle = light;
+  g.lineWidth = 3;
+  for (const [x, y, dx, dy] of [[8, 8, 1, 1], [504, 8, -1, 1], [8, 248, 1, -1], [504, 248, -1, -1]]) {
+    g.beginPath();
+    g.moveTo(x + dx * 40, y);
+    g.lineTo(x, y);
+    g.lineTo(x, y + dy * 24);
+    g.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -264,26 +241,27 @@ export class Cockpit {
     for (let i = 0; i < frame.mobility.charges; i++) this.pips.push(readout(0.02, 0.01, this.pipDim, -0.23 + i * 0.026, -0.01));
     readout(0.03, 0.026, this.lamp, 0.165, 0);
 
-    // The view out: scratched glass for the Corps, a camera feed for Z.E.R.O.
-    const tex = overlayTexture(C.open, C.light);
-    this.overlayBase = C.open ? 0.22 : 0.3;
-    this.overlay = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: this.overlayBase, depthWrite: false, blending: C.open ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false });
+    // The view out: a camera feed on both sides, in the side's own colour.
+    const tex = overlayTexture(C.light);
+    this.overlayBase = 0.3;
+    this.overlay = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: this.overlayBase, depthWrite: false, toneMapped: false });
     const plane = new THREE.PlaneGeometry(1, 1);
     this.view = new THREE.Mesh(plane, this.overlay);
     this.view.position.set(0, 0, VIEW_Z);
     this.view.renderOrder = -1;
     this.root.add(this.view);
 
-    // The cannon arm: the frame's own arm, in its finish, from the same model the world sees.
-    const kit = mechKit(frame, t);
-    const arm = kit.bones.armR;
-    const armBody = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, metalness: 0.4 });
-    const armGlow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    // The cannon arm: the frame's own arm, in its finish, from the same model the world sees, close up.
+    const kit = mechLook(frame, t);
+    const arm = kit.arms[0];
+    const armBody = suitMaterial({ grime: kit.grime, emissive: `#${kit.emissive.getHexString()}`, scale: 0.32, chips: 0.3 });
+    armBody.side = THREE.DoubleSide;
+    const armGlow = glowMaterial(kit.glowBoost * 0.5);
     const shoulder = new THREE.Group();
     shoulder.position.set(...this.layout.arm);
     shoulder.scale.setScalar(ARM_SCALE);
-    if (arm?.body) shoulder.add(new THREE.Mesh(arm.body, armBody));
-    if (arm?.glow) shoulder.add(new THREE.Mesh(arm.glow, armGlow));
+    if (arm.body) shoulder.add(new THREE.Mesh(arm.body, armBody));
+    if (arm.glow) shoulder.add(new THREE.Mesh(arm.glow, armGlow));
     this.muzzle.position.set(...kit.muzzle);
     this.port.position.set(0.25, 0.2, -0.5);
     shoulder.add(this.muzzle, this.port);

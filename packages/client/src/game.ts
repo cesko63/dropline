@@ -440,7 +440,7 @@ export class Game {
       sun.shadow.map = null;
     }
     this.pipeline?.setQuality(q);
-    for (const avatar of this.avatars) avatar.nearest(q.nearestSuit);
+    for (const avatar of [...this.avatars, ...this.mechAvatars]) avatar.nearest(q.nearestSuit);
     this.viewmodel.setDetail(q.armDetail);
     this.fx.setCasingRest(q.casingRest);
     if (!s.autoResolution) this.autoRes.reset();
@@ -528,7 +528,10 @@ export class Game {
     }
     this.foley = this.match.actors.map((a) => new PilotFoley(this.sfx, this.surfaces, a.id));
     this.mechAvatars = this.match.mechs.map((k) => new MechAvatar(k.team, k.team === me.team, frameOf(k)));
-    for (const avatar of this.mechAvatars) this.scene.add(avatar.root);
+    for (const avatar of this.mechAvatars) {
+      avatar.nearest(QUALITY[this.settings.value.graphics].nearestSuit);
+      this.scene.add(avatar.root);
+    }
     this.prev = this.match.actors.map((a) => ({ ...a.p.pos }));
     this.drawn = this.match.actors.map((a) => ({ ...a.p.pos }));
     this.mechPrev = this.match.mechs.map((k) => ({ ...k.pos }));
@@ -968,6 +971,7 @@ export class Game {
         this.scene.remove(avatar.root);
         avatar.dispose();
         avatar = this.mechAvatars[k.id] = new MechAvatar(k.team, k.team === me.team, frameOf(k));
+        avatar.nearest(QUALITY[this.settings.value.graphics].nearestSuit);
         if (this.place) avatar.embers = 0.2;
         this.scene.add(avatar.root);
       }

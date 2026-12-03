@@ -18,7 +18,7 @@ export interface QualityPreset {
   contactShade: boolean;
   /** How much graphics memory a map that draws itself may take: all it has, half-size surfaces, or as little as it can. */
   memory: Memory;
-  /** The closest detail level a pilot's suit is drawn at (pilot/suits.ts `LOD_AT`): 0 the full suit, 1 the middle one. */
+  /** The closest detail level a pilot's suit and a mech are drawn at (pilot/suits.ts `LOD_AT`, mech/model.ts `MECH_LOD_AT`): 0 the full build, 1 the middle one. */
   nearestSuit: number;
   /** Detail of the first-person arm and its barrel (render/weapon): 0 the full build, 1 a lighter one. */
   armDetail: number;

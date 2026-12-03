@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { COMBAT, clamp, frameOf, type Mech, type MechFrame, type Vec3 } from '@dropline/shared';
 import { spring, stepSpring } from '../util/spring';
 import { TEAM_LOOK } from './avatar';
-import { FOOT, buildMechSkeleton, legReach, mechKit, shapeOf, type MechBone, type MechShape, type MechSkeleton } from './mech/kit';
+import type { Actuator } from './mech/bulwark/kit';
+import { markMaterial } from './mech/bulwark/marks';
+import { FOOT, MECH_BONES, buildMechSkeleton, legReach, shapeOf, type MechBone, type MechShape, type MechSkeleton } from './mech/kit';
+import { MECH_LOD_AT, mechLook } from './mech/model';
+import { glowMaterial, suitMaterial } from './pilot/vanguard/surface';
 
 /** Height the machine starts its fall from, meters above the landing spot. */
 const DROP_HEIGHT = 170;
@@ -26,8 +30,24 @@ export const ENEMY_ZONE = '#ff3b2f';
 const CLOAK_ALLY = 0.3;
 const CLOAK_ENEMY = 0.05;
 const CLOAK_MOVING = 0.012;
-/** The cockpit glass's own opacity. */
-const GLASS = 0.32;
+/** The mechs' lights are made to bloom on their own; the match's look brightens lights again, so they burn at this share. */
+const GLOW_IN_MATCH = 0.5;
+/** The skinned meshes are bound with their parts in their own bones' space. */
+const BIND = new THREE.Matrix4();
+/** Room enough round a standing mech for anything it can reach (the cannon held out, the shield arm raised), feet at 0. */
+const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 2.6, -0.6), 5.4);
+/** An actuator's barrel and rod: unit cylinders standing on their base, stretched to fit every frame. */
+const BARREL = new THREE.CylinderGeometry(1, 1, 1, 14, 1).translate(0, 0.5, 0);
+const ROD = new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0);
+const UP = new THREE.Vector3(0, 1, 0);
+/** The rest pose the actuators are measured in. */
+const LEG_BONES: MechBone[] = ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'];
+
+/** A leg actuator with its barrel and rod lengths. */
+interface Ram extends Actuator {
+  barrel: number;
+  rod: number;
+}
 
 /** How hard each cannon throws the arm back, and how much of that reaches the hull. */
 const RECOIL: Record<string, { arm: number; hull: number }> = {
@@ -43,12 +63,14 @@ const damp = (current: number, target: number, rate: number, dt: number): number
 const smooth = (u: number): number => u * u * (3 - 2 * u);
 
 /**
- * A mech: its frame's model (render/mech/kit.ts) on the mech skeleton, animated
- * from the simulation's state. Each frame reads apart by its outline: the
- * Halberd with its shoulder pod, the Bastion low and broad behind a shield
- * slab with stacks on its back, the Lynx tall on bird legs with a fin and
- * jump-jet packs. It also draws its own landing zone while it falls, the
- * Bastion's shield wall, and the Lynx's cloak. The model faces -Z.
+ * A mech: its frame's model (render/mech/model.ts, the "Bulwark" armour) on the
+ * mech skeleton, animated from the simulation's state. Each frame reads apart
+ * by its outline: the Halberd with its shoulder pod and back boosters, the
+ * Bastion low and broad behind its shield slab, the Lynx tall on bird legs
+ * with jump-jet packs. The leg actuators are solved every frame from where
+ * their two ends are, so they extend and retract as the joints move. It also
+ * draws its own landing zone while it falls, the Bastion's shield wall, and
+ * the Lynx's cloak. The model faces -Z.
  */
 export class MechAvatar {
   readonly root = new THREE.Group();
@@ -70,10 +92,19 @@ export class MechAvatar {
   private readonly zoneBeam: THREE.Mesh;
   private readonly body: THREE.MeshStandardMaterial;
   private readonly lights: THREE.MeshBasicMaterial;
-  private readonly glass: THREE.MeshStandardMaterial;
   private readonly ventMat: THREE.MeshBasicMaterial;
   private readonly podMat: THREE.MeshBasicMaterial;
+  private readonly marks: THREE.MeshStandardMaterial;
+  /** How bright the lights burn at full power. */
+  private readonly glow: number;
   private readonly baseEmissive: THREE.Color;
+  /** The model at each detail level. */
+  private readonly lod = new THREE.LOD();
+  private readonly skeleton: THREE.Skeleton;
+  private readonly rams: Ram[] = [];
+  private readonly barrels: THREE.InstancedMesh;
+  private readonly rods: THREE.InstancedMesh;
+  private readonly ramMats: THREE.MeshStandardMaterial[];
   /** The Bastion's shield wall, turned with the torso; null on other frames. */
   private readonly shieldWall: THREE.Group | null = null;
   private readonly shieldMat: THREE.MeshBasicMaterial | null = null;
@@ -103,7 +134,7 @@ export class MechAvatar {
   private seen = 1;
   private fading = false;
   /** The solid parts, which cast shadows unless cloaked. */
-  private readonly casters: THREE.Mesh[] = [];
+  private readonly casters: THREE.Object3D[] = [];
   /** Geometry this avatar made itself; the kit's is shared and stays. */
   private readonly owned: (THREE.Material | THREE.BufferGeometry)[] = [];
   private cloaked = false;
@@ -128,35 +159,64 @@ export class MechAvatar {
     this.recoil = RECOIL[frame.loadout[0]] ?? RECOIL.autocannon;
     this.tread = TREAD[frame.id] ?? TREAD.halberd;
     const look = TEAM_LOOK[team];
-    const kit = mechKit(frame, team);
-    this.baseEmissive = new THREE.Color(kit.emissive);
-    this.body = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: kit.roughness, metalness: kit.metalness, emissive: this.baseEmissive.clone() });
-    this.lights = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    this.ventMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    this.podMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    this.glass = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: GLASS, roughness: 0.05, metalness: 0.6, depthWrite: false });
-    this.owned.push(this.body, this.lights, this.ventMat, this.podMat, this.glass);
+    const kit = mechLook(frame, team);
+    this.baseEmissive = kit.emissive.clone();
+    this.body = suitMaterial({ grime: kit.grime, emissive: `#${this.baseEmissive.getHexString()}`, scale: 0.32, chips: 0.3 });
+    this.body.emissive.copy(this.baseEmissive);
+    // Thin shells (skirts, hoods, open tubes) are seen from inside too.
+    this.body.side = THREE.DoubleSide;
+    this.glow = kit.glowBoost * GLOW_IN_MATCH;
+    this.lights = glowMaterial(this.glow);
+    this.ventMat = glowMaterial(this.glow);
+    this.podMat = glowMaterial(this.glow);
+    // Its own copy, so the cloak fades this mech's markings alone; the atlas is shared.
+    this.marks = markMaterial().clone();
+    this.owned.push(this.body, this.lights, this.ventMat, this.podMat, this.marks);
 
     this.bones = buildMechSkeleton(this.rig, frame);
-    const glowMat: Partial<Record<MechBone, THREE.Material>> = { vent: this.ventMat, pod: this.podMat };
-    for (const name of Object.keys(kit.bones) as MechBone[]) {
-      const parts = kit.bones[name]!;
-      if (parts.body) {
-        const mesh = new THREE.Mesh(parts.body, name === 'glass' ? this.glass : this.body);
-        if (name !== 'glass') {
-          mesh.castShadow = true;
+    const slots = MECH_BONES.map((b) => this.bones[b]);
+    this.skeleton = new THREE.Skeleton(slots as THREE.Bone[], slots.map(() => new THREE.Matrix4()));
+    kit.levels.forEach((l, i) => {
+      const level = new THREE.Group();
+      const parts: [THREE.BufferGeometry | undefined, THREE.Material][] = [[l.body, this.body], [l.glow, this.lights], [l.vent, this.ventMat], [l.pod, this.podMat], [l.decal, this.marks]];
+      for (const [geo, mat] of parts) {
+        if (!geo) continue;
+        const mesh = new THREE.SkinnedMesh(geo, mat);
+        mesh.bind(this.skeleton, BIND);
+        mesh.boundingSphere = BOUNDS.clone();
+        if (mat === this.body) {
+          mesh.castShadow = mesh.receiveShadow = true;
           this.casters.push(mesh);
         }
-        this.bones[name].add(mesh);
+        mesh.renderOrder = mat === this.marks ? 1 : 0;
+        level.add(mesh);
       }
-      if (parts.glow) this.bones[name].add(new THREE.Mesh(parts.glow, glowMat[name] ?? this.lights));
-    }
+      this.lod.addLevel(level, MECH_LOD_AT[i], 0.1);
+    });
+    this.rig.add(this.lod);
     this.armRest.copy(this.bones.armR.position);
+
+    // The leg actuators: a barrel and a rod each, solved every frame (solveRams).
+    const barrelMat = new THREE.MeshStandardMaterial({ color: kit.barrel, roughness: 0.45, metalness: 0.6 });
+    const rodMat = new THREE.MeshStandardMaterial({ color: '#b4b9bf', roughness: 0.26, metalness: 1, envMapIntensity: 0.7 });
+    this.ramMats = [barrelMat, rodMat];
+    this.owned.push(barrelMat, rodMat);
+    this.barrels = new THREE.InstancedMesh(BARREL, barrelMat, kit.actuators.length);
+    this.rods = new THREE.InstancedMesh(ROD, rodMat, kit.actuators.length);
+    for (const m of [this.barrels, this.rods]) {
+      m.castShadow = true;
+      // They live in the rig's space and move every frame: the hull's bounds cover them.
+      m.frustumCulled = false;
+      this.casters.push(m);
+      this.rig.add(m);
+    }
+    const rest = this.restLengths(kit.actuators, frame);
+    kit.actuators.forEach((a, i) => this.rams.push({ ...a, barrel: rest[i] * 0.66, rod: rest[i] * 0.66 }));
 
     const flameMat = new THREE.MeshBasicMaterial({ color: '#ffb066', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     this.owned.push(flameMat);
-    /** A flame `len` long pointing from the nozzle at `at` down `dir` (+Z behind, -Y below). */
-    const flame = (parent: THREE.Object3D, r: number, len: number, at: [number, number, number], down: boolean): THREE.Mesh => {
+    /** A flame `len` long pointing from the nozzle at `at` back (+Z) or down (-Y), tipped down `tilt` more. */
+    const flame = (parent: THREE.Object3D, r: number, len: number, at: [number, number, number], down: boolean, tilt = 0): THREE.Mesh => {
       const geo = new THREE.ConeGeometry(r, len, 8);
       // The cone's tip is its +Y: turn it to point away from the nozzle, its base at the nozzle.
       geo.translate(0, len / 2, 0);
@@ -164,11 +224,12 @@ export class MechAvatar {
       this.owned.push(geo);
       const mesh = new THREE.Mesh(geo, flameMat);
       mesh.position.set(at[0], at[1], at[2]);
+      mesh.rotation.x = tilt;
       mesh.visible = false;
       parent.add(mesh);
       return mesh;
     };
-    for (const t of kit.thrusters) this.flames.push(flame(this.bones.torso, 0.24, 1.9, t.at, t.down));
+    for (const t of kit.thrusters) this.flames.push(flame(this.bones.torso, 0.24, 1.9, t.at, t.down, t.tilt));
     for (const foot of [this.bones.footL, this.bones.footR]) this.retros.push(flame(foot, 0.22, 2.6, [0, -FOOT, 0], true));
 
     this.muzzle.position.set(...kit.muzzle);
@@ -334,9 +395,69 @@ export class MechAvatar {
     return legReach(this.shape, hip, knee);
   }
 
+  /** Each actuator's length with the legs in the frame's standing pose. */
+  private restLengths(acts: Actuator[], frame: MechFrame): number[] {
+    const S = shapeOf(frame);
+    const s = S.reverse ? -1 : 1;
+    const b = this.bones;
+    for (const side of ['L', 'R'] as const) {
+      b[`thigh${side}`].rotation.x = s * S.stand[0];
+      b[`shin${side}`].rotation.x = s * S.stand[1];
+      b[`foot${side}`].rotation.x = -s * (S.stand[0] + S.stand[1]);
+    }
+    this.rig.updateMatrixWorld(true);
+    const A = new THREE.Vector3();
+    const B = new THREE.Vector3();
+    const out = acts.map((a) => b[a.a].localToWorld(A.set(...a.pa)).distanceTo(b[a.b].localToWorld(B.set(...a.pb))));
+    for (const n of LEG_BONES) b[n].rotation.x = 0;
+    return out;
+  }
+
+  private readonly rA = new THREE.Vector3();
+  private readonly rB = new THREE.Vector3();
+  private readonly rD = new THREE.Vector3();
+  private readonly rQ = new THREE.Quaternion();
+  private readonly rS = new THREE.Vector3();
+  private readonly rM = new THREE.Matrix4();
+  private readonly rT = new THREE.Matrix4();
+
+  /** Stretches each actuator between its two ends as the legs stand now, in the rig's space. */
+  private solveRams(): void {
+    if (!this.root.visible || !this.rig.visible) return;
+    const b = this.bones;
+    this.rig.updateMatrixWorld(true);
+    const toRig = this.rM.copy(this.rig.matrixWorld).invert();
+    this.rams.forEach((a, i) => {
+      const A = b[a.a].localToWorld(this.rA.set(...a.pa)).applyMatrix4(toRig);
+      const B = b[a.b].localToWorld(this.rB.set(...a.pb)).applyMatrix4(toRig);
+      const d = this.rD.subVectors(B, A);
+      const len = d.length();
+      d.normalize();
+      // The rod never pokes out of the barrel's back, and the two always overlap.
+      const rod = Math.min(a.rod, len - 0.04);
+      const barrel = Math.min(len - 0.02, Math.max(a.barrel, len - rod + 0.06));
+      this.rQ.setFromUnitVectors(UP, d);
+      this.barrels.setMatrixAt(i, this.rT.compose(A, this.rQ, this.rS.set(a.r, barrel, a.r)));
+      this.rQ.setFromUnitVectors(UP, d.negate());
+      this.rods.setMatrixAt(i, this.rT.compose(B, this.rQ, this.rS.set(a.r * 0.45, rod, a.r * 0.45)));
+    });
+    this.barrels.instanceMatrix.needsUpdate = true;
+    this.rods.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * The closest detail level the model is drawn at. Above 0 the levels before it are
+   * never drawn, so the card never holds them; the next level then starts at once.
+   */
+  nearest(level: number): void {
+    const levels = this.lod.levels;
+    for (let i = 1; i < levels.length; i++) levels[i].distance = i <= level ? 0 : MECH_LOD_AT[i];
+    levels.forEach((l, i) => (l.object.userData.neverDrawn = i < level));
+  }
+
   /** Every material on the body: what the cloak fades. */
   private bodyMaterials(): THREE.Material[] {
-    return [this.body, this.lights, this.ventMat, this.podMat];
+    return [this.body, this.lights, this.ventMat, this.podMat, this.marks, ...this.ramMats];
   }
 
   /** Fade the body for the cloak. Materials switch to blending only while they need it. */
@@ -344,10 +465,11 @@ export class MechAvatar {
     const fading = seen < 0.999;
     const mats = this.bodyMaterials();
     for (const mat of mats) mat.opacity = seen;
-    this.glass.opacity = GLASS * seen;
     if (fading === this.fading) return;
     this.fading = fading;
     for (const mat of mats) {
+      // The markings always blend, and never hide what is behind them.
+      if (mat === this.marks) continue;
       mat.transparent = fading;
       mat.depthWrite = !fading;
       mat.needsUpdate = true;
@@ -359,14 +481,15 @@ export class MechAvatar {
   /** Every part shown at once, for having the card make its shaders before play; `seen` below 1 as a cloak fades it. */
   showAll(seen = 1): void {
     this.setSeen((this.seen = seen));
-    for (const o of [this.root, this.rig, this.zone, this.muzzleFlash, this.bones.crew, ...this.flames, ...this.retros]) o.visible = true;
+    for (const o of [this.root, this.rig, this.zone, this.muzzleFlash, ...this.flames, ...this.retros]) o.visible = true;
     if (this.shieldWall) this.shieldWall.visible = true;
+    this.solveRams();
   }
 
   /** The cockpit's lights: off, on, or anything between. */
   private setPower(level: number): void {
     this.power = level;
-    this.lights.color.setScalar(level);
+    this.lights.color.setScalar(this.glow * level);
   }
 
   /**
@@ -518,10 +641,9 @@ export class MechAvatar {
     b.armL.rotation.z = -flare;
     b.armR.rotation.z = flare;
     b.hatch.rotation.x = damp(b.hatch.rotation.x, open * 1.15, 9, dt);
-    b.crew.visible = piloted || k.state === 'boot';
     this.setPower(dropping || k.state !== 'piloted' ? power : damp(this.power, 1, 6, dt));
     // The vent breathes, so the weak point catches the eye from behind.
-    this.ventMat.color.setScalar(1.05 + Math.sin(this.time * 5) * 0.3);
+    this.ventMat.color.setScalar(this.glow * 0.8 * (1.05 + Math.sin(this.time * 5) * 0.3));
 
     // Back thrusters: through a dash, and while jump jets carry it upward.
     const thrust = dashing || (F.mobility.kind === 'leap' && !k.grounded && k.vel.y > 0);
@@ -542,7 +664,7 @@ export class MechAvatar {
       (this.muzzleFlash.material as THREE.MeshBasicMaterial).opacity = this.shot;
     }
     this.podGlow = Math.max(0, this.podGlow - dt * 5);
-    this.podMat.color.setScalar(0.15 + this.podGlow * 2.5);
+    this.podMat.color.setScalar(this.glow * (0.55 + this.podGlow * 2.5));
 
     if (this.hit > 0) {
       this.hit = Math.max(0, this.hit - dt * 8);
@@ -551,6 +673,7 @@ export class MechAvatar {
 
     this.updateShield(dt, k, show);
     this.updateCloak(dt, k);
+    this.solveRams();
   }
 
   /** What is left after it is destroyed slumps, blackens and burns out, then sinks away. */
@@ -584,8 +707,7 @@ export class MechAvatar {
     const glow = this.wreckHeat * (0.8 + 0.2 * Math.sin(this.time * 9) * Math.sin(this.time * 2.3));
     this.body.emissive.setRGB(0.07, 0.01, 0).multiplyScalar(glow * this.embers);
     this.setPower(0);
-    b.crew.visible = false;
-    this.ventMat.color.setScalar(1.6 * Math.max(1 - u, this.wreckHeat * 0.6) * (0.5 + Math.random() * 0.5));
+    this.ventMat.color.setScalar(this.glow * 0.55 * 1.6 * Math.max(1 - u, this.wreckHeat * 0.6) * (0.5 + Math.random() * 0.5));
     this.podMat.color.setScalar(0);
     this.muzzleFlash.visible = false;
     for (const f of this.flames) f.visible = false;
@@ -593,6 +715,7 @@ export class MechAvatar {
     const gone = Math.max(0, (this.wreck - (WRECK_TIME - WRECK_SINK)) / WRECK_SINK);
     this.rig.scale.setScalar(1 - gone * gone);
     this.rig.position.y = -gone * 1.5;
+    this.solveRams();
   }
 
   /** The wall unfolds upward when raised and folds away when lowered; it dims as it wears down and flares where it is hit. */
@@ -627,5 +750,8 @@ export class MechAvatar {
 
   dispose(): void {
     for (const o of this.owned) o.dispose();
+    this.skeleton.dispose();
+    this.barrels.dispose();
+    this.rods.dispose();
   }
 }

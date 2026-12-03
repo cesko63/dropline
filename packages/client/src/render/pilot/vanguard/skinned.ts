@@ -29,7 +29,7 @@ export interface SkinnedLevel {
  * and roughness, metal, wear and kind in a byte each. 60 bytes a corner become 33,
  * and then repeated corners are kept once.
  */
-function pack(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function pack(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const to = (name: string, Kind: Int8ArrayConstructor | Uint8ArrayConstructor | Uint16ArrayConstructor, scale: number): void => {
     const a = g.getAttribute(name) as THREE.BufferAttribute | undefined;
     if (!a) return;
