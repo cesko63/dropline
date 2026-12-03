@@ -6,6 +6,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@dropline/client", "dev"],
       "port": 5173
+    },
+    {
+      "name": "client-alt",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@dropline/client", "exec", "vite", "--port", "5174", "--strictPort"],
+      "port": 5174
     }
   ]
 }
