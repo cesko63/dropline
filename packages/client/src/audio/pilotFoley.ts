@@ -20,6 +20,7 @@ export class PilotFoley {
   private mantling = false;
   private wallrun = false;
   private lastVy = 0;
+  private airJumps = 0;
   /** The fastest fall since leaving the ground, m/s. The tick that touches down has already stopped it. */
   private fall = 0;
 
@@ -42,6 +43,7 @@ export class PilotFoley {
     this.mantling = s.mantle.active;
     this.wallrun = s.wallrun.active;
     this.lastVy = s.vel.y;
+    this.airJumps = s.airJumpsUsed;
     this.fall = s.grounded ? 0 : Math.max(this.fall, -s.vel.y);
   }
 
@@ -52,8 +54,10 @@ export class PilotFoley {
     const weight = clamp01(speed / 9);
 
     if (s.grounded && !this.grounded && this.fall > 2) sfx.land(pos, clamp01((this.fall - 2) / 14), surface());
-    // A jump is a sudden kick upward that the jet pack did not make: off the ground or off a wall.
-    if (!s.thrusting && s.vel.y - this.lastVy > 3 && s.vel.y > 2) sfx.jump(pos);
+    // A jump in the air is the jets' kick; any other is a sudden push upward the
+    // jet pack did not make: off the ground or off a wall.
+    if (s.airJumpsUsed > this.airJumps) sfx.jetKick(pos);
+    else if (!s.thrusting && s.vel.y - this.lastVy > 3 && s.vel.y > 2) sfx.jump(pos);
     if (footfall) sfx.step(pos, surface(), s.wallrun.active ? 1 : weight);
     if (s.wallrun.active && !this.wallrun) sfx.wallGrab(pos, surface());
     if (s.mantle.active && !this.mantling) sfx.mantle(pos);

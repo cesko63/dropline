@@ -128,7 +128,8 @@ export function jetFlame(team: number, color: string, halo: THREE.Texture): THRE
   return flame;
 }
 
-/** How long and how wide a flame burns, as shares of its plume; the glow at the mouth keeps its size. */
-export function burn(flame: THREE.Object3D, length: number, width = 1): void {
+/** How long and how wide a flame burns, as shares of its plume, and how big the glow at the mouth is. */
+export function burn(flame: THREE.Object3D, length: number, width = 1, glow = 1): void {
   flame.children[0].scale.set(width, length, width);
+  flame.children[1].scale.setScalar(MOUTH * glow);
 }

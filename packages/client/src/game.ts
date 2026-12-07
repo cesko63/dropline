@@ -75,6 +75,8 @@ const LOCAL_ROCKETS = 1_000_000;
 const NEAR_WIN = 10;
 /** Mechs farther off than this are not heard idling: their footfalls and guns carry, their reactors do not. */
 const MECH_HEARD_WITHIN = 30;
+/** Meters within which another pilot's jump in the air throws its blast into the world; past it, a few pixels. */
+const JET_KICK_SEEN = 60;
 
 /**
  * Where an event comes from. Offline everything is `sim`. Online the player's
@@ -535,6 +537,10 @@ export class Game {
       avatar.onEject = (kind, side, p, v, q, heat) => {
         if (i !== this.meId && p.distanceTo(this.rig.camera.position) > QUALITY[this.settings.value.graphics].casingRange) return;
         this.fx.casing(kind, side, p, v, q, heat);
+      };
+      avatar.onJetKick = (at, dir) => {
+        if (i !== this.meId && at.distanceTo(this.rig.camera.position) > JET_KICK_SEEN) return;
+        this.fx.jetKick(at, dir);
       };
     }
     this.foley = this.match.actors.map((a) => new PilotFoley(this.sfx, this.surfaces, a.id));
