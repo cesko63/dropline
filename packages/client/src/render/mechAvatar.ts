@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { COMBAT, clamp, frameOf, type Mech, type MechFrame, type Vec3 } from '@dropline/shared';
 import { spring, stepSpring } from '../util/spring';
-import { TEAM_LOOK } from './avatar';
+import { TEAM_LOOK, haloMap } from './avatar';
 import type { Actuator } from './mech/bulwark/kit';
 import { markMaterial } from './mech/bulwark/marks';
 import { FOOT, MECH_BONES, buildMechSkeleton, legReach, shapeOf, type MechBone, type MechShape, type MechSkeleton } from './mech/kit';
 import { MECH_LOD_AT, mechLook } from './mech/model';
+import { burn, jetFlame, tickJets } from './pilot/jet';
+import { suit } from './pilot/suits';
 import { glowMaterial, suitMaterial } from './pilot/vanguard/surface';
 
 /** Height the machine starts its fall from, meters above the landing spot. */
@@ -55,6 +57,16 @@ const RECOIL: Record<string, { arm: number; hull: number }> = {
   breaker: { arm: 5, hull: 0.9 },
   lance: { arm: 7, hull: 1.6 },
 };
+/** How far the legs turn toward where the machine walks, off the way the hull faces. */
+const HIP_TURN = 0.55;
+/** How far a thigh swings out to the side in a side-step. Swinging in, it stops short of the other foot. */
+const SIDE_SWING = 0.5;
+/** A foot's retro-rocket flame for the drop: its size (plume shares) and length. */
+const RETRO_SIZE = 4;
+const RETRO_LENGTH = 1.6;
+/** A thruster's flame per metre of nozzle radius, and how long it burns for a dash or a leap. */
+const FLAME_PER_RADIUS = 18;
+const THRUST_LENGTH = 2;
 /** How heavily each frame comes down on a foot. */
 const TREAD: Record<string, number> = { halberd: 1.6, bastion: 2.4, lynx: 0.9 };
 
@@ -78,6 +90,8 @@ export class MechAvatar {
   private readonly shape: MechShape;
   /** +1 for knees that bend forward, -1 for the Lynx's bird legs. */
   private readonly bend: number;
+  /** How far a thigh may swing in under the body before its foot meets the other. */
+  private readonly inward: number;
   private readonly rig = new THREE.Group();
   private readonly bones: MechSkeleton;
   private readonly armRest = new THREE.Vector3();
@@ -85,8 +99,8 @@ export class MechAvatar {
   private readonly pod = new THREE.Object3D();
   private readonly muzzleFlash: THREE.Mesh;
   /** Thrusters: on the back for a dash or a leap. */
-  private readonly flames: THREE.Mesh[] = [];
-  private readonly retros: THREE.Mesh[] = [];
+  private readonly flames: THREE.Group[] = [];
+  private readonly retros: THREE.Group[] = [];
   private readonly zone = new THREE.Group();
   private readonly zoneFill: THREE.Mesh;
   private readonly zoneBeam: THREE.Mesh;
@@ -119,6 +133,13 @@ export class MechAvatar {
   private foot = 0;
   private gait = 0;
   private legYaw = 0;
+  /** How far the legs are turned off the hull toward the way it walks (+ to the right). */
+  private twist = 0;
+  /** Stepping backward: the legs face away from where it walks. */
+  private backing = false;
+  /** The way it walks in the legs' own frame: forward and to the right, as shares of its speed. */
+  private walkF = 1;
+  private walkS = 0;
   /** Hull and cannon pitch before recoil and jolts are added on top. */
   private torsoPitch = 0;
   private armPitch = 0;
@@ -144,8 +165,8 @@ export class MechAvatar {
   private time = 0;
   private lastState = 'none';
   private readonly ally: boolean;
-  /** Current hip and knee angles, left then right. */
-  private readonly pose = [0, 0, 0, 0];
+  /** Current hip and knee angles, left then right, then each thigh's swing out to the side. */
+  private readonly pose = [0, 0, 0, 0, 0, 0];
 
   /**
    * `ally` is from the local player's point of view: it picks the landing zone's
@@ -156,6 +177,7 @@ export class MechAvatar {
     this.ally = ally;
     const S = (this.shape = shapeOf(frame));
     this.bend = S.reverse ? -1 : 1;
+    this.inward = (S.hipX - S.legW * 0.6) / (S.thigh + S.shin);
     this.recoil = RECOIL[frame.loadout[0]] ?? RECOIL.autocannon;
     this.tread = TREAD[frame.id] ?? TREAD.halberd;
     const look = TEAM_LOOK[team];
@@ -174,6 +196,8 @@ export class MechAvatar {
     this.owned.push(this.body, this.lights, this.ventMat, this.podMat, this.marks);
 
     this.bones = buildMechSkeleton(this.rig, frame);
+    // A thigh swings out to the side about the hip after it swings forward, so the leg's plane tips as a whole.
+    this.bones.thighL.rotation.order = this.bones.thighR.rotation.order = 'ZXY';
     const slots = MECH_BONES.map((b) => this.bones[b]);
     this.skeleton = new THREE.Skeleton(slots as THREE.Bone[], slots.map(() => new THREE.Matrix4()));
     kit.levels.forEach((l, i) => {
@@ -213,24 +237,21 @@ export class MechAvatar {
     const rest = this.restLengths(kit.actuators, frame);
     kit.actuators.forEach((a, i) => this.rams.push({ ...a, barrel: rest[i] * 0.66, rod: rest[i] * 0.66 }));
 
-    const flameMat = new THREE.MeshBasicMaterial({ color: '#ffb066', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
-    this.owned.push(flameMat);
-    /** A flame `len` long pointing from the nozzle at `at` back (+Z) or down (-Y), tipped down `tilt` more. */
-    const flame = (parent: THREE.Object3D, r: number, len: number, at: [number, number, number], down: boolean, tilt = 0): THREE.Mesh => {
-      const geo = new THREE.ConeGeometry(r, len, 8);
-      // The cone's tip is its +Y: turn it to point away from the nozzle, its base at the nozzle.
-      geo.translate(0, len / 2, 0);
-      geo.rotateX(down ? Math.PI : Math.PI / 2);
-      this.owned.push(geo);
-      const mesh = new THREE.Mesh(geo, flameMat);
-      mesh.position.set(at[0], at[1], at[2]);
-      mesh.rotation.x = tilt;
-      mesh.visible = false;
-      parent.add(mesh);
-      return mesh;
+    // The pilots' jet flames (pilot/jet.ts) in the side's colour, grown to each nozzle.
+    const flameColor = suit(team).levels[0].flame;
+    /** A flame `size` plumes wide at `at`, burning back (+Z) or down (-Y), tipped down `tilt` more. */
+    const flame = (parent: THREE.Object3D, size: number, at: [number, number, number], down: boolean, tilt = 0): THREE.Group => {
+      const f = jetFlame(team, flameColor, haloMap());
+      f.position.set(at[0], at[1], at[2]);
+      // The plume burns down its -Y; a quarter turn back about X points it back.
+      f.rotation.x = (down ? 0 : -Math.PI / 2) + tilt;
+      f.scale.setScalar(size);
+      f.visible = false;
+      parent.add(f);
+      return f;
     };
-    for (const t of kit.thrusters) this.flames.push(flame(this.bones.torso, 0.24, 1.9, t.at, t.down, t.tilt));
-    for (const foot of [this.bones.footL, this.bones.footR]) this.retros.push(flame(foot, 0.22, 2.6, [0, -FOOT, 0], true));
+    for (const t of kit.thrusters) this.flames.push(flame(this.bones.torso, t.r * FLAME_PER_RADIUS, t.at, t.down, t.tilt));
+    for (const foot of [this.bones.footL, this.bones.footR]) this.retros.push(flame(foot, RETRO_SIZE, [0, -FOOT, 0], true));
 
     this.muzzle.position.set(...kit.muzzle);
     const flashGeo = new THREE.OctahedronGeometry(0.5, 0);
@@ -386,13 +407,32 @@ export class MechAvatar {
     return this.bones.vent.getWorldPosition(out);
   }
 
-  /** Pose one leg from a [hip, knee] pose given for forward knees; returns its reach. */
-  private setLeg(side: 'L' | 'R', hip: number, knee: number): number {
+  /** Pose one leg from a [hip, knee] pose given for forward knees and its swing out to the side; returns its reach. The foot stays flat. */
+  private setLeg(side: 'L' | 'R', hip: number, knee: number, out: number): number {
     const b = this.bones;
     b[`thigh${side}` as const].rotation.x = hip;
+    b[`thigh${side}` as const].rotation.z = out;
     b[`shin${side}` as const].rotation.x = knee;
     b[`foot${side}` as const].rotation.x = -(hip + knee);
-    return legReach(this.shape, hip, knee);
+    b[`foot${side}` as const].rotation.z = -out;
+    return legReach(this.shape, hip, knee) * Math.cos(out);
+  }
+
+  /**
+   * How far the legs turn off the hull (+ to the right) for the way it walks: toward
+   * where it goes, or, backing off, away from it, so the legs step backward.
+   */
+  private walkTwist(k: Mech, yaw: number, speed: number): number {
+    if (speed < 0.3) return 0;
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    const ahead = -(k.vel.x * sin + k.vel.z * cos);
+    const right = k.vel.x * cos - k.vel.z * sin;
+    const travel = Math.atan2(right, ahead);
+    // A little give either way, so walking straight sideways never flips the legs about.
+    this.backing = Math.cos(travel) < (this.backing ? 0.1 : -0.35);
+    const off = this.backing ? travel - Math.sign(travel) * Math.PI : travel;
+    return clamp(off * 0.6, -HIP_TURN, HIP_TURN);
   }
 
   /** Each actuator's length with the legs in the frame's standing pose. */
@@ -516,6 +556,8 @@ export class MechAvatar {
       this.dip.x = this.dip.v = 0;
       this.kick.x = this.kick.v = this.jolt.x = this.jolt.v = this.flare.x = this.flare.v = 0;
       this.legYaw = yaw;
+      this.twist = 0;
+      this.pose[4] = this.pose[5] = 0;
       b.torso.rotation.set(0, 0, 0);
       this.torsoPitch = this.armPitch = 0;
       this.body.emissive.copy(this.baseEmissive);
@@ -542,18 +584,31 @@ export class MechAvatar {
       (this.zoneBeam.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.2 * Math.sin(this.time * 22);
     }
 
-    // The legs trail the torso when it turns, so it turns like a machine.
+    // The legs trail the torso when it turns, so it turns like a machine. Walking, they
+    // turn part of the way toward where it goes; backing off, they step backward.
     const piloted = k.state === 'piloted';
-    const turn = Math.atan2(Math.sin(yaw - this.legYaw), Math.cos(yaw - this.legYaw));
+    const speed = Math.hypot(k.vel.x, k.vel.z);
+    this.twist = damp(this.twist, piloted && k.grounded ? this.walkTwist(k, yaw, speed) * this.gait : 0, 4, dt);
+    const legsTo = yaw - this.twist;
+    const turn = Math.atan2(Math.sin(legsTo - this.legYaw), Math.cos(legsTo - this.legYaw));
     this.legYaw += turn * (1 - Math.exp(-(piloted ? 5 : 12) * dt));
     this.root.rotation.y = this.legYaw;
     b.torso.rotation.y = yaw - this.legYaw;
+    if (speed > 0.3) {
+      // Where it walks, seen from the legs.
+      const sin = Math.sin(this.legYaw);
+      const cos = Math.cos(this.legYaw);
+      this.walkF = damp(this.walkF, -(k.vel.x * sin + k.vel.z * cos) / speed, 10, dt);
+      this.walkS = damp(this.walkS, (k.vel.x * cos - k.vel.z * sin) / speed, 10, dt);
+    }
 
     // Pose: tucked while falling, kneeling while empty, rising as it starts up.
     let hipL: number;
     let kneeL: number;
     let hipR: number;
     let kneeR: number;
+    let outL = 0;
+    let outR = 0;
     let bow = 0;
     let open = 0;
     let power = 1;
@@ -576,9 +631,14 @@ export class MechAvatar {
       // Waiting, the lights idle low; starting up, they stutter on before they hold.
       power = k.state === 'idle' ? 0.12 : t < 0.55 ? (Math.sin(this.time * 47) > 0.2 - t ? 0.25 + t : 0.08) : 0.6 + 0.4 * smooth((t - 0.55) / 0.45);
     } else {
-      const speed = Math.hypot(k.vel.x, k.vel.z);
       this.gait = damp(this.gait, k.grounded ? Math.min(1, speed / F.move.walkSpeed) : 0, 8, dt);
-      const swing = Math.cos(phase) * 0.48 * this.gait;
+      // Each stride swings the legs the way it walks: forward or back, and out to the side.
+      // The lifted leg moves with the walk, the planted one against it.
+      const swing = Math.cos(phase) * 0.48 * this.gait * this.walkF;
+      const side = Math.cos(phase) * SIDE_SWING * this.gait * this.walkS;
+      // Side-stepping, the feet close together and open apart.
+      outL = Math.min(side, this.inward);
+      outR = Math.max(-side, -this.inward);
       const lift = Math.sin(phase) * 0.75 * this.gait;
       hipL = swing + s * (stand[0] + Math.max(0, -lift) * 0.3);
       kneeL = s * (stand[1] - Math.max(0, -lift));
@@ -596,12 +656,14 @@ export class MechAvatar {
     this.pose[1] = damp(this.pose[1], kneeL, rate, dt);
     this.pose[2] = damp(this.pose[2], hipR, rate, dt);
     this.pose[3] = damp(this.pose[3], kneeR, rate, dt);
+    this.pose[4] = damp(this.pose[4], outL, rate, dt);
+    this.pose[5] = damp(this.pose[5], outR, rate, dt);
     stepSpring(this.dip, 120, 14, dt);
     stepSpring(this.kick, 260, 18, dt);
     stepSpring(this.jolt, 140, 12, dt);
     stepSpring(this.flare, 60, 9, dt);
     this.dip.x = clamp(this.dip.x, -0.9, 0.25);
-    const reach = Math.max(this.setLeg('L', this.pose[0], this.pose[1]), this.setLeg('R', this.pose[2], this.pose[3]));
+    const reach = Math.max(this.setLeg('L', this.pose[0], this.pose[1], this.pose[4]), this.setLeg('R', this.pose[2], this.pose[3], this.pose[5]));
     // A standing machine idles: the hull rises and settles on its hydraulics.
     const still = piloted ? 1 - this.gait : 0;
     const breathe = Math.sin(this.time * 1.7) * 0.03 * still;
@@ -619,7 +681,8 @@ export class MechAvatar {
       leanX = -forward * 0.3;
       leanZ = -side * 0.3;
     } else if (piloted) {
-      leanZ = Math.sin(phase) * 0.035 * this.gait;
+      // Sway with each step, and lean a little into a side-step.
+      leanZ = Math.sin(phase) * 0.035 * this.gait - this.walkS * 0.05 * this.gait;
     }
     b.hips.rotation.x = damp(b.hips.rotation.x, leanX, 12, dt);
     b.hips.rotation.z = damp(b.hips.rotation.z, leanZ, 12, dt);
@@ -647,13 +710,14 @@ export class MechAvatar {
 
     // Back thrusters: through a dash, and while jump jets carry it upward.
     const thrust = dashing || (F.mobility.kind === 'leap' && !k.grounded && k.vel.y > 0);
+    if (thrust || dropping) tickJets();
     for (const f of this.flames) {
       f.visible = thrust;
-      f.scale.y = 0.7 + Math.random() * 0.7;
+      if (thrust) burn(f, THRUST_LENGTH * (0.9 + Math.random() * 0.2));
     }
     for (const f of this.retros) {
       f.visible = dropping;
-      f.scale.y = 0.7 + Math.random() * 0.6;
+      if (dropping) burn(f, RETRO_LENGTH * (0.9 + Math.random() * 0.2));
     }
 
     this.shot = Math.max(0, this.shot - dt * 16);
@@ -701,7 +765,9 @@ export class MechAvatar {
     this.pose[1] = damp(this.pose[1], s * KNEEL[1], 5, dt);
     this.pose[2] = damp(this.pose[2], s * KNEEL[0] * 0.8, 4, dt);
     this.pose[3] = damp(this.pose[3], s * KNEEL[1] * 0.8, 4, dt);
-    b.hips.position.y = Math.max(this.setLeg('L', this.pose[0], this.pose[1]), this.setLeg('R', this.pose[2], this.pose[3]));
+    this.pose[4] = damp(this.pose[4], 0, 5, dt);
+    this.pose[5] = damp(this.pose[5], 0, 5, dt);
+    b.hips.position.y = Math.max(this.setLeg('L', this.pose[0], this.pose[1], this.pose[4]), this.setLeg('R', this.pose[2], this.pose[3], this.pose[5]));
     this.body.color.lerpColors(WHITE, SOOT, u);
     // Hot metal glows a dull red under the soot while it burns.
     const glow = this.wreckHeat * (0.8 + 0.2 * Math.sin(this.time * 9) * Math.sin(this.time * 2.3));

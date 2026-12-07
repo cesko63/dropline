@@ -40,6 +40,14 @@ export interface Actuator {
 }
 
 /** One build of a mech at one detail level, and what the avatar needs to know about it. */
+/** A thruster nozzle's mouth, its radius, which way it burns (down, else back) and how far it is tipped down more. */
+export interface Thruster {
+  at: V3;
+  r: number;
+  down: boolean;
+  tilt?: number;
+}
+
 export interface MechModel {
   frame: string;
   faction: 0 | 1;
@@ -47,8 +55,8 @@ export interface MechModel {
   actuators: Actuator[];
   /** Actuator barrels' colour. */
   barrel: string;
-  /** Back thrusters (dash or jump jets) in torso space, and whether the flame points down (else back). */
-  thrusters: { at: V3; down: boolean; tilt?: number }[];
+  /** Back thrusters (dash or jump jets) in torso space: the nozzle's mouth and radius, and whether the flame points down (else back). */
+  thrusters: Thruster[];
   /** The cannon's muzzle in the right arm's space, and where rockets leave the pod. */
   muzzle: V3;
   podMuzzle: V3;
@@ -646,7 +654,7 @@ export interface Layout {
   /** Rocket pod (Halberd) on the torso, or null. */
   pod: V3 | null;
   /** Back thrusters, torso space. */
-  thrusters: { at: V3; down: boolean }[];
+  thrusters: Thruster[];
 }
 
 export function layoutOf(id: string): Layout {
@@ -677,7 +685,7 @@ export function layoutOf(id: string): Layout {
       cockpit: null,
       canopy: { y: top + 0.12, z: -0.2 },
       hatch: { w: 0.8, d: 0.8, x: 0 },
-      thrusters: [-0.58, 0.58].map((x) => ({ at: [x, ty - 0.75, td / 2 + 0.2] as V3, down: true })),
+      thrusters: [-0.58, 0.58].map((x) => ({ at: [x, ty - 0.75, td / 2 + 0.2] as V3, r: 0.16, down: true })),
     };
   }
   const top = 2.0;
@@ -687,7 +695,7 @@ export function layoutOf(id: string): Layout {
     cockpit: { y: 1.42, front: 0.95, w: 1.14, h: 0.62 },
     canopy: null,
     hatch: { w: 0.8, d: 1.1, x: 0.15 },
-    thrusters: [-0.75, 0.75].map((x) => ({ at: [x, 1.3, 1.45] as V3, down: false })),
+    thrusters: [-0.75, 0.75].map((x) => ({ at: [x, 1.3, 1.45] as V3, r: 0.1, down: false })),
   };
 }
 

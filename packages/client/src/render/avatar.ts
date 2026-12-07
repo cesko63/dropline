@@ -85,7 +85,7 @@ function noticeMark(): THREE.CanvasTexture {
 }
 
 /** A soft round glow, shared by every suit light's halo. */
-function haloMap(): THREE.CanvasTexture {
+export function haloMap(): THREE.CanvasTexture {
   if (haloTexture) return haloTexture;
   const c = document.createElement('canvas');
   c.width = c.height = 64;
