@@ -233,7 +233,7 @@ shader version, picture or vertex layout is drawn then; cause not found. Memory 
 259 and 138 MB in the match, under the new limits of 380 and 150. First visit 9.0 to
 9.3 s on a 25 Mbit line (4.7 to 5.2 from this PC, 6.8 to 7.4 at 50 Mbit): the match
 behind the start screen leaves pilots and mechs out until every shader is done, and
-the suit's shader is started on as soon as the map is in. Not run on a weaker computer yet.
+the suit's shader is started on as soon as the map is in. On a laptop, on High, about 70 fps.
 
 ### 7. Fair and readable (medium)
 

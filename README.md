@@ -513,7 +513,7 @@ flames and shields that look the same drawn in one pass are drawn in one (five s
 fewer): 71 shaders in all, from 74. One map shader still makes the first frames wait
 0.1 to 0.16 s.
 
-Not done yet: the game has not run on a weaker computer.
+On a laptop, on High, it played at about 70 fps.
 
 Part 7 is fair and readable: `pnpm read:spire-nine` stands each side's pilot and mech
 at 10, 25, 50 and 75 m from ten fixed spots and measures, pixel by pixel, how far it
@@ -1176,8 +1176,8 @@ packages/
    3. Solid where it looks solid (done)
    4. Light, surfaces and signs baked ahead (done)
    5. Pilots, mechs and effects in that light (done)
-   6. Speed (done but for the check on a weaker computer; Low's card time is over
-      its limit, and two card stalls at a first wound and a first death remain)
+   6. Speed (done; Low's card time is over its limit, and two card stalls at a first
+      wound and a first death remain)
    7. Fair and readable (done)
    8. Switch over (done but for a match online on Spire Nine and your go-ahead)
 7. Deployment
