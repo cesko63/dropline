@@ -1,0 +1,1511 @@
+[
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "drop ring",
+  "team": 0,
+  "reading": {
+   "pixels": 8806,
+   "seen": {
+    "normal": {
+     "ratio": 1.29,
+     "dE": 9.1
+    },
+    "protan": {
+     "ratio": 1.19,
+     "dE": 4.9
+    },
+    "deutan": {
+     "ratio": 1.36,
+     "dE": 8.2
+    },
+    "tritan": {
+     "ratio": 1.3,
+     "dE": 10.2
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-corps-drop-ring.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "laser",
+  "team": 0,
+  "reading": {
+   "pixels": 622,
+   "seen": {
+    "normal": {
+     "ratio": 1.96,
+     "dE": 19.3
+    },
+    "protan": {
+     "ratio": 1.97,
+     "dE": 19.5
+    },
+    "deutan": {
+     "ratio": 1.95,
+     "dE": 19.1
+    },
+    "tritan": {
+     "ratio": 1.95,
+     "dE": 18.2
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-corps-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "locked laser",
+  "team": 0,
+  "reading": {
+   "pixels": 1649,
+   "seen": {
+    "normal": {
+     "ratio": 1.69,
+     "dE": 15.5
+    },
+    "protan": {
+     "ratio": 1.61,
+     "dE": 13.2
+    },
+    "deutan": {
+     "ratio": 1.74,
+     "dE": 15.6
+    },
+    "tritan": {
+     "ratio": 1.68,
+     "dE": 15.9
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-corps-locked-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "tracer",
+  "team": 0,
+  "reading": {
+   "skip": "not in the picture"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "shield",
+  "team": 0,
+  "reading": {
+   "pixels": 463,
+   "seen": {
+    "normal": {
+     "ratio": 2.44,
+     "dE": 22.5
+    },
+    "protan": {
+     "ratio": 2.66,
+     "dE": 24.1
+    },
+    "deutan": {
+     "ratio": 2.32,
+     "dE": 21.2
+    },
+    "tritan": {
+     "ratio": 2.45,
+     "dE": 23
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-corps-shield.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "cloak",
+  "team": 0,
+  "reading": {
+   "pixels": 4255,
+   "seen": {
+    "normal": {
+     "ratio": 1.13,
+     "dE": 3.6
+    },
+    "protan": {
+     "ratio": 1.13,
+     "dE": 3.5
+    },
+    "deutan": {
+     "ratio": 1.13,
+     "dE": 3.3
+    },
+    "tritan": {
+     "ratio": 1.13,
+     "dE": 3.2
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-corps-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "moving cloak",
+  "team": 0,
+  "reading": {
+   "pixels": 4650,
+   "seen": {
+    "normal": {
+     "ratio": 1.14,
+     "dE": 4.2
+    },
+    "protan": {
+     "ratio": 1.14,
+     "dE": 3.9
+    },
+    "deutan": {
+     "ratio": 1.14,
+     "dE": 3.8
+    },
+    "tritan": {
+     "ratio": 1.14,
+     "dE": 3.7
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-corps-moving-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 8,
+  "subject": "bullet holes",
+  "team": 0,
+  "reading": {
+   "pixels": 686,
+   "seen": {
+    "normal": {
+     "ratio": 1.07,
+     "dE": 1.7
+    },
+    "protan": {
+     "ratio": 1.07,
+     "dE": 1.7
+    },
+    "deutan": {
+     "ratio": 1.07,
+     "dE": 1.6
+    },
+    "tritan": {
+     "ratio": 1.07,
+     "dE": 1.6
+    }
+   },
+   "picture": "low-avenue-from-the-south-8-corps-bullet-holes.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 15,
+  "subject": "craters",
+  "team": 0,
+  "reading": {
+   "pixels": 69,
+   "seen": {
+    "normal": {
+     "ratio": 1.15,
+     "dE": 3.5
+    },
+    "protan": {
+     "ratio": 1.15,
+     "dE": 3.4
+    },
+    "deutan": {
+     "ratio": 1.15,
+     "dE": 3.4
+    },
+    "tritan": {
+     "ratio": 1.15,
+     "dE": 3.5
+    }
+   },
+   "picture": "low-avenue-from-the-south-15-corps-craters.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "drop ring",
+  "team": 0,
+  "reading": {
+   "pixels": 8659,
+   "seen": {
+    "normal": {
+     "ratio": 1.24,
+     "dE": 8.2
+    },
+    "protan": {
+     "ratio": 1.16,
+     "dE": 3.9
+    },
+    "deutan": {
+     "ratio": 1.29,
+     "dE": 7
+    },
+    "tritan": {
+     "ratio": 1.24,
+     "dE": 9.4
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-corps-drop-ring.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "laser",
+  "team": 0,
+  "reading": {
+   "pixels": 106,
+   "seen": {
+    "normal": {
+     "ratio": 4.22,
+     "dE": 37
+    },
+    "protan": {
+     "ratio": 4.23,
+     "dE": 37.2
+    },
+    "deutan": {
+     "ratio": 4.21,
+     "dE": 37
+    },
+    "tritan": {
+     "ratio": 4.18,
+     "dE": 35.5
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-corps-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "locked laser",
+  "team": 0,
+  "reading": {
+   "pixels": 307,
+   "seen": {
+    "normal": {
+     "ratio": 3.01,
+     "dE": 29.1
+    },
+    "protan": {
+     "ratio": 2.66,
+     "dE": 24.5
+    },
+    "deutan": {
+     "ratio": 3.21,
+     "dE": 29.4
+    },
+    "tritan": {
+     "ratio": 2.99,
+     "dE": 30
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-corps-locked-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "tracer",
+  "team": 0,
+  "reading": {
+   "skip": "not in the picture"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "shield",
+  "team": 0,
+  "reading": {
+   "pixels": 346,
+   "seen": {
+    "normal": {
+     "ratio": 1.72,
+     "dE": 14.3
+    },
+    "protan": {
+     "ratio": 1.81,
+     "dE": 15.3
+    },
+    "deutan": {
+     "ratio": 1.66,
+     "dE": 13.5
+    },
+    "tritan": {
+     "ratio": 1.72,
+     "dE": 14.7
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-corps-shield.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "cloak",
+  "team": 0,
+  "reading": {
+   "pixels": 4475,
+   "seen": {
+    "normal": {
+     "ratio": 1.19,
+     "dE": 4.5
+    },
+    "protan": {
+     "ratio": 1.2,
+     "dE": 4.5
+    },
+    "deutan": {
+     "ratio": 1.19,
+     "dE": 4.4
+    },
+    "tritan": {
+     "ratio": 1.19,
+     "dE": 4.5
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-corps-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "moving cloak",
+  "team": 0,
+  "reading": {
+   "pixels": 4687,
+   "seen": {
+    "normal": {
+     "ratio": 1.38,
+     "dE": 8.2
+    },
+    "protan": {
+     "ratio": 1.39,
+     "dE": 8.2
+    },
+    "deutan": {
+     "ratio": 1.38,
+     "dE": 8.1
+    },
+    "tritan": {
+     "ratio": 1.39,
+     "dE": 8.2
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-corps-moving-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 8,
+  "subject": "bullet holes",
+  "team": 0,
+  "reading": {
+   "pixels": 653,
+   "seen": {
+    "normal": {
+     "ratio": 1.06,
+     "dE": 1.7
+    },
+    "protan": {
+     "ratio": 1.05,
+     "dE": 1.6
+    },
+    "deutan": {
+     "ratio": 1.06,
+     "dE": 1.7
+    },
+    "tritan": {
+     "ratio": 1.05,
+     "dE": 1.6
+    }
+   },
+   "picture": "low-avenue-from-the-north-8-corps-bullet-holes.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 15,
+  "subject": "craters",
+  "team": 0,
+  "reading": {
+   "pixels": 47,
+   "seen": {
+    "normal": {
+     "ratio": 1.12,
+     "dE": 3
+    },
+    "protan": {
+     "ratio": 1.12,
+     "dE": 3
+    },
+    "deutan": {
+     "ratio": 1.11,
+     "dE": 2.9
+    },
+    "tritan": {
+     "ratio": 1.12,
+     "dE": 3
+    }
+   },
+   "picture": "low-avenue-from-the-north-15-corps-craters.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "drop ring",
+  "team": 0,
+  "reading": {
+   "pixels": 8689,
+   "seen": {
+    "normal": {
+     "ratio": 1.35,
+     "dE": 10
+    },
+    "protan": {
+     "ratio": 1.24,
+     "dE": 6
+    },
+    "deutan": {
+     "ratio": 1.41,
+     "dE": 9.2
+    },
+    "tritan": {
+     "ratio": 1.37,
+     "dE": 11.1
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-corps-drop-ring.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "laser",
+  "team": 0,
+  "reading": {
+   "pixels": 85,
+   "seen": {
+    "normal": {
+     "ratio": 3.65,
+     "dE": 35.1
+    },
+    "protan": {
+     "ratio": 3.67,
+     "dE": 35.4
+    },
+    "deutan": {
+     "ratio": 3.62,
+     "dE": 34.9
+    },
+    "tritan": {
+     "ratio": 3.6,
+     "dE": 32.9
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-corps-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "locked laser",
+  "team": 0,
+  "reading": {
+   "pixels": 235,
+   "seen": {
+    "normal": {
+     "ratio": 2.95,
+     "dE": 29.3
+    },
+    "protan": {
+     "ratio": 2.75,
+     "dE": 26.8
+    },
+    "deutan": {
+     "ratio": 3.07,
+     "dE": 30
+    },
+    "tritan": {
+     "ratio": 2.92,
+     "dE": 29.2
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-corps-locked-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "tracer",
+  "team": 0,
+  "reading": {
+   "skip": "not in the picture"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "shield",
+  "team": 0,
+  "reading": {
+   "pixels": 536,
+   "seen": {
+    "normal": {
+     "ratio": 2.13,
+     "dE": 19
+    },
+    "protan": {
+     "ratio": 2.25,
+     "dE": 20.1
+    },
+    "deutan": {
+     "ratio": 2.06,
+     "dE": 18.2
+    },
+    "tritan": {
+     "ratio": 2.13,
+     "dE": 19.3
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-corps-shield.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "cloak",
+  "team": 0,
+  "reading": {
+   "pixels": 5110,
+   "seen": {
+    "normal": {
+     "ratio": 1.12,
+     "dE": 3.6
+    },
+    "protan": {
+     "ratio": 1.12,
+     "dE": 3.4
+    },
+    "deutan": {
+     "ratio": 1.12,
+     "dE": 3.1
+    },
+    "tritan": {
+     "ratio": 1.12,
+     "dE": 3.3
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-corps-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "moving cloak",
+  "team": 0,
+  "reading": {
+   "pixels": 5048,
+   "seen": {
+    "normal": {
+     "ratio": 1.21,
+     "dE": 6.1
+    },
+    "protan": {
+     "ratio": 1.22,
+     "dE": 5.7
+    },
+    "deutan": {
+     "ratio": 1.2,
+     "dE": 5.2
+    },
+    "tritan": {
+     "ratio": 1.21,
+     "dE": 5.5
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-corps-moving-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 8,
+  "subject": "bullet holes",
+  "team": 0,
+  "reading": {
+   "pixels": 577,
+   "seen": {
+    "normal": {
+     "ratio": 1.05,
+     "dE": 1.4
+    },
+    "protan": {
+     "ratio": 1.05,
+     "dE": 1.3
+    },
+    "deutan": {
+     "ratio": 1.05,
+     "dE": 1.2
+    },
+    "tritan": {
+     "ratio": 1.05,
+     "dE": 1.3
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-8-corps-bullet-holes.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 15,
+  "subject": "craters",
+  "team": 0,
+  "reading": {
+   "pixels": 336,
+   "seen": {
+    "normal": {
+     "ratio": 1.01,
+     "dE": 0.5
+    },
+    "protan": {
+     "ratio": 1.01,
+     "dE": 0.3
+    },
+    "deutan": {
+     "ratio": 1.01,
+     "dE": 0.4
+    },
+    "tritan": {
+     "ratio": 1.01,
+     "dE": 0.5
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-15-corps-craters.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "drop ring",
+  "team": 1,
+  "reading": {
+   "pixels": 8870,
+   "seen": {
+    "normal": {
+     "ratio": 1.29,
+     "dE": 8.8
+    },
+    "protan": {
+     "ratio": 1.19,
+     "dE": 5
+    },
+    "deutan": {
+     "ratio": 1.35,
+     "dE": 8.1
+    },
+    "tritan": {
+     "ratio": 1.3,
+     "dE": 9.7
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-z-e-r-o-drop-ring.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "laser",
+  "team": 1,
+  "reading": {
+   "pixels": 579,
+   "seen": {
+    "normal": {
+     "ratio": 1.97,
+     "dE": 19.4
+    },
+    "protan": {
+     "ratio": 1.98,
+     "dE": 19.6
+    },
+    "deutan": {
+     "ratio": 1.96,
+     "dE": 19.2
+    },
+    "tritan": {
+     "ratio": 1.96,
+     "dE": 18.4
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-z-e-r-o-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "locked laser",
+  "team": 1,
+  "reading": {
+   "pixels": 1736,
+   "seen": {
+    "normal": {
+     "ratio": 1.72,
+     "dE": 16
+    },
+    "protan": {
+     "ratio": 1.64,
+     "dE": 13.6
+    },
+    "deutan": {
+     "ratio": 1.77,
+     "dE": 16.1
+    },
+    "tritan": {
+     "ratio": 1.72,
+     "dE": 16.5
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-z-e-r-o-locked-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "tracer",
+  "team": 1,
+  "reading": {
+   "pixels": 25,
+   "seen": {
+    "normal": {
+     "ratio": 4.79,
+     "dE": 39.1
+    },
+    "protan": {
+     "ratio": 5.04,
+     "dE": 40.6
+    },
+    "deutan": {
+     "ratio": 4.66,
+     "dE": 38.6
+    },
+    "tritan": {
+     "ratio": 4.75,
+     "dE": 38.9
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-z-e-r-o-tracer.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "shield",
+  "team": 1,
+  "reading": {
+   "pixels": 463,
+   "seen": {
+    "normal": {
+     "ratio": 2.18,
+     "dE": 19.1
+    },
+    "protan": {
+     "ratio": 2.21,
+     "dE": 19.3
+    },
+    "deutan": {
+     "ratio": 2.17,
+     "dE": 19
+    },
+    "tritan": {
+     "ratio": 2.18,
+     "dE": 19.1
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-z-e-r-o-shield.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "cloak",
+  "team": 1,
+  "reading": {
+   "pixels": 4255,
+   "seen": {
+    "normal": {
+     "ratio": 1.11,
+     "dE": 3
+    },
+    "protan": {
+     "ratio": 1.11,
+     "dE": 2.8
+    },
+    "deutan": {
+     "ratio": 1.11,
+     "dE": 2.9
+    },
+    "tritan": {
+     "ratio": 1.11,
+     "dE": 2.9
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-z-e-r-o-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "moving cloak",
+  "team": 1,
+  "reading": {
+   "pixels": 4650,
+   "seen": {
+    "normal": {
+     "ratio": 1.18,
+     "dE": 4.8
+    },
+    "protan": {
+     "ratio": 1.17,
+     "dE": 4.3
+    },
+    "deutan": {
+     "ratio": 1.19,
+     "dE": 4.5
+    },
+    "tritan": {
+     "ratio": 1.19,
+     "dE": 4.8
+    }
+   },
+   "picture": "low-avenue-from-the-south-25-z-e-r-o-moving-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 8,
+  "subject": "bullet holes",
+  "team": 1,
+  "reading": {
+   "pixels": 534,
+   "seen": {
+    "normal": {
+     "ratio": 1.06,
+     "dE": 1.6
+    },
+    "protan": {
+     "ratio": 1.07,
+     "dE": 1.6
+    },
+    "deutan": {
+     "ratio": 1.06,
+     "dE": 1.6
+    },
+    "tritan": {
+     "ratio": 1.06,
+     "dE": 1.5
+    }
+   },
+   "picture": "low-avenue-from-the-south-8-z-e-r-o-bullet-holes.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the south",
+  "dist": 15,
+  "subject": "craters",
+  "team": 1,
+  "reading": {
+   "pixels": 70,
+   "seen": {
+    "normal": {
+     "ratio": 1.14,
+     "dE": 3.2
+    },
+    "protan": {
+     "ratio": 1.14,
+     "dE": 3.2
+    },
+    "deutan": {
+     "ratio": 1.14,
+     "dE": 3.2
+    },
+    "tritan": {
+     "ratio": 1.14,
+     "dE": 3.3
+    }
+   },
+   "picture": "low-avenue-from-the-south-15-z-e-r-o-craters.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "drop ring",
+  "team": 1,
+  "reading": {
+   "pixels": 8659,
+   "seen": {
+    "normal": {
+     "ratio": 1.24,
+     "dE": 8.1
+    },
+    "protan": {
+     "ratio": 1.15,
+     "dE": 3.9
+    },
+    "deutan": {
+     "ratio": 1.29,
+     "dE": 6.8
+    },
+    "tritan": {
+     "ratio": 1.23,
+     "dE": 9.2
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-z-e-r-o-drop-ring.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "laser",
+  "team": 1,
+  "reading": {
+   "pixels": 110,
+   "seen": {
+    "normal": {
+     "ratio": 4.28,
+     "dE": 37.4
+    },
+    "protan": {
+     "ratio": 4.29,
+     "dE": 37.6
+    },
+    "deutan": {
+     "ratio": 4.27,
+     "dE": 37.4
+    },
+    "tritan": {
+     "ratio": 4.24,
+     "dE": 35.9
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-z-e-r-o-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "locked laser",
+  "team": 1,
+  "reading": {
+   "pixels": 306,
+   "seen": {
+    "normal": {
+     "ratio": 3.01,
+     "dE": 29.1
+    },
+    "protan": {
+     "ratio": 2.67,
+     "dE": 24.5
+    },
+    "deutan": {
+     "ratio": 3.22,
+     "dE": 29.4
+    },
+    "tritan": {
+     "ratio": 2.99,
+     "dE": 30
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-z-e-r-o-locked-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "tracer",
+  "team": 1,
+  "reading": {
+   "pixels": 25,
+   "seen": {
+    "normal": {
+     "ratio": 3.88,
+     "dE": 34.7
+    },
+    "protan": {
+     "ratio": 4,
+     "dE": 35.5
+    },
+    "deutan": {
+     "ratio": 3.81,
+     "dE": 34.5
+    },
+    "tritan": {
+     "ratio": 3.87,
+     "dE": 34.7
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-z-e-r-o-tracer.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "shield",
+  "team": 1,
+  "reading": {
+   "pixels": 346,
+   "seen": {
+    "normal": {
+     "ratio": 1.57,
+     "dE": 11.7
+    },
+    "protan": {
+     "ratio": 1.56,
+     "dE": 11.4
+    },
+    "deutan": {
+     "ratio": 1.57,
+     "dE": 11.6
+    },
+    "tritan": {
+     "ratio": 1.57,
+     "dE": 11.6
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-z-e-r-o-shield.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "cloak",
+  "team": 1,
+  "reading": {
+   "pixels": 4475,
+   "seen": {
+    "normal": {
+     "ratio": 1.22,
+     "dE": 4.9
+    },
+    "protan": {
+     "ratio": 1.22,
+     "dE": 4.9
+    },
+    "deutan": {
+     "ratio": 1.21,
+     "dE": 4.8
+    },
+    "tritan": {
+     "ratio": 1.22,
+     "dE": 4.9
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-z-e-r-o-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "moving cloak",
+  "team": 1,
+  "reading": {
+   "pixels": 4687,
+   "seen": {
+    "normal": {
+     "ratio": 1.43,
+     "dE": 9
+    },
+    "protan": {
+     "ratio": 1.45,
+     "dE": 9
+    },
+    "deutan": {
+     "ratio": 1.42,
+     "dE": 8.8
+    },
+    "tritan": {
+     "ratio": 1.43,
+     "dE": 9
+    }
+   },
+   "picture": "low-avenue-from-the-north-25-z-e-r-o-moving-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 8,
+  "subject": "bullet holes",
+  "team": 1,
+  "reading": {
+   "pixels": 642,
+   "seen": {
+    "normal": {
+     "ratio": 1.06,
+     "dE": 1.8
+    },
+    "protan": {
+     "ratio": 1.05,
+     "dE": 1.6
+    },
+    "deutan": {
+     "ratio": 1.06,
+     "dE": 1.8
+    },
+    "tritan": {
+     "ratio": 1.06,
+     "dE": 1.7
+    }
+   },
+   "picture": "low-avenue-from-the-north-8-z-e-r-o-bullet-holes.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Avenue, from the north",
+  "dist": 15,
+  "subject": "craters",
+  "team": 1,
+  "reading": {
+   "pixels": 54,
+   "seen": {
+    "normal": {
+     "ratio": 1.12,
+     "dE": 2.9
+    },
+    "protan": {
+     "ratio": 1.12,
+     "dE": 3
+    },
+    "deutan": {
+     "ratio": 1.11,
+     "dE": 2.9
+    },
+    "tritan": {
+     "ratio": 1.12,
+     "dE": 2.9
+    }
+   },
+   "picture": "low-avenue-from-the-north-15-z-e-r-o-craters.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "drop ring",
+  "team": 1,
+  "reading": {
+   "pixels": 8689,
+   "seen": {
+    "normal": {
+     "ratio": 1.36,
+     "dE": 10.4
+    },
+    "protan": {
+     "ratio": 1.25,
+     "dE": 6.1
+    },
+    "deutan": {
+     "ratio": 1.43,
+     "dE": 9.5
+    },
+    "tritan": {
+     "ratio": 1.38,
+     "dE": 11.7
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-z-e-r-o-drop-ring.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "laser",
+  "team": 1,
+  "reading": {
+   "pixels": 87,
+   "seen": {
+    "normal": {
+     "ratio": 3.48,
+     "dE": 33.8
+    },
+    "protan": {
+     "ratio": 3.49,
+     "dE": 34.1
+    },
+    "deutan": {
+     "ratio": 3.46,
+     "dE": 33.7
+    },
+    "tritan": {
+     "ratio": 3.43,
+     "dE": 31.7
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-z-e-r-o-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "locked laser",
+  "team": 1,
+  "reading": {
+   "pixels": 228,
+   "seen": {
+    "normal": {
+     "ratio": 2.95,
+     "dE": 29.2
+    },
+    "protan": {
+     "ratio": 2.75,
+     "dE": 26.7
+    },
+    "deutan": {
+     "ratio": 3.06,
+     "dE": 29.9
+    },
+    "tritan": {
+     "ratio": 2.92,
+     "dE": 29.1
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-z-e-r-o-locked-laser.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "tracer",
+  "team": 1,
+  "reading": {
+   "pixels": 25,
+   "seen": {
+    "normal": {
+     "ratio": 3.93,
+     "dE": 34.5
+    },
+    "protan": {
+     "ratio": 4.11,
+     "dE": 35.6
+    },
+    "deutan": {
+     "ratio": 3.83,
+     "dE": 34.1
+    },
+    "tritan": {
+     "ratio": 3.9,
+     "dE": 34.3
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-z-e-r-o-tracer.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "shield",
+  "team": 1,
+  "reading": {
+   "pixels": 536,
+   "seen": {
+    "normal": {
+     "ratio": 1.94,
+     "dE": 16.5
+    },
+    "protan": {
+     "ratio": 1.92,
+     "dE": 16.1
+    },
+    "deutan": {
+     "ratio": 1.95,
+     "dE": 16.5
+    },
+    "tritan": {
+     "ratio": 1.94,
+     "dE": 16.6
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-z-e-r-o-shield.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "cloak",
+  "team": 1,
+  "reading": {
+   "pixels": 5110,
+   "seen": {
+    "normal": {
+     "ratio": 1.17,
+     "dE": 4.4
+    },
+    "protan": {
+     "ratio": 1.17,
+     "dE": 4.1
+    },
+    "deutan": {
+     "ratio": 1.18,
+     "dE": 4.2
+    },
+    "tritan": {
+     "ratio": 1.17,
+     "dE": 4.3
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-z-e-r-o-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "moving cloak",
+  "team": 1,
+  "reading": {
+   "pixels": 5048,
+   "seen": {
+    "normal": {
+     "ratio": 1.31,
+     "dE": 7.4
+    },
+    "protan": {
+     "ratio": 1.3,
+     "dE": 6.9
+    },
+    "deutan": {
+     "ratio": 1.31,
+     "dE": 7.1
+    },
+    "tritan": {
+     "ratio": 1.31,
+     "dE": 7.3
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-25-z-e-r-o-moving-cloak.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 8,
+  "subject": "bullet holes",
+  "team": 1,
+  "reading": {
+   "pixels": 615,
+   "seen": {
+    "normal": {
+     "ratio": 1.06,
+     "dE": 1.5
+    },
+    "protan": {
+     "ratio": 1.06,
+     "dE": 1.4
+    },
+    "deutan": {
+     "ratio": 1.05,
+     "dE": 1.3
+    },
+    "tritan": {
+     "ratio": 1.05,
+     "dE": 1.4
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-8-z-e-r-o-bullet-holes.jpg"
+  }
+ },
+ {
+  "setting": "low",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 15,
+  "subject": "craters",
+  "team": 1,
+  "reading": {
+   "pixels": 401,
+   "seen": {
+    "normal": {
+     "ratio": 1.02,
+     "dE": 0.6
+    },
+    "protan": {
+     "ratio": 1.01,
+     "dE": 0.4
+    },
+    "deutan": {
+     "ratio": 1.02,
+     "dE": 0.5
+    },
+    "tritan": {
+     "ratio": 1.02,
+     "dE": 0.6
+    }
+   },
+   "picture": "low-z-e-r-o-ground-to-the-line-15-z-e-r-o-craters.jpg"
+  }
+ }
+]
