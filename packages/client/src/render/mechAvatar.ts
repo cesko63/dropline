@@ -283,7 +283,8 @@ export class MechAvatar {
     const R = COMBAT.mech.drop.crushRadius;
     const zoneMat = (opacity: number, additive: boolean): THREE.MeshBasicMaterial => {
       const mat = new THREE.MeshBasicMaterial({
-        color: ally ? ALLY_ZONE : ENEMY_ZONE,
+        // Whiter than the side's colour, so it reads by brightness too: red over red neon and a pink sky, to a red-blind eye.
+        color: new THREE.Color(ally ? ALLY_ZONE : ENEMY_ZONE).lerp(WHITE, 0.35),
         transparent: true,
         opacity,
         depthWrite: false,

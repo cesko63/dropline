@@ -214,7 +214,7 @@ export function markAtlas(): THREE.CanvasTexture {
             const hole = t === 0 ? 0.16 : 0.24;
             const rim = r + (n - 0.5) * 0.35;
             a = rim < hole ? 1 : Math.max(0, 0.75 * (1 - smoothstep(hole, 0.85, rim)) * (0.5 + n));
-            shade = rim < hole ? 0.04 : 0.25 + 0.75 * smoothstep(0.45, 0.7, n);
+            shade = rim < hole ? 0.04 : 0.45 + 0.55 * smoothstep(0.35, 0.7, n);
           } else if (t === 1) {
             const ang = Math.atan2(v, u);
             let streak = 0;
