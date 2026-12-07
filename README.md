@@ -546,7 +546,7 @@ line at a range the shot is left out: 86, 91 and 86 of 160 were measured.
   landing beam, start-up lights); with Reduce motion signs hold steady and screens
   move at a fifth of their speed.
 
-Not done yet: a match played to check it all by eye.
+A match online on Spire Nine, played on the PC that will run it, looked fine.
 
 ## Settings
 
@@ -1178,6 +1178,6 @@ packages/
    5. Pilots, mechs and effects in that light (done)
    6. Speed (done but for the check on a weaker computer; Low's card time is over
       its limit, and two card stalls at a first wound and a first death remain)
-   7. Fair and readable (done but for playing a match)
+   7. Fair and readable (done)
    8. Switch over (done but for a match online on Spire Nine and your go-ahead)
 7. Deployment

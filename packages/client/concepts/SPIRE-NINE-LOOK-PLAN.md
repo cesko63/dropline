@@ -266,7 +266,8 @@ landing zone are whiter than their side's colour for red-blind eyes (zone 3 → 
 a cloak stays faint as meant (2.5 to 9). Bullet holes and craters have light chips
 round a dark hole: craters read at 8 m, holes only up close; further off, the sparks.
 HUD lines are 4.6:1 or more over white. Nothing flashes over three times a second, and
-Reduce motion holds signs and slows screens. Left: a match played.
+Reduce motion holds signs and slows screens. A match played online on Spire Nine
+looked fine.
 
 ### 8. Switch over (small)
 
@@ -290,8 +291,7 @@ build, 24 bot matches and every test pass but one: the check that the bake is of
 map as it is now gives other prints on this cloud machine than on the PC that baked,
 already at the commit that baked, so it is the machine, not the map; it is to be run
 on that PC. Online with two tabs through the lag simulator joined and played on the test
-map; on Spire Nine the cloud machine draws in software too slowly to greet the server
-in time, so that run is left for a real PC. The concept page stays as a dev page (it is
+map here, and on Spire Nine on a real PC. The concept page stays as a dev page (it is
 not in the build).
 
 ## Order and size
