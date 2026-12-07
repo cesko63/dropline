@@ -159,10 +159,10 @@ export class FirstPersonArm {
     /** Detail level of the housing and barrel: 0 close up, 1 on a slow computer. */
     level: number,
   ) {
-    this.shop = new Shop('arm', side, level, false);
+    this.shop = new Shop('arm', side, level, false, true);
     this.casings = new Casings(side, 24, level, false);
     this.casings.puff = (p, vx, vy, vz, s0, s1, life, alpha) => this.fx.puff(p, vx, vy, vz, s0, s1, life, alpha);
-    this.gun = new ArmGun(side, level, false);
+    this.gun = new ArmGun(side, level, false, true);
     this.gun.root.position.set(0, BARREL_Y, GUN_Z);
     this.root.add(this.gun.root);
     this.gun.muzzle.add(this.flash.root);
