@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { MapData, MapEnv } from '@dropline/shared';
 import type { Look } from '../look';
 import type { QualityPreset } from '../quality';
@@ -15,6 +15,8 @@ export interface World {
   /** Brightens the finished picture, on top of the look's own exposure. */
   readonly exposure: number;
   setQuality(q: QualityPreset): void;
+  /** Reduce motion: flickering signs hold steady and screens move slowly. */
+  calm(on: boolean): void;
   /** Put one of the game's own materials (pilots, mechs, the arm, effects) in the world's light, before it is first drawn. `near` is the first-person scene. */
   adopt(m: THREE.Material, near: boolean): void;
   /** The surface drawn at or near a point of a solid one, and which way it faces; null where nothing is drawn. */
@@ -29,6 +31,17 @@ export interface World {
   fog(camera: THREE.PerspectiveCamera, depth: THREE.Texture, width: number, height: number): THREE.Texture | null;
   /** The fog and contact shade that see-through things take too (null: no contact shade). */
   seeThrough(shade: THREE.Texture | null, amount: number): void;
+}
+
+/**
+ * Pilots, mechs and what they carry take this power of a world's fog (of what gets
+ * through it, with its glow in step): the map dims, not the enemy.
+ */
+export const MOVER_AIR = 0.3;
+
+/** What takes `MOVER_AIR`: the game's own solid things (the map's have shaders of their own), but not marks on the map or the first-person arm. */
+export function moves(m: THREE.Material, near: boolean): boolean {
+  return !near && !m.transparent && !(m instanceof THREE.ShaderMaterial) && m.userData.mark !== true;
 }
 
 /** The world for a map in a look, loaded only when there is one. */

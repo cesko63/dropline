@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PARTICLE } from '../../fx/particles';
+import { MOVER_AIR, moves } from '../world';
 import { AIR_PLAIN, G, LIGHT, LIGHT_UNIFORMS, NOISE } from './glsl';
 
 /**
@@ -45,17 +46,20 @@ const PUFF = /* glsl */ `
 
 const FOG = 'gl_FragColor.rgb = airOwn( gl_FragColor.rgb, vAirP );';
 const FOG_ADD = 'gl_FragColor.rgb = airOwnAdd( gl_FragColor.rgb, vAirP );';
+/** On Low, as the pipeline does when it draws in layers: what moves takes less of the air. */
+const FOG_MOVER = /* glsl */ `if ( uAirMode > .5 ) { vec4 litA = airPlain( vAirP ); float litT = pow( litA.a, ${MOVER_AIR.toFixed(3)} );
+  gl_FragColor.rgb = gl_FragColor.rgb * litT + litA.rgb * ( 1. - litT ) / max( 1. - litA.a, 1e-4 ); }`;
 
 type Patch = (s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) => void;
 
 const NONE = /#include <(lights_pars_begin|lights_physical_pars_fragment|lights_physical_fragment|lights_fragment_maps|lights_fragment_end|shadowmap_pars_fragment|shadowmap_pars_vertex|shadowmap_vertex|fog_pars_vertex|fog_pars_fragment)>/g;
 
 /** `near`: the first-person scene, which has the eye's own lamps, no fog, and no shadow of moving things. */
-function patch(kind: 'standard' | 'mark' | 'flat' | 'puff', add: boolean, fog: boolean, near: boolean): Patch {
+function patch(kind: 'standard' | 'mark' | 'flat' | 'puff', add: boolean, fog: boolean, near: boolean, mover: boolean): Patch {
   return (s) => {
     Object.assign(s.uniforms, G as unknown as Record<string, THREE.IUniform>);
     if (near) Object.assign(s.uniforms, { uLampP: G.uNearP, uLampC: G.uNearC, uLampN: G.uNearN, uMoveOn: { value: 0 } });
-    const air = near || !fog ? '' : add ? FOG_ADD : FOG;
+    const air = near || !fog ? '' : add ? FOG_ADD : mover ? FOG_MOVER : FOG;
     const lit = `${PLACE}${LIT}`, plain = `${PLACE}${AIR_PLAIN}`;
     let v = s.vertexShader, f = s.fragmentShader;
     if (kind === 'puff') {
@@ -85,9 +89,10 @@ export function adopt(m: THREE.Material, near: boolean): void {
   const fog = (m as THREE.MeshBasicMaterial).fog !== false;
   const kind = std ? 'standard' : puff ? 'puff' : m.userData.mark === true ? 'mark' : 'flat';
   if (kind === 'flat' && (near || !fog)) return;
-  const key = `${kind} ${add} ${fog} ${near}`;
+  const mover = moves(m, near);
+  const key = `${kind} ${add} ${fog} ${near} ${mover}`;
   let p = patches.get(key);
-  if (!p) patches.set(key, (p = patch(kind, add, fog, near)));
+  if (!p) patches.set(key, (p = patch(kind, add, fog, near, mover)));
   m.onBeforeCompile = p;
   m.customProgramCacheKey = () => `spire-nine ${key}`;
   m.needsUpdate = true;

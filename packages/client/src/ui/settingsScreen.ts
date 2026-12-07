@@ -223,7 +223,7 @@ export class SettingsScreen {
         this.toggle('muted', 'Sound off'),
         this.section('Comfort'),
         this.slider('shake', 'Screen shake', 'Blasts, landings and mech footfalls.'),
-        this.toggle('reduceMotion', 'Reduce motion', 'No widening of the view at speed or on a kill, no lean into strafes.'),
+        this.toggle('reduceMotion', 'Reduce motion', 'No widening of the view at speed or on a kill, no lean into strafes, no flickering signs.'),
       );
     }
     this.body.replaceChildren(...rows);

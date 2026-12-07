@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { patchShaders, setShine, type Look } from './look';
 import type { QualityPreset } from './quality';
-import type { World } from './world/world';
+import { MOVER_AIR, moves, type World } from './world/world';
 
 /**
  * From the world to the screen in high range. The order:
@@ -26,6 +26,8 @@ import type { World } from './world/world';
 const SEE_THROUGH = 1;
 /** What has `userData.unseen`, with all in it: no picture, only the shadow (the player's own body in first person). */
 const UNSEEN = 2;
+/** Stencil value where something that moves (`moves`) is drawn. */
+const MOVER = 1;
 const MIPS = 7;
 /** Seconds the eye takes to adapt most of the way. */
 const ADAPT = 0.9;
@@ -117,8 +119,10 @@ export class Pipeline {
     renderer.toneMapping = THREE.NoToneMapping;
     const half = { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false } as const;
     const light = { ...half, ...lightFormat(renderer) };
-    this.hdr = new THREE.WebGLRenderTarget(4, 4, { ...lightFormat(renderer), samples: 4 });
-    this.hdr.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+    // The stencil marks what moves, so that it takes less of a world's fog.
+    this.hdr = new THREE.WebGLRenderTarget(4, 4, { ...lightFormat(renderer), samples: 4, stencilBuffer: true });
+    this.hdr.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedInt248Type);
+    this.hdr.depthTexture.format = THREE.DepthStencilFormat;
     this.ao = new THREE.WebGLRenderTarget(4, 4, { ...half, type: THREE.UnsignedByteType });
     this.aoB = this.ao.clone();
     this.ldr = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.UnsignedByteType });
@@ -170,16 +174,20 @@ export class Pipeline {
       }`,
       { tDepth: cam.tDepth, tAo: { value: this.ao.texture }, tHdr: { value: this.hdr.texture }, uAo: { value: 0 }, uFogDensity: { value: 0 }, uFog: { value: new THREE.Color() }, uNearFar: { value: new THREE.Vector2(0.05, 1200) } },
     );
-    // The same from a world's own fog, which is in front of the sky too.
+    // The same from a world's own fog, which is in front of the sky too. What moves takes
+    // the `uThin` power of it.
     this.mAirLit = pass(
-      `uniform highp sampler2D tDepth; uniform sampler2D tAo,tHdr,tFog; uniform float uAo; varying vec2 vUv;
+      `uniform highp sampler2D tDepth; uniform sampler2D tAo,tHdr,tFog; uniform float uAo,uThin; varying vec2 vUv;
       void main(){
         float sh=1.; vec4 f=texture2D(tFog,vUv);
+        if(uThin<1.){ float t=pow(f.a,uThin); f.rgb*=(1.-t)/max(1.-f.a,1e-4); f.a=t; }
         if(uAo>0.&&texture2D(tDepth,vUv).x<1.){ float l=dot(texture2D(tHdr,vUv).rgb,vec3(.3,.6,.1)); sh=mix(1.,texture2D(tAo,vUv).r,uAo*smoothstep(3.,.6,l)); }
         gl_FragColor=vec4(f.rgb,f.a*sh);
       }`,
-      { tDepth: cam.tDepth, tAo: { value: this.ao.texture }, tHdr: { value: this.hdr.texture }, tFog: { value: null }, uAo: { value: 0 } },
+      { tDepth: cam.tDepth, tAo: { value: this.ao.texture }, tHdr: { value: this.hdr.texture }, tFog: { value: null }, uAo: { value: 0 }, uThin: { value: 1 } },
     );
+    this.mAirLit.stencilWrite = true;
+    this.mAirLit.stencilRef = MOVER;
     for (const m of [this.mAir, this.mAirLit]) {
       m.transparent = true;
       m.blending = THREE.CustomBlending;
@@ -320,6 +328,12 @@ export class Pipeline {
     this.known.add(m);
     setShine(m, this.look.gains, near);
     this.world?.adopt(m, near);
+    if (moves(m, near)) {
+      m.stencilWrite = true;
+      m.stencilRef = MOVER;
+      m.stencilFunc = THREE.AlwaysStencilFunc;
+      m.stencilZPass = THREE.ReplaceStencilOp;
+    }
     // See-through and two-sided, three.js draws the back faces and then the front ones:
     // two draws and two shaders. Where the order cannot show, one pass draws the same:
     // light that adds up, or one even colour (no picture, no vertex colours, no shader
@@ -464,6 +478,12 @@ export class Pipeline {
         const u = this.mAirLit.uniforms;
         u.uAo.value = ao ? 0.85 : 0;
         u.tFog.value = t;
+        // The map, then what moves.
+        u.uThin.value = 1;
+        this.mAirLit.stencilFunc = THREE.NotEqualStencilFunc;
+        this.run(this.mAirLit, this.hdr);
+        u.uThin.value = MOVER_AIR;
+        this.mAirLit.stencilFunc = THREE.EqualStencilFunc;
         this.run(this.mAirLit, this.hdr);
         this.world.seeThrough(ao ? this.ao.texture : null, 0.85);
         return;

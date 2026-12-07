@@ -285,6 +285,10 @@ export class SpireNine implements World {
     G.uTexC.value = plain((p) => [p[4], p[5], 0, 255]);
   }
 
+  calm(on: boolean): void {
+    G.uCalm.value = on ? 1 : 0;
+  }
+
   setQuality(q: QualityPreset): void {
     this.mirrors = q.samples >= 4;
     this.fogSteps = q.samples >= 4 ? 30 : 15;

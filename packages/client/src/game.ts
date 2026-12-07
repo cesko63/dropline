@@ -409,6 +409,7 @@ export class Game {
     this.input.setSettings(s);
     this.rig.baseFov = verticalFov(s.fov);
     this.rig.calm = s.reduceMotion;
+    this.place?.calm(s.reduceMotion);
     this.shakeScale = s.shake;
     this.sfx.setVolume(s.volume, s.muted);
     this.sfx.music.setVolume(s.musicVolume);
@@ -570,7 +571,8 @@ export class Game {
     const loop = (now: number): void => {
       // A frame that throws stops the loop instead of failing every frame after it.
       if (!this.manual && !this.crashed) {
-        const real = (now - this.lastTime) / 1000;
+        // The first frame's time can be from before `start` was called, when setting up held the page: never a step back.
+        const real = Math.max(0, (now - this.lastTime) / 1000);
         try {
           const t = performance.now();
           this.frame(Math.min(MAX_FRAME, real));

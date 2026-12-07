@@ -77,7 +77,7 @@ function stutter(online: number, at: number, t: number): number {
   if (online <= at) return 0;
   const u = (online - at) / 0.15;
   if (u >= 1) return 1;
-  return Math.sin(t * 53 + at * 17) > 0.4 - u ? 0.5 + u * 0.5 : 0.1;
+  return Math.sin(t * 17 + at * 17) > 0.4 - u ? 0.5 + u * 0.5 : 0.1;
 }
 
 /** The camera feed's lines in the side's light, drawn once per side. */

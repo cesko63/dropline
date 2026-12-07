@@ -73,6 +73,10 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-variant-numeric: tabular-nums;
+  /* A dark outline under the letters, and a soft shadow: readable over a white sign or the bright sky. */
+  --dim: rgba(241, 243, 241, 0.72);
+  -webkit-text-stroke: 2.5px rgba(0, 0, 0, 0.9);
+  paint-order: stroke fill;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
 }
 

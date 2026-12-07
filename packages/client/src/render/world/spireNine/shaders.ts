@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LAYERS } from './textures';
 import { material } from './material';
-import { AIR, LIGHT, LIGHT_UNIFORMS, NOISE, SKY, uniforms } from './glsl';
+import { AIR, FLICK, LIGHT, LIGHT_UNIFORMS, NOISE, SKY, uniforms } from './glsl';
 
 /** The map's materials. They light themselves from the baked light, the sun's fixed shadow and the sky; the scene's own lights do not reach them yet. */
 
@@ -147,9 +147,8 @@ export function glowMaterial(): THREE.ShaderMaterial {
     uniforms: uniforms(),
     vertexShader: /* glsl */ `attribute vec4 aGlow; varying vec3 vP; varying vec4 vG; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vG=aGlow; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uClip; varying vec3 vP; varying vec4 vG; ${NOISE} ${AIR}
-      void main(){ if(vP.y<uClip) discard; float f=1.; if(vG.a>0.){ float t=uTime*(2.+vG.a*3.)+vG.a*40.; f=.75+.25*step(.12,vn2(vec2(t*2.,vG.a*9.)))*(.8+.2*sin(t*9.)); if(vG.a>.8) f*=step(.18,vn2(vec2(uTime*5.,vG.a*31.))); }
-        gl_FragColor=vec4(airSolid(vG.rgb*f,vP),1.); }`,
+      uniform float uTime; uniform float uClip; varying vec3 vP; varying vec4 vG; ${NOISE} ${FLICK} ${AIR}
+      void main(){ if(vP.y<uClip) discard; gl_FragColor=vec4(airSolid(vG.rgb*flick(vG.a),vP),1.); }`,
   });
 }
 
@@ -221,9 +220,9 @@ export function signMaterial(kind: 'decal' | 'neon'): THREE.ShaderMaterial {
     vertexShader: /* glsl */ `attribute vec4 aSign; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vS; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; vS=aSign; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: kind === 'neon'
       ? /* glsl */ `
-        uniform sampler2D uAtlas; uniform float uTime; uniform float uClip; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vS; ${NOISE} ${AIR}
-        void main(){ if(vP.y<uClip) discard; vec4 t=texture2D(uAtlas,vUv); float s=vS.w; float f=1.; if(s>0.) f=.82+.18*sin(uTime*37.+s*50.)*step(.6,vn2(vec2(uTime*1.7,s*20.))); if(s>.7) f*=mix(.15,1.,step(.22,vn2(vec2(uTime*6.,s*9.))));
-          vec3 c=t.rgb*t.rgb*vS.rgb*f; if(t.a<.02) discard; gl_FragColor=vec4(airOver(c,vP),t.a); }`
+        uniform sampler2D uAtlas; uniform float uTime; uniform float uClip; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vS; ${NOISE} ${FLICK} ${AIR}
+        void main(){ if(vP.y<uClip) discard; vec4 t=texture2D(uAtlas,vUv);
+          vec3 c=t.rgb*t.rgb*vS.rgb*flick(vS.w); if(t.a<.02) discard; gl_FragColor=vec4(airOver(c,vP),t.a); }`
       : /* glsl */ `
         ${LIGHT_UNIFORMS}
         uniform sampler2D uAtlas; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vS;
@@ -245,11 +244,12 @@ export function holoMaterial(): THREE.ShaderMaterial {
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `attribute vec4 aHolo; attribute vec2 aDim; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vH; flat varying vec2 vD; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); vUv=uv; vH=aHolo; vD=aDim; gl_Position=projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uClip; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vH; flat varying vec2 vD; ${NOISE} ${AIR}
+      uniform float uTime; uniform float uClip; uniform float uCalm; varying vec3 vP; varying vec3 vN; varying vec2 vUv; flat varying vec4 vH; flat varying vec2 vD; ${NOISE} ${AIR}
       void main(){
         if(vP.y<uClip) discard;
-        float kind=floor(vH.w), seed=fract(vH.w); vec2 u=vUv; vec2 p=(u-.5)*vD/min(vD.x,vD.y); float t=uTime+seed*50.;
-        float gl=step(.93,vn2(vec2(t*3.,seed*9.))); u.x+=gl*(vn2(vec2(floor(u.y*24.),t*20.))-.5)*.08;
+        // Reduce motion: a fifth of the speed and no glitches.
+        float kind=floor(vH.w), seed=fract(vH.w); vec2 u=vUv; vec2 p=(u-.5)*vD/min(vD.x,vD.y); float t=uTime*(1.-.8*uCalm)+seed*50.;
+        float gl=step(.93,vn2(vec2(t*3.,seed*9.)))*(1.-uCalm); u.x+=gl*(vn2(vec2(floor(u.y*24.),t*20.))-.5)*.08;
         float v=0.; vec3 c2=vH.rgb.brg;
         if(kind<.5){ float r=length(p); float a=atan(p.y,p.x); v=smoothstep(.03,.0,abs(r-.36))+smoothstep(.018,.0,abs(r-.30))*step(.35,fract(a*3.+t*.3))+smoothstep(.02,.0,abs(r-.24))*step(.6,fract(a*1.6-t*.5)); v+=.25*smoothstep(.36,.0,r)*(.6+.4*sin(r*40.-t*3.)); }
         else if(kind<1.5){ float w=0.; for(int i=0;i<5;i++){ float f=float(i); w+=smoothstep(.05,.0,abs(p.y+.12*sin(p.x*(2.+f)+t*(.6+f*.2)+f)+.08*f-.16)); } v=w*.8+.12; }

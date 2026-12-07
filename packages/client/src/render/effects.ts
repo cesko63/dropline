@@ -32,8 +32,8 @@ const GLOW = 3;
 
 /** The marks a surface can take, with how many of each the world keeps (the oldest goes first). */
 const MARKS = {
-  bullet: { tile: 0, count: 120, color: '#0b0c0e', opacity: 0.85 },
-  crater: { tile: 2, count: 48, color: '#0c0c0d', opacity: 0.9 },
+  bullet: { tile: 0, count: 120, color: '#a29c94', opacity: 0.9 },
+  crater: { tile: 2, count: 48, color: '#a29c94', opacity: 0.95 },
   scorch: { tile: 1, count: 24, color: '#0d0b0a', opacity: 0.92 },
   scuff: { tile: 3, count: 32, color: '#2e2a26', opacity: 0.55 },
 } as const;
@@ -213,7 +213,7 @@ export class Effects {
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + (M.tile % 2)) * 0.5, (uv.getY(i) + 1 - Math.floor(M.tile / 2)) * 0.5);
       const mat = new THREE.MeshBasicMaterial({
         color: M.color,
-        alphaMap: atlas,
+        map: atlas,
         transparent: true,
         opacity: M.opacity,
         depthWrite: false,

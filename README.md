@@ -81,6 +81,7 @@ seats with bots.
 | `pnpm fit:spire-nine` | List where Spire Nine looks solid and is not, or is solid and does not look it (`pnpm fit:spire-nine 3000000` casts three million rays; a test casts 400,000) |
 | `pnpm sight:spire-nine` | Rebuild the new look's table of what can be seen from where (about 5 minutes; a test says when) |
 | `pnpm bake:spire-nine` | Make the new look's light, surfaces and signs again (`assets/baked/spire-nine`, under a minute; a test says when). Opens an installed Chrome or Edge without a window, on a PC with a graphics card; `BROWSER=` picks another, `light`, `surfaces` or `signs` makes that part only |
+| `pnpm read:spire-nine` | Measure how well pilots and mechs stand out in the new look: each side at 10 to 75 m from fixed spots, on each setting, as everyone and each colour-blind eye sees it (`effects` measures lasers, shields, cloaks and marks instead, `hud` the HUD's words over white). Opens Chrome like `bake:spire-nine`; in software it takes hours |
 | `pnpm audio` | Rebuild `assets/audio`, `assets/music` and `AUDIO.md` from the CC0 recordings and music listed in `tools/audio/sounds.json` (needs ffmpeg) |
 
 Address options: `?map=gym` loads the test map (online, the server's map wins:
@@ -530,7 +531,8 @@ Changes apply at once and are saved in the browser.
   shadows, 1×) and auto resolution (on by default: see Performance).
 - **Sound & comfort:** volume, music volume, sound off, screen shake strength, and reduce
   motion (no widening of the view at speed or on a kill, no lean into strafes,
-  half the wallrun tilt).
+  half the wallrun tilt; in Spire Nine's new look, signs that hold steady and screens
+  that move slowly).
 
 The settings are one versioned object with one migration function per version.
 Every field is checked on load. If the stored copy is broken, the last good copy
