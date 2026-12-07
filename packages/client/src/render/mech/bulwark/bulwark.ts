@@ -34,6 +34,7 @@ import {
   zeroPal,
   type Layout,
   type MechModel,
+  type Thruster,
   type MF,
   type Pal,
 } from './kit';
@@ -382,7 +383,7 @@ function shoulders(f: MF, Lo: Layout, P: Pal, tile: Surface): void {
 }
 
 /** Each frame's own kit: the Halberd's armoured pod and boosters, the Bastion's cowled exhausts, the Lynx's jump packs. */
-function signature(f: MF, Lo: Layout, P: Pal): { at: V3; down: boolean; tilt?: number }[] {
+function signature(f: MF, Lo: Layout, P: Pal): Thruster[] {
   const { F, top, back } = Lo;
   const w = Lo.w - 0.3;
   if (F.id === 'halberd') {
@@ -390,7 +391,7 @@ function signature(f: MF, Lo: Layout, P: Pal): { at: V3; down: boolean; tilt?: n
     // Armour cheeks on the pod.
     for (const s of [-1, 1]) f.add('pod', plate(1.2, 0.7, 0.06, 0.1), P.paint2, [s * 0.52, 0.3, 0.02], { rot: [0, HALF_PI, 0] });
     // Dash boosters on the upper back over the radiator cage, nozzles tipped down under armoured hoods.
-    const out: { at: V3; down: boolean; tilt: number }[] = [];
+    const out: Thruster[] = [];
     const y = 1.58;
     for (const s of [-1, 1]) {
       const x = s * 0.55;
@@ -399,7 +400,7 @@ function signature(f: MF, Lo: Layout, P: Pal): { at: V3; down: boolean; tilt?: n
         .sym('torso', rbox(0.06, 0.4, 0.42, 0.02), P.paint, [x + 0.3 * s, y, back + 0.4]);
       for (const dx of [-0.13, 0.13]) {
         f.add('torso', nozzle(0.1, 0.24), P.dark, [x + dx, y - 0.04, back + 0.42], { rot: [-HALF_PI + 0.65, 0, 0] });
-        out.push({ at: [x + dx, y - 0.12, back + 0.56], down: false, tilt: 0.65 });
+        out.push({ at: [x + dx, y - 0.12, back + 0.56], r: 0.1, down: false, tilt: 0.65 });
       }
     }
     return out;
@@ -418,7 +419,7 @@ function signature(f: MF, Lo: Layout, P: Pal): { at: V3; down: boolean; tilt?: n
   f.add('torso', rbox(0.12, 0.7, 0.12, 0.02), P.frame, [0.3, top + 0.35, 0.45])
     .add('torso', rbox(0.24, 0.16, 0.22, 0.03), P.paint2, [0.3, top + 0.74, 0.45]);
   f.glow('torso', rbox(0.14, 0.06, 0.02, 0.005), P.lens, [0.3, top + 0.74, 0.335]);
-  const out: { at: V3; down: boolean }[] = [];
+  const out: Thruster[] = [];
   for (const t of Lo.thrusters) {
     const [x, y, z] = t.at;
     f.add('torso', rbox(0.42, 1.25, 0.56, 0.05), P.paint2, [x, y + 1.05, z])
@@ -426,7 +427,7 @@ function signature(f: MF, Lo: Layout, P: Pal): { at: V3; down: boolean; tilt?: n
       .add('torso', nozzle(0.16, 0.3), P.dark, [x, y + 0.3, z]);
     for (const dz of [-0.26, 0.26]) f.add('torso', rbox(0.46, 0.34, 0.04, 0.01), P.paint, [x, y + 0.36, z + dz]);
     f.decal('torso', P.open ? MARK.hazard : MARK.hazardRed, 0.4, 0.08, [x, y + 0.82, z + 0.285], { rot: [0, Math.PI, 0] });
-    out.push({ at: [x, y + 0.14, z], down: true });
+    out.push({ at: [x, y + 0.14, z], r: t.r, down: true });
   }
   return out;
 }

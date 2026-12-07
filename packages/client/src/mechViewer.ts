@@ -37,7 +37,7 @@ interface Stand {
   walked: number;
 }
 
-const opts = { state: 'stand' as State, team: 0, fire: false, hits: false, spin: false, look: 0, night: false, boxes: false, slow: false, inside: -1 };
+const opts = { state: 'stand' as State, heading: 0, team: 0, fire: false, hits: false, spin: false, look: 0, night: false, boxes: false, slow: false, inside: -1 };
 
 /** The capsule and vent sphere the simulation hits (shared/sim/mech.ts, rayMech). */
 function hitbox(id: string): THREE.Group {
@@ -107,6 +107,11 @@ teamSelect.addEventListener('change', () => {
   opts.team = Number(teamSelect.value);
   build();
 });
+// Which way walk and run go, off the way the hull faces: 0 ahead, + to the right.
+const headingSelect = document.createElement('select');
+const HEADINGS: [string, number][] = [['ahead', 0], ['ahead right', 0.125], ['right', 0.25], ['back right', 0.375], ['back', 0.5], ['back left', -0.375], ['left', -0.25], ['ahead left', -0.125], ['circle', NaN]];
+for (const [label, turns] of HEADINGS) headingSelect.add(new Option(`walk ${label}`, String(turns)));
+headingSelect.addEventListener('change', () => (opts.heading = Number(headingSelect.value)));
 const lookLabel = document.createElement('label');
 lookLabel.textContent = 'look';
 const look = document.createElement('input');
@@ -121,7 +126,7 @@ const insideSelect = document.createElement('select');
 insideSelect.add(new Option('outside', '-1'));
 for (const [i, id] of FRAME_IDS.entries()) insideSelect.add(new Option(`${FRAMES[id].name} cockpit`, String(i)));
 insideSelect.addEventListener('change', () => (opts.inside = Number(insideSelect.value)));
-panel.append(teamSelect, lookLabel, insideSelect);
+panel.append(teamSelect, headingSelect, lookLabel, insideSelect);
 
 function refresh(): void {
   for (const b of panel.querySelectorAll('button')) {
@@ -178,8 +183,11 @@ function drive(s: Stand, dt: number): void {
     }
   }
   const speed = st === 'walk' ? F.move.walkSpeed : st === 'run' ? F.move.sprintSpeed : 0;
-  k.vel.x = 0;
-  k.vel.z = -speed;
+  // 'circle' turns the way it walks all the way round every eight seconds.
+  // Turns of a circle, so ahead is -Z turned by the yaw and right is +X.
+  const heading = (Number.isNaN(opts.heading) ? clock / 8 : opts.heading) * Math.PI * 2 - k.yaw;
+  k.vel.x = Math.sin(heading) * speed;
+  k.vel.z = -Math.cos(heading) * speed;
   k.grounded = true;
   k.pos.y = 0;
   if (speed > 0) {
