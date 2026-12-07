@@ -24,6 +24,9 @@ export const BAKED = table as unknown as BakedTable;
 
 const URLS: Record<keyof Files, string> = { light: lightUrl, surfaces: surfacesUrl, signs: signsUrl };
 
+/** The parts that could not be had this visit: the menu says so. */
+export const unloaded = new Set<keyof Files>();
+
 /** `?bake=off` (or a part of it: `light`, `surfaces`, `signs`) leaves it out, for checking that the map does without. */
 export async function load<K extends keyof Files>(part: K): Promise<Files[K] | null> {
   try {
@@ -33,6 +36,7 @@ export async function load<K extends keyof Files>(part: K): Promise<Files[K] | n
     return (await beside(part, url)) ?? (await READ[part](url))[0];
   } catch (e) {
     console.warn(`Spire Nine's baked ${part} could not be loaded; the map does without.`, e);
+    unloaded.add(part);
     return null;
   }
 }

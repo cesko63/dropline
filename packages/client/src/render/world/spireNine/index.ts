@@ -7,7 +7,7 @@ import { lightFormat } from '../../pipeline';
 import type { Memory, QualityPreset } from '../../quality';
 import type { World } from '../world';
 import { Air } from './air';
-import { BAKED, load } from './baked';
+import { BAKED, load, unloaded } from './baked';
 import { Batch } from './batch';
 import { MIRROR_LEVEL } from './blocks';
 import { G, LAMPS, SUN_DIR } from './glsl';
@@ -284,6 +284,8 @@ export class SpireNine implements World {
     G.uTexB.value = plain(() => [128, 128, 0, 255]);
     G.uTexC.value = plain((p) => [p[4], p[5], 0, 255]);
   }
+
+  readonly missing: ReadonlySet<string> = unloaded;
 
   calm(on: boolean): void {
     G.uCalm.value = on ? 1 : 0;

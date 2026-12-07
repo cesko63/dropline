@@ -33,7 +33,7 @@ const say = (r: any): void => {
 const chrome = await openChrome(1920, 1080);
 try {
   const { evaluate } = chrome;
-  const open = (): Promise<void> => chrome.open(`?map=spire-nine&look=new&seed=7&meter=1`);
+  const open = (): Promise<void> => chrome.open(`?map=spire-nine&seed=7&meter=1`);
   console.log(`Spire Nine, ${seconds} s of a bot match per setting, 1920 x 1080`);
   for (const s of settings) {
     // Each setting from a fresh page, as a player who picked it would load it.

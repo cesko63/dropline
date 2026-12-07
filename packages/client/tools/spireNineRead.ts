@@ -50,7 +50,7 @@ async function readHud(): Promise<never> {
   try {
     const { evaluate } = chrome;
     const page = "import('/tools/hudPage.ts')";
-    await chrome.open('?map=spire-nine&look=new&seed=7');
+    await chrome.open('?map=spire-nine&seed=7');
     await evaluate(`${page}.then((m) => m.prepare('#ffffff'))`);
     await evaluate(`${page}.then((m) => m.letters(true))`);
     const withLetters = await chrome.capture();
@@ -100,9 +100,9 @@ const chrome = await openChrome(1920, 1080);
 try {
   const { evaluate } = chrome;
   for (const setting of settings.length ? settings : SETTINGS) {
-    await chrome.open('?map=spire-nine&look=new&seed=7');
+    await chrome.open('?map=spire-nine&seed=7');
     await evaluate(`window.dropline.settings.set({ graphics: '${setting}', autoResolution: false }), 1`);
-    await chrome.open('?map=spire-nine&look=new&seed=7');
+    await chrome.open('?map=spire-nine&seed=7');
     for (const team of [0, 1]) {
       await evaluate(`import('/tools/readPage.ts').then((m) => m.begin(${team}))`);
       for (const { spot, dist, subject } of jobs) {

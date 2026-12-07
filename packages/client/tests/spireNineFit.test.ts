@@ -57,8 +57,4 @@ describe('surfaces', () => {
   it('sounds like metal on what is metal, on both sides', () => {
     for (const t of ['s', 'n']) for (const id of ['carriage', 'generator', 'newsstand', 'l3-cabin1', 'c1', 'bus', 'hut-w-0']) expect(metal(`${t}-${id}`), `${t}-${id}`).toBe(true);
   });
-  it('gives every box a surface the old look can draw', async () => {
-    const { STYLES } = await import('../src/render/mapMesh');
-    for (const b of map.boxes) if (b.mat !== 'clip') expect(Object.keys(STYLES), b.id).toContain(b.mat);
-  });
 });

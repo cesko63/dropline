@@ -280,6 +280,20 @@ Reduce motion holds signs and slows screens. Left: a match played.
 
 *Done when:* all of that passes and you say it ships.
 
+*Done, in part:* Spire Nine is always drawn in the new look; the old one is gone from
+`mapMesh.ts`, which now draws only the test map's grid. Error cards, each tried on
+purpose in a browser: a card that cannot draw in high range (`?fail=graphics`) gets
+"This graphics card cannot draw Spire Nine" with the test map to play instead; a lost
+picture (`?fail=lost`, on both maps) gets the reload card; light, surfaces or signs that
+did not download (`?bake=`) leave the map plainer and the menu says which. Type check,
+build, 24 bot matches and every test pass but one: the check that the bake is of the
+map as it is now gives other prints on this cloud machine than on the PC that baked,
+already at the commit that baked, so it is the machine, not the map; it is to be run
+on that PC. Online with two tabs through the lag simulator joined and played on the test
+map; on Spire Nine the cloud machine draws in software too slowly to greet the server
+in time, so that run is left for a real PC. The concept page stays as a dev page (it is
+not in the build).
+
 ## Order and size
 
 ```

@@ -2,7 +2,7 @@ import { CollisionWorld, FRAMES, NET, mapById } from '@dropline/shared';
 import { Game } from './game';
 import { readLayout } from './input/bindings';
 import { Connection, type CloseReason } from './net/connection';
-import { lookFrom } from './render/look';
+import { LOOKS, lookFrom } from './render/look';
 import { highRangeWorks } from './render/pipeline';
 import { QUALITY } from './render/quality';
 import { createRenderer } from './render/scene';
@@ -50,6 +50,21 @@ function failedToStart(err: unknown): void {
   });
 }
 
+/** Spire Nine draws in high range, which this card or browser cannot: say so, and offer the test map, which draws without. */
+function cannotDraw(): void {
+  note('no high-range drawing');
+  showCard({
+    tag: 'Graphics',
+    title: 'This graphics card cannot draw Spire Nine',
+    text: 'Spire Nine needs a graphics card that can draw in high range, and this one (or its driver, or this browser) cannot. Update the graphics driver, or try Chrome, Edge or Firefox. The test map still plays here.',
+    actions: [
+      { label: 'Play the test map', run: () => (location.search = '?map=gym') },
+      { label: 'Try again', quiet: true, run: () => location.reload() },
+    ],
+    details: report('no high-range drawing (EXT_color_buffer_float or EXT_color_buffer_half_float)'),
+  });
+}
+
 /** Errors that escape everything: before the game exists they mean it failed to start. */
 let escaped: (err: unknown) => void = failedToStart;
 
@@ -81,20 +96,25 @@ async function boot(): Promise<void> {
   // `?server=ws://host:port` picks the server; `?perf=1` shows frame time and draw calls; `?online=1` joins it straight
   // away without the start screen (automated checks); `?name=` sets the
   // callsign; `?net=1` opens the connection details; `?hangar=1` opens the hangar.
-  // `?look=new` draws through the high-range pipeline; `?look=match` does so with today's picture, for checking it.
-  // `?fail=boot`, `frame` or `async` throws on purpose, to check the error cards.
+  // Spire Nine is always drawn in its own look; on the gym `?look=new` draws through the high-range
+  // pipeline and `?look=match` does so with the plain picture, for checking it.
+  // `?fail=boot`, `frame` or `async` throws on purpose, to check the error cards; `?fail=graphics`
+  // acts as a card that cannot draw in high range, `?fail=lost` loses the picture after 4 s.
   const params = new URLSearchParams(location.search);
   const fail = params.get('fail');
   if (fail === 'boot') throw new Error('the game failed to start on purpose (?fail=boot)');
   const map = mapById(params.get('map'));
+  const look = map.name === 'spire-nine' ? LOOKS.new : lookFrom(params.get('look'));
+  const highRange = fail !== 'graphics' && highRangeWorks();
+  if (look && !highRange && map.name === 'spire-nine') return cannotDraw();
   const world = await CollisionWorld.create(map);
-  const look = lookFrom(params.get('look'));
-  const shown = look && highRangeWorks() ? look : null;
+  const shown = look && highRange ? look : null;
   const seed = Number(params.get('seed')) || (Date.now() & 0x7fffffff);
   const settings = new SettingsStore(browserStorage());
   const loadout = new LoadoutStore(browserStorage());
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const renderer = createRenderer(canvas, shown === null);
+  const place = await loadWorld(renderer, map, shown, QUALITY[settings.value.graphics]);
   const game = new Game(canvas, world, map, {
     seed,
     qa: params.has('qa'),
@@ -106,7 +126,7 @@ async function boot(): Promise<void> {
     perf: params.has('perf'),
     look: shown,
     renderer,
-    place: await loadWorld(renderer, map, shown, QUALITY[settings.value.graphics]),
+    place,
   });
   where.map = map.name;
   where.seed = seed;
@@ -224,20 +244,26 @@ async function boot(): Promise<void> {
       actions: [{ label: 'Reload', run: () => location.reload() }],
       details: report('WebGL context lost'),
     });
-  // Sound and music that failed to download: the game plays on, and says so.
+  // Sound, music and the map's light that failed to download: the game plays on, and says so.
   let sounds = 0;
   let tracks = 0;
-  const silent = (): void => {
-    const what = [sounds && `${sounds} sound${sounds === 1 ? '' : 's'}`, tracks && `${tracks} music track${tracks === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
-    menu.setNote(`${what} could not be downloaded, so the game is quieter than it should be. Reload to try again.`);
+  const and = (list: string[]): string => list.filter(Boolean).join(' and ');
+  const tellMissing = (): void => {
+    const notes: string[] = [];
+    const lost = [...(place?.missing ?? [])];
+    if (lost.length) notes.push(`Spire Nine's ${and(lost)} could not be downloaded, so the map looks plainer than it should.`);
+    const what = and([sounds ? `${sounds} sound${sounds === 1 ? '' : 's'}` : '', tracks ? `${tracks} music track${tracks === 1 ? '' : 's'}` : '']);
+    if (what) notes.push(`${what[0].toUpperCase()}${what.slice(1)} could not be downloaded, so the game is quieter than it should be.`);
+    menu.setNote(notes.length ? `${notes.join(' ')} Reload to try again.` : '');
   };
+  tellMissing();
   game.sfx.bank.onFail = () => {
     sounds++;
-    silent();
+    tellMissing();
   };
   game.sfx.music.onFail = () => {
     tracks++;
-    silent();
+    tellMissing();
   };
 
   const join = (name: string): void => {
@@ -316,6 +342,7 @@ async function boot(): Promise<void> {
   // After the start screen is up: one-time costs paid now rather than in the first fight.
   setTimeout(() => game.warmUp(), 0);
   if (fail === 'async') setTimeout(() => Promise.reject(new Error('an error escaped on purpose (?fail=async)')), 4000);
+  if (fail === 'lost') setTimeout(() => renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext(), 4000);
   if (auto) join(menu.callsign());
   else if (params.has('hangar')) menu.onHangar();
   // Handle for the browser console and automated checks during development.

@@ -5,7 +5,7 @@ import type { QualityPreset } from '../quality';
 
 /**
  * A map that draws itself: its own shapes, materials, light, sky and air, instead
- * of `mapMesh.ts`' boxes and `scene.ts`' sky. Only Spire Nine in the new look so far.
+ * of `mapMesh.ts`' boxes and `scene.ts`' sky. Only Spire Nine, which is always drawn so.
  */
 export interface World {
   /** Everything it adds to the scene. */
@@ -15,6 +15,8 @@ export interface World {
   /** Brightens the finished picture, on top of the look's own exposure. */
   readonly exposure: number;
   setQuality(q: QualityPreset): void;
+  /** What was made ahead but could not be downloaded (light, surfaces, signs): the map does without, plainer. */
+  readonly missing: ReadonlySet<string>;
   /** Reduce motion: flickering signs hold steady and screens move slowly. */
   calm(on: boolean): void;
   /** Put one of the game's own materials (pilots, mechs, the arm, effects) in the world's light, before it is first drawn. `near` is the first-person scene. */

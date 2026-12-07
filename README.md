@@ -94,11 +94,13 @@ time), `?name=Ada` sets the callsign, `?net=1` opens the connection details,
 `?perf=1` shows frame time, the worst frame, draw calls, triangles and the
 resolution in the top left. `?fail=boot`, `?fail=frame` or `?fail=async` throws an error on purpose (at
 start-up, three seconds into a match, or outside the game loop) to check the
-error cards. `?look=new` draws through the new high-range picture (see
-[The new look](#the-new-look)); `?look=match` does so with today's picture, for
-checking that the pipeline itself changes nothing. With the new look, `?bake=off`
-(or `light`, `surfaces`, `signs`) leaves out what was baked ahead, to check that the
-map does without.
+error cards; `?fail=graphics` acts as a graphics card that cannot draw Spire Nine,
+`?fail=lost` drops the picture after 4 s. Spire Nine is always drawn in its own look
+(see [The new look](#the-new-look)); on the test map `?look=new` draws through the
+high-range picture and `?look=match` does so with the plain one, for checking that the
+pipeline itself changes nothing. `?bake=off` (or `light`, `surfaces`, `signs`) leaves
+out what was baked ahead for Spire Nine, to check that the map does without (the menu
+says what is missing).
 
 ## Controls
 
@@ -288,13 +290,14 @@ was the same after two minutes of play as after ten seconds.
 
 ### The new look
 
-Spire Nine is getting a new look in eight parts
-(`packages/client/concepts/SPIRE-NINE-LOOK-PLAN.md`). Part 1 is the picture
+Spire Nine has a new look, made in eight parts
+(`packages/client/concepts/SPIRE-NINE-LOOK-PLAN.md`); since part 8 it is the only one
+(the test map keeps the plain grid). Part 1 is the picture
 pipeline (`client/src/render/pipeline.ts`): the world is drawn in high range,
 then contact shade and fog, then glass, smoke and fire, then the first-person
 arm or cockpit, and last bloom, the eye's adaptation, the grade and edge
-smoothing. Until part 8 it is off unless the address says `?look=new`; a browser
-that cannot draw in high range keeps the old path. `client/src/render/look.ts`
+smoothing. A graphics card that cannot draw in high range gets a card saying so, with
+the test map to play instead. `client/src/render/look.ts`
 holds one table with the brightness of everything that shines. The hangar and
 the model viewers do not use it.
 
@@ -1125,9 +1128,8 @@ packages/
 - **Bots do not wallrun.** They climb, drop and leap, but never run along a
   wall or chain jumps off one, and they do not cross the 8 m break in the rail
   deck (they take the fallen carriage instead).
-- **Maps are built from boxes.** Spire Nine has its layout, light and dressing
-  (concrete, steel, glass, blue conduits, black machine panels, crimson lights,
-  a lit skyline), but no props, decals or models yet.
+- **The test map is built from boxes**, in a plain grid. Spire Nine draws itself
+  over its boxes (see [The new look](#the-new-look)).
 - **Mechs can land on roofs.** A call-in only needs open sky, so a player's mech
   can come down on the Transit Hall roof. Bots only call theirs where it can
   walk out.
@@ -1177,5 +1179,5 @@ packages/
    6. Speed (done but for the check on a weaker computer; Low's card time is over
       its limit, and two card stalls at a first wound and a first death remain)
    7. Fair and readable (done but for playing a match)
-   8. Switch over
+   8. Switch over (done but for a match online on Spire Nine and your go-ahead)
 7. Deployment
