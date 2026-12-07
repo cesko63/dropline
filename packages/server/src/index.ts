@@ -9,6 +9,7 @@ import { Room, type Conn } from './rooms/room';
  * `rooms/room.ts`; this file only carries bytes and keeps time.
  *
  *   PORT   port to listen on (default: `port` in /data/net.json)
+ *   HOST   address to listen on, for example `127.0.0.1` behind a proxy (default: all)
  *   SEED   seed of the first match (default: the clock)
  *   MAP    map id, for example `gym` (default: the first real map)
  */
@@ -100,7 +101,7 @@ async function main(): Promise<void> {
     else setImmediate(loop);
   };
 
-  http.listen(port, () => {
+  http.listen(port, process.env.HOST || undefined, () => {
     log(`map "${map.name}", ${TICK_RATE} ticks and ${TICK_RATE / NET.snapshotEvery} snapshots a second, protocol ${PROTOCOL_VERSION}, seed ${seed}`);
     log(`listening on ws://localhost:${port}  (health: http://localhost:${port}/health), timers step ${grain.toFixed(1)} ms`);
     loop();
