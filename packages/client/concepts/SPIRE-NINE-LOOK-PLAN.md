@@ -250,6 +250,24 @@ A richer picture hides people better. This part makes sure it does not.
 
 *Done when:* the contrast table is filled and passes, and you have played a match.
 
+*Done, in part:* `pnpm read:spire-nine` measures each side's pilot and mech at 10 to
+75 m from ten spots, per pixel, as everyone and each colour-blind eye sees it, on each
+setting. Worst eye, before → after (under 5 is lost; from about 6.5 plain):
+
+| Graphics | 10 m | 25 m | 50 m | 75 m |
+| --- | --- | --- | --- | --- |
+| High | 11.5 → 14.1 | 5.1 → 8.5 | 3.1 → 8.2 | 1.8 → 10.6 |
+| Medium | 12.7 → 11.4 | 5.0 → 8.4 | 3.1 → 8.2 | 2.1 → 11.0 |
+| Low | 14.2 → 14.9 | 6.1 → 6.9 | 5.5 → 6.9 | 4.1 → 14.2 |
+
+Pilots and mechs take less of the fog than the map behind them (the fog to the power
+0.3), which fixed the far ones. Lasers, tracers and shields read; the shield and the
+landing zone are whiter than their side's colour for red-blind eyes (zone 3 → 8);
+a cloak stays faint as meant (2.5 to 9). Bullet holes and craters have light chips
+round a dark hole: craters read at 8 m, holes only up close; further off, the sparks.
+HUD lines are 4.6:1 or more over white. Nothing flashes over three times a second, and
+Reduce motion holds signs and slows screens. Left: a match played.
+
 ### 8. Switch over (small)
 
 - The new look becomes the default; today's look for Spire Nine goes.

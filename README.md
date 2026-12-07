@@ -512,6 +512,39 @@ fewer): 71 shaders in all, from 74. One map shader still makes the first frames 
 
 Not done yet: the game has not run on a weaker computer.
 
+Part 7 is fair and readable: `pnpm read:spire-nine` stands each side's pilot and mech
+at 10, 25, 50 and 75 m from ten fixed spots and measures, pixel by pixel, how far it
+stands out from what it covers (colour difference in OKLab, times 100), as everyone
+sees it and as each kind of colour-blind eye does (`client/tools/readPage.ts`). The
+table gives the worst of the four eyes at each range. Under 5 a pilot is lost to the
+eye; from about 6.5 it is plain (by looking at the shots). Where the map gives no clear
+line at a range the shot is left out: 86, 91 and 86 of 160 were measured.
+
+| Graphics | 10 m | 25 m | 50 m | 75 m |
+| --- | --- | --- | --- | --- |
+| High | 11.5 → 14.1 | 5.1 → 8.5 | 3.1 → 8.2 | 1.8 → 10.6 |
+| Medium | 12.7 → 11.4 | 5.0 → 8.4 | 3.1 → 8.2 | 2.1 → 11.0 |
+| Low | 14.2 → 14.9 | 6.1 → 6.9 | 5.5 → 6.9 | 4.1 → 14.2 |
+
+- Pilots and mechs take the fog to the power 0.3 (`MOVER_AIR`): the map dims behind
+  them, they do not. In layers the stencil marks where they are drawn and the fog goes
+  over them in a pass of its own; on Low their own shader does it. Far pilots were lost
+  in the haze before (3 at 50 m, 2 at 75 m); bots see 75 m.
+- From 25 m, as the worst eye sees them: lasers 14 or more, locked lasers 10.5,
+  tracers 33, shields 6.5 to 17. The shield and the landing zone are whiter than their
+  side's colour, so red reads to a red-blind eye over red neon (the landing zone went
+  from 3 to 8). A cloak is meant to be faint: 2.5 to 5 standing, 4 to 9 moving.
+- Bullet holes and craters are dark with light chips round them, so they read on dark
+  wet ground: craters at 8 m, holes up close (about 3 at 6 m); further off a hit is read
+  by its sparks.
+- The HUD's words have a dark outline and shadow: over pure white every line is at
+  least 4.6 to 1 (the web's rule asks 4.5, 3 for large type).
+- Nothing flashes more than three times a second (a failing sign, a spent shield, the
+  landing beam, start-up lights); with Reduce motion signs hold steady and screens
+  move at a fifth of their speed.
+
+Not done yet: a match played to check it all by eye.
+
 ## Settings
 
 Changes apply at once and are saved in the browser.
@@ -1143,6 +1176,6 @@ packages/
    5. Pilots, mechs and effects in that light (done)
    6. Speed (done but for the check on a weaker computer; Low's card time is over
       its limit, and two card stalls at a first wound and a first death remain)
-   7. Fair and readable
+   7. Fair and readable (done but for playing a match)
    8. Switch over
 7. Deployment
