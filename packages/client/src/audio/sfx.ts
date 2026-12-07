@@ -706,6 +706,15 @@ export class Sfx {
     if (b) this.play(b, 'slide-start', 0.45);
   }
 
+  /** A jump in the air: the jets cough once, hard, and the suit's gear jolts. */
+  jetKick(pos: Vec3 | null): void {
+    const b = this.bus(pos, pos ? 2 : 0.6);
+    if (!b) return;
+    this.play(b, 'jet-ignite', 0.7, 0, 1.3);
+    this.play(b, 'jump', 0.25, 0, 0.8);
+    this.play(b, 'step-gear', 0.3);
+  }
+
   /** A jet pack lighting: a burst of air before the roar, which is held while it burns. */
   jetIgnite(pos: Vec3 | null): void {
     if (!this.allow(`jet-${pos ? 'far' : 'own'}`, 0.08)) return;

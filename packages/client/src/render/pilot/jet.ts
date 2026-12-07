@@ -22,6 +22,8 @@ const AROUND = 16;
 const ALONG = 14;
 /** Size of the glow at the mouth, before the suit's flame size. */
 const MOUTH = 0.26;
+/** Seconds the jets burn long and bright for a jump in the air. */
+export const KICK_TIME = 0.3;
 
 /** One clock for every plume, so the flow never jumps; seconds, kept small for the card's precision. */
 const clock = { value: 0 };
@@ -128,7 +130,8 @@ export function jetFlame(team: number, color: string, halo: THREE.Texture): THRE
   return flame;
 }
 
-/** How long and how wide a flame burns, as shares of its plume; the glow at the mouth keeps its size. */
-export function burn(flame: THREE.Object3D, length: number, width = 1): void {
+/** How long and how wide a flame burns, as shares of its plume, and how big the glow at the mouth is. */
+export function burn(flame: THREE.Object3D, length: number, width = 1, glow = 1): void {
   flame.children[0].scale.set(width, length, width);
+  flame.children[1].scale.setScalar(MOUTH * glow);
 }

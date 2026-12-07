@@ -25,11 +25,12 @@ type State =
   | 'wallrun L'
   | 'wallrun R'
   | 'jump'
+  | 'run jump'
   | 'double jump'
   | 'jetpack'
   | 'mantle'
   | 'death';
-const STATES: State[] = ['idle', 'walk', 'sprint', 'strafe L', 'strafe R', 'backpedal', 'run diagonal', 'back diagonal', 'crouch', 'crouch walk', 'slide', 'wallrun L', 'wallrun R', 'jump', 'double jump', 'jetpack', 'mantle', 'death'];
+const STATES: State[] = ['idle', 'walk', 'sprint', 'strafe L', 'strafe R', 'backpedal', 'run diagonal', 'back diagonal', 'crouch', 'crouch walk', 'slide', 'wallrun L', 'wallrun R', 'jump', 'run jump', 'double jump', 'jetpack', 'mantle', 'death'];
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const renderer = createRenderer(canvas);
@@ -211,7 +212,7 @@ function drive(p: Pilot, dt: number): void {
   s.wallrun.side = st === 'wallrun L' ? -1 : 1;
   s.mantle.active = st === 'mantle' && clock % 1.4 < 0.35;
   const speed =
-    st === 'walk' ? 5.5 : st === 'sprint' ? 9 : st === 'crouch walk' ? 2.8 : st === 'slide' ? 11 : s.wallrun.active ? 11.5 : st === 'jetpack' ? 4 : 0;
+    st === 'walk' ? 5.5 : st === 'sprint' ? 9 : st === 'crouch walk' ? 2.8 : st === 'slide' ? 11 : s.wallrun.active ? 11.5 : st === 'jetpack' ? 4 : st === 'run jump' ? 8 : 0;
   // Running "forward" along -Z; the body turns to match when momentum decides facing.
   s.vel.x = 0;
   s.vel.z = -speed;
@@ -225,20 +226,20 @@ function drive(p: Pilot, dt: number): void {
   };
   const w = way[st];
   if (w) [s.vel.x, s.vel.z] = w;
-  if (st === 'jump' || st === 'double jump') {
+  if (st === 'jump' || st === 'run jump' || st === 'double jump') {
     // Jump, (jump again at the top), fall, land, stand a beat, repeat.
     if (s.grounded) {
       if (clock > 0.7) {
         s.grounded = false;
         s.vel.y = 7;
         clock = 0;
-        (s as { dbl?: boolean }).dbl = false;
+        s.airJumpsUsed = 0;
       }
     } else {
       s.vel.y -= 20 * dt;
-      if (st === 'double jump' && !(s as { dbl?: boolean }).dbl && s.vel.y < 0.5) {
+      if (st === 'double jump' && s.airJumpsUsed === 0 && s.vel.y < 0.5) {
         s.vel.y = 7.4;
-        (s as { dbl?: boolean }).dbl = true;
+        s.airJumpsUsed = 1;
       }
       s.pos.y += s.vel.y * dt;
       if (s.pos.y <= 0) {

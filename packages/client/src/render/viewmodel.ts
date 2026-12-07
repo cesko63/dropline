@@ -3,7 +3,10 @@ import { COMBAT, FRAME_LIST, WEAPONS, clamp, frameOf, lenH, type Actor, type Mec
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { spring, stepSpring } from '../util/spring';
 import { Cockpit } from './mech/cockpit';
+import { KICK_TIME, burn, jetFlame, tickJets } from './pilot/jet';
 import { rod } from './pilot/rig';
+import { suit } from './pilot/suits';
+import { haloMap } from './pilot/vanguard/surface';
 import { FirstPersonArm } from './weapon/arm';
 import { NearFx, type CaseKind } from './weapon/casings';
 
@@ -142,6 +145,15 @@ export class Viewmodel {
   private cockpit: Cockpit | null = null;
   private aspect = 1;
   private readonly rattle = spring();
+  /**
+   * The jets' kick for a jump in the air, as the player sees it: a flame flaring
+   * at each bottom corner of the view, heading down out of it, their light on the
+   * arm, and the arm jolted down. 1 at the kick, down to 0 over KICK_TIME.
+   */
+  private kick = 0;
+  private readonly kickJolt = spring();
+  private readonly jets = new THREE.Group();
+  private readonly jetLight = new THREE.PointLight('#e8f2ff', 0, 2.5, 2);
   private seated = 0;
 
   constructor() {
@@ -214,6 +226,9 @@ export class Viewmodel {
     );
     this.flash.visible = false;
     this.scene.add(this.flash, this.flashLight);
+    this.jetLight.position.set(0, -0.9, -0.35);
+    this.jets.visible = false;
+    this.scene.add(this.jets, this.jetLight);
 
     const brass = new THREE.MeshStandardMaterial({ color: '#c9a04a', roughness: 0.35, metalness: 0.8 });
     const casingGeo = new THREE.BoxGeometry(0.006, 0.006, 0.016);
@@ -265,6 +280,21 @@ export class Viewmodel {
     L.sleeve.color.set(look.sleeve);
     this.shieldMat.color.set(SHIELD_LIGHT[t]);
     this.useArm();
+    this.jets.clear();
+    for (const side of [-1, 1]) {
+      const flame = jetFlame(t, suit(t).levels[0].flame, haloMap());
+      flame.position.set(side * 0.36, -0.24, -0.38);
+      // Down, a little out and back: from the corner, out of the view.
+      flame.rotation.set(0.35, 0, side * 0.35);
+      flame.scale.setScalar(0.5);
+      this.jets.add(flame);
+    }
+  }
+
+  /** The jets kicked for a jump in the air. */
+  jetKick(): void {
+    this.kick = 1;
+    this.kickJolt.v -= 0.8;
   }
 
   /**
@@ -532,6 +562,10 @@ export class Viewmodel {
     let tip = -this.swayY * 2 + (mode !== 'pod' ? this.climb.x : 0) - 0.3 * (mech ? 0 : up);
 
     if (!s.grounded && !s.wallrun.active) y += clamp(-s.vel.y * 0.004, -0.04, 0.05) * calm;
+    this.kick = mech ? 0 : Math.max(0, this.kick - dt / KICK_TIME);
+    stepSpring(this.kickJolt, 220, 16, dt);
+    y += clamp(this.kickJolt.x, -0.06, 0.02);
+    this.burnJets();
     if (s.wallrun.active) roll += s.wallrun.side * 0.3 * calm;
     if (s.sliding) {
       roll += 0.4 * calm;
@@ -594,6 +628,16 @@ export class Viewmodel {
 
     for (const c of this.casings) this.fall(c, dt);
     this.near.update(dt, this.camera);
+  }
+
+  /** The jets' kick in the corners of the view, fading with its light. */
+  private burnJets(): void {
+    const k = this.kick * this.kick;
+    this.jets.visible = k > 0.002;
+    this.jetLight.intensity = 1.2 * k;
+    if (!this.jets.visible) return;
+    tickJets();
+    for (const flame of this.jets.children) burn(flame, 0.6 + 1.8 * k, 1.1 + 0.4 * k, 0.5 + 2 * k);
   }
 
   /** The arm: its barrel in the weapon's form, the printer, the heat it shows, the fins and the coolant cell. */

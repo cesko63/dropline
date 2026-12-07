@@ -1038,7 +1038,12 @@ packages/
   both match the hitbox, and a pose-driven animator covers every movement state.
   Legs follow the way the pilot travels, not just where they look: a strafe is
   a side-step with the hips turned into it, backing off steps backward, and the
-  body leans into speed, into a burst or a stop, and into turns.
+  body leans into speed, into a burst or a stop, and into turns. In the air
+  it pitches into the way it flies and rolls into a turn: a jump pushes off
+  through the toes before the knees come up, a running jump strides through
+  the air with the lead leg forward, the legs reach for the floor coming down
+  and a long drop throws the arms out; under the jets the knees stay soft and
+  the body leans harder into its drive, and a double jump is a tucked roll.
   Dead pilots are physics ragdolls (`client/src/render/pilot/ragdoll.ts`):
   eleven jointed pieces held in a human range, with the muscles letting go over
   a moment (legs first, neck last). The body keeps the speed and limb swing it
@@ -1080,7 +1085,11 @@ packages/
   scuffs. A shot is a bright streak that leaves the muzzle at 800 m/s, so it
   reaches its mark in a frame or two, its tail held to the barrel as the
   shooter moves. Jet flames are flickering plumes, white-hot at the nozzle and
-  the team's colour along their length. A rocket is a fireball rolling up into dark smoke, a flak shell a
+  the team's colour along their length. A double jump is the jets' one hard
+  kick: the flames flare long and bright for a moment, with a flash, a tongue
+  of fire, a puff of exhaust left hanging and dust off the ground below. In
+  first person the jets flare in the bottom corners of the view, their light
+  catches the arm, and the arm and the view jolt down with the kick. A rocket is a fireball rolling up into dark smoke, a flak shell a
   white crack and a puff of black, a mech's death a fireball, burning plates
   and a black column. Pilots bleed: the Corps red blood, a Z.E.R.O frame a
   dark crude with a few sparks. A hit bursts in a quick puff where it struck,

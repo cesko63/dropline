@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { COMBAT, clamp, frameOf, type Mech, type MechFrame, type Vec3 } from '@dropline/shared';
 import { spring, stepSpring } from '../util/spring';
-import { TEAM_LOOK, haloMap } from './avatar';
+import { TEAM_LOOK } from './avatar';
 import type { Actuator } from './mech/bulwark/kit';
 import { markMaterial } from './mech/bulwark/marks';
 import { FOOT, MECH_BONES, buildMechSkeleton, legReach, shapeOf, type MechBone, type MechShape, type MechSkeleton } from './mech/kit';
 import { MECH_LOD_AT, mechLook } from './mech/model';
 import { burn, jetFlame, tickJets } from './pilot/jet';
 import { suit } from './pilot/suits';
-import { glowMaterial, suitMaterial } from './pilot/vanguard/surface';
+import { glowMaterial, haloMap, suitMaterial } from './pilot/vanguard/surface';
 
 /** Height the machine starts its fall from, meters above the landing spot. */
 const DROP_HEIGHT = 170;

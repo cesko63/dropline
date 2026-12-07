@@ -35,6 +35,8 @@ const DEBRIS_REST = 8;
 const DEBRIS_FADE = 0.8;
 /** Glow tile of the fire atlas: flashes, embers and spark heads. */
 const GLOW = 3;
+/** Meters below a jet kick within which it throws dust off the ground. */
+const KICK_REACH = 3.5;
 
 /** The marks a surface can take, with how many of each the world keeps (the oldest goes first). */
 const MARKS = {
@@ -658,6 +660,21 @@ export class Effects {
   jetOut(pos: Vec3): void {
     col.setRGB(0.1, 0.1, 0.1);
     this.billow(pos, 4, 0.15, 1, 0.3, 3, 1.6, col, { alpha: 0.5, rise: 0.5 });
+  }
+
+  /**
+   * A pilot's jump in the air: the jets kick once, hard. A flash at the nozzles, a
+   * short tongue of fire down `dir` (unit), a puff of exhaust left hanging where
+   * the jump was, and dust off the ground when it is close below.
+   */
+  jetKick(pos: Vec3, dir: Vec3): void {
+    this.glow(pos, 0.8, 0.07);
+    this.flames(pos, 4, 0.04, 7, 0.14, 0.11, { normal: dir, rise: 0 });
+    col.setRGB(0.46, 0.45, 0.44);
+    this.billow(pos, 6, 0.06, 3.4, 0.18, 4.5, 1.1, col, { normal: dir, alpha: 0.3, rise: 0.2 });
+    const floor = this.floorBelow(pos.x, pos.y, pos.z);
+    const high = pos.y - floor;
+    if (high < KICK_REACH) this.dust({ x: pos.x, y: floor, z: pos.z }, Math.round(5 * (1 - high / KICK_REACH)) + 1, 1.6, 0.7);
   }
 
   /** Dust kicked up from the ground: it rolls outward and settles. `reach` is how far it spreads. */

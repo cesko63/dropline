@@ -3,14 +3,14 @@ import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { WEAPONS, lenH, type Actor, type PlayerState, type Vec3 } from '@dropline/shared';
 import { PilotAnimator } from './pilot/animate';
 import { CELL_IN_HAND, CELL_LIFT } from './pilot/freeHand';
-import { burn, jetFlame, tickJets } from './pilot/jet';
+import { KICK_TIME, burn, jetFlame, tickJets } from './pilot/jet';
 import type { CorpseParts } from './pilot/ragdoll';
 import { BONES, buildSkeleton, type BoneName, type Skeleton } from './pilot/rig';
 import { LOD_AT, MID, POD_MUZZLE, suit, suitSkin } from './pilot/suits';
 import { decalMaterial } from './pilot/vanguard/decals';
 import { BOOM, PIVOT, POD_X, RAISED, RAM_AT, RAM_BASE, STOWED, type MountPart } from './pilot/vanguard/launcher';
 import { SLOTS } from './pilot/vanguard/skinned';
-import { glowMaterial } from './pilot/vanguard/surface';
+import { glowMaterial, haloMap } from './pilot/vanguard/surface';
 import { Wounds } from './pilot/wounds';
 import { MuzzleFlash, type CaseKind } from './weapon/casings';
 import { ArmGun, steadyGun } from './weapon/gun';
@@ -55,7 +55,6 @@ const STEADY_IDS = ['carbine', 'scattergun', 'longshot', 'none'];
 const NO_GEO = new THREE.BufferGeometry();
 
 let noticeTexture: THREE.CanvasTexture | null = null;
-let haloTexture: THREE.CanvasTexture | null = null;
 
 /** The "!" shown over a bot that has just spotted someone. Drawn once, shared by all. */
 function noticeMark(): THREE.CanvasTexture {
@@ -84,23 +83,6 @@ function noticeMark(): THREE.CanvasTexture {
   return noticeTexture;
 }
 
-/** A soft round glow, shared by every suit light's halo. */
-export function haloMap(): THREE.CanvasTexture {
-  if (haloTexture) return haloTexture;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.25, 'rgba(255,255,255,0.45)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  haloTexture = new THREE.CanvasTexture(c);
-  haloTexture.colorSpace = THREE.SRGBColorSpace;
-  return haloTexture;
-}
-
 const damp = (current: number, target: number, rate: number, dt: number): number =>
   current + (target - current) * (1 - Math.exp(-rate * dt));
 
@@ -114,6 +96,8 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const ejectAt = new THREE.Vector3();
 const ejectV = new THREE.Vector3();
 const ejectQ = new THREE.Quaternion();
+const kickAt = new THREE.Vector3();
+const kickDir = new THREE.Vector3();
 
 /**
  * A pilot: the faction's suit on the shared skeleton (render/pilot), animated
@@ -176,6 +160,12 @@ export class Avatar {
    * Never called while the pilot is drawn only for its shadow.
    */
   onEject: ((kind: CaseKind, side: 0 | 1, p: THREE.Vector3, v: THREE.Vector3, q: THREE.Quaternion, heat: number) => void) | null = null;
+  /** The jets kicked for a jump in the air: from where between the nozzles, and which way the exhaust goes (world space, unit). */
+  onJetKick: ((at: THREE.Vector3, dir: THREE.Vector3) => void) | null = null;
+  /** Jumps made in the air since the ground, as last seen: one more is a kick. */
+  private airJumps = 0;
+  /** 1 as the jets kick for a jump in the air, down to 0 over KICK_TIME. */
+  private kick = 0;
   private readonly podMuzzle = new THREE.Object3D();
   private readonly vent = new THREE.Object3D();
   private readonly flames: THREE.Group[] = [];
@@ -425,6 +415,22 @@ export class Avatar {
     if (f) this.gunFlash.fire(f.flash);
   }
 
+  /** The jets kick for a jump in the air: the flames flare, and the world gets the blast between the nozzles. */
+  private jetKick(): void {
+    this.kick = 1;
+    // Straight off the jump, not eased round from wherever they last pointed.
+    for (const n of this.nozzles) n.quaternion.identity();
+    if (!this.onJetKick) return;
+    this.root.updateMatrixWorld(true);
+    kickAt.set(0, 0, 0);
+    kickDir.set(0, 0, 0);
+    for (const f of this.flames) {
+      kickAt.add(f.getWorldPosition(tmp));
+      kickDir.add(tmp.set(0, -1, 0).applyQuaternion(f.getWorldQuaternion(qA)));
+    }
+    this.onJetKick(kickAt.divideScalar(this.flames.length), kickDir.normalize());
+  }
+
   /** A case leaves the port: thrown out of it and up, carrying the pilot's own speed. */
   private eject(kind: CaseKind, port: THREE.Object3D): void {
     if (!this.onEject || !this.root.visible || this.root.userData.unseen) return;
@@ -649,14 +655,19 @@ export class Avatar {
     this.gun.root.visible = still === null;
 
     // The jets fire to jump, and drive a slide or a wallrun along with a longer, tighter flame.
+    // A jump in the air is one hard kick: long and bright at once, then back to nothing.
+    if (a.alive && s.airJumpsUsed > this.airJumps) this.jetKick();
+    this.airJumps = s.airJumpsUsed;
+    this.kick = Math.max(0, this.kick - dt / KICK_TIME);
+    const k = this.kick * this.kick;
     const boost = a.alive && !s.thrusting && (s.sliding || s.wallrun.active) && speed > 2;
-    const jets = a.alive && (s.thrusting || boost);
+    const jets = a.alive && (s.thrusting || boost || k > 0);
     if (jets) this.aimNozzles(dt, s, boost);
     if (jets) tickJets();
     for (const flame of this.flames) {
       flame.visible = jets;
       // The plume moves by itself; its length only breathes a little.
-      if (jets) burn(flame, (boost ? 1.45 : 1) * (0.92 + Math.random() * 0.16), boost ? 0.85 : 1);
+      if (jets) burn(flame, (boost ? 1.45 : 1) * (0.92 + Math.random() * 0.16) + 2.4 * k, (boost ? 0.85 : 1) + 0.5 * k, 1 + 2.2 * k);
     }
 
     if (a.alive) {
