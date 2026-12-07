@@ -22,6 +22,8 @@ const AROUND = 16;
 const ALONG = 14;
 /** Size of the glow at the mouth, before the suit's flame size. */
 const MOUTH = 0.26;
+/** Seconds the jets burn long and bright for a jump in the air. */
+export const KICK_TIME = 0.3;
 
 /** One clock for every plume, so the flow never jumps; seconds, kept small for the card's precision. */
 const clock = { value: 0 };

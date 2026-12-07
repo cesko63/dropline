@@ -1087,8 +1087,9 @@ packages/
   shooter moves. Jet flames are flickering plumes, white-hot at the nozzle and
   the team's colour along their length. A double jump is the jets' one hard
   kick: the flames flare long and bright for a moment, with a flash, a tongue
-  of fire, a puff of exhaust left hanging and dust off the ground below, and
-  the player's own view dips with it. A rocket is a fireball rolling up into dark smoke, a flak shell a
+  of fire, a puff of exhaust left hanging and dust off the ground below. In
+  first person the jets flare in the bottom corners of the view, their light
+  catches the arm, and the arm and the view jolt down with the kick. A rocket is a fireball rolling up into dark smoke, a flak shell a
   white crack and a puff of black, a mech's death a fireball, burning plates
   and a black column. Pilots bleed: the Corps red blood, a Z.E.R.O frame a
   dark crude with a few sparks. A hit bursts in a quick puff where it struck,

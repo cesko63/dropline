@@ -539,7 +539,8 @@ export class Game {
         this.fx.casing(kind, side, p, v, q, heat);
       };
       avatar.onJetKick = (at, dir) => {
-        if (i !== this.meId && at.distanceTo(this.rig.camera.position) > JET_KICK_SEEN) return;
+        if (i === this.meId) this.viewmodel.jetKick();
+        else if (at.distanceTo(this.rig.camera.position) > JET_KICK_SEEN) return;
         this.fx.jetKick(at, dir);
       };
     }

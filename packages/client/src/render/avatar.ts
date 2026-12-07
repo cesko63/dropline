@@ -3,14 +3,14 @@ import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { WEAPONS, lenH, type Actor, type PlayerState, type Vec3 } from '@dropline/shared';
 import { PilotAnimator } from './pilot/animate';
 import { CELL_IN_HAND, CELL_LIFT } from './pilot/freeHand';
-import { burn, jetFlame, tickJets } from './pilot/jet';
+import { KICK_TIME, burn, jetFlame, tickJets } from './pilot/jet';
 import type { CorpseParts } from './pilot/ragdoll';
 import { BONES, buildSkeleton, type BoneName, type Skeleton } from './pilot/rig';
 import { LOD_AT, MID, POD_MUZZLE, suit, suitSkin } from './pilot/suits';
 import { decalMaterial } from './pilot/vanguard/decals';
 import { BOOM, PIVOT, POD_X, RAISED, RAM_AT, RAM_BASE, STOWED, type MountPart } from './pilot/vanguard/launcher';
 import { SLOTS } from './pilot/vanguard/skinned';
-import { glowMaterial } from './pilot/vanguard/surface';
+import { glowMaterial, haloMap } from './pilot/vanguard/surface';
 import { Wounds } from './pilot/wounds';
 import { MuzzleFlash, type CaseKind } from './weapon/casings';
 import { ArmGun, steadyGun } from './weapon/gun';
@@ -35,8 +35,6 @@ const GLOW_IN_MATCH = 0.5;
 const HALO_AT = [0.2, 0.65, 1];
 /** How far a jet nozzle turns on its ball joint. */
 const MAX_GIMBAL = (105 * Math.PI) / 180;
-/** Seconds the jets burn long and bright for a jump in the air. */
-const KICK_TIME = 0.3;
 const MOUNT_PARTS: MountPart[] = ['boom', 'ram', 'rod'];
 /** The suit's skinned meshes are bound with their parts in their own bones' space. */
 const BIND = new THREE.Matrix4();
@@ -57,7 +55,6 @@ const STEADY_IDS = ['carbine', 'scattergun', 'longshot', 'none'];
 const NO_GEO = new THREE.BufferGeometry();
 
 let noticeTexture: THREE.CanvasTexture | null = null;
-let haloTexture: THREE.CanvasTexture | null = null;
 
 /** The "!" shown over a bot that has just spotted someone. Drawn once, shared by all. */
 function noticeMark(): THREE.CanvasTexture {
@@ -84,23 +81,6 @@ function noticeMark(): THREE.CanvasTexture {
   noticeTexture = new THREE.CanvasTexture(c);
   noticeTexture.colorSpace = THREE.SRGBColorSpace;
   return noticeTexture;
-}
-
-/** A soft round glow, shared by every suit light's halo. */
-function haloMap(): THREE.CanvasTexture {
-  if (haloTexture) return haloTexture;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.25, 'rgba(255,255,255,0.45)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  haloTexture = new THREE.CanvasTexture(c);
-  haloTexture.colorSpace = THREE.SRGBColorSpace;
-  return haloTexture;
 }
 
 const damp = (current: number, target: number, rate: number, dt: number): number =>
