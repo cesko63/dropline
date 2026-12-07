@@ -68,7 +68,7 @@ export function suit(team: number): Suit {
   return (suits[t] ??= (() => {
     const built = DETAIL.map((d) => withDetail(d, t === 1 ? vanguardZero : vanguardCorps));
     const skinned = built.map(skinLevel);
-    const levels = built.map((b, i) => (i === MID ? b : { ...b, bones: {}, mount: { ...b.mount, parts: {} }, nozzle: {} }));
+    const levels = built.map((b, i) => (i === MID ? b : { ...b, bones: {}, mount: { ...b.mount, parts: {} }, nozzle: {}, cell: {} }));
     return { levels, skinned, halos: HALOS[t], pulse: t === 1 ? 0.22 : 0 };
   })());
 }

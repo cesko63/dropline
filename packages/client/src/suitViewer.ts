@@ -283,13 +283,17 @@ let lastHit = 0;
 let yaw = 0.5;
 let tilt = 0.18;
 let dist = 5.2;
+/** Where the orbit looks: across, and up. */
+let lookX = 0;
+let lookY = 1;
 let last = performance.now();
 const vm = new Viewmodel();
 const armCam = new THREE.PerspectiveCamera(40, 1, 0.01, 10);
 let armDist = 0.6;
 
 function frame(now: number): void {
-  let dt = Math.min(0.05, (now - last) / 1000);
+  // A frame the browser had queued can carry an older time than a hand step: never step back.
+  let dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (opts.slow) dt *= 0.25;
   clock += dt;
@@ -370,7 +374,7 @@ function frame(now: number): void {
     if (!manual) requestAnimationFrame(frame);
     return;
   }
-  const target = new THREE.Vector3(0, 1.0, 0);
+  const target = new THREE.Vector3(lookX, lookY, 0);
   camera.position.set(
     target.x + Math.sin(yaw) * Math.cos(tilt) * dist,
     target.y + Math.sin(tilt) * dist,
@@ -409,10 +413,12 @@ requestAnimationFrame(frame);
     refresh();
   },
   refresh,
-  view(y: number, t: number, d: number) {
+  view(y: number, t: number, d: number, at = 1, across = 0) {
     yaw = y;
     tilt = t;
     dist = d;
+    lookY = at;
+    lookX = across;
   },
   /** Stop the frame loop and step it by hand: `suits.step(1/60, 30)`. */
   step(dt: number, n = 1) {
@@ -423,4 +429,6 @@ requestAnimationFrame(frame);
     }
   },
   pilots,
+  /** The first-person arm: `suits.vm.setFov(50)` frames it for another field of view. */
+  vm,
 };

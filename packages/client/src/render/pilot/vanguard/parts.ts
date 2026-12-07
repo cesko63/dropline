@@ -24,6 +24,9 @@ export interface SuitBuild {
    * nozzle's own space.
    */
   nozzle: BoneMeshes;
+  /** The weapon's coolant cell, in its own space: it sits at `cellAt` on the weapon forearm, and the free hand swaps it on a reload. */
+  cell: BoneMeshes;
+  cellAt: V3;
   pivots: V3[];
   flameAt: V3;
   flameSize: number;

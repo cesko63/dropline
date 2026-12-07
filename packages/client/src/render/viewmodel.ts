@@ -15,6 +15,15 @@ const ARM_STOWED = new THREE.Vector3(0.3, -0.43, -0.46);
 const ARM_SCALE = 0.78;
 /** The arm is turned a little toward the middle of the view, so its length shows. */
 const ARM_YAW = 0.1;
+/**
+ * The arm's lens, high, at the view it was framed in (the default 112° across
+ * 16:9, 79.7° high). Another field of view widens or narrows it the same way, so
+ * a wide view shows more of the arm round it and a narrow one less, as the
+ * world does.
+ */
+const ARM_FOV = 58;
+const FRAMED_IN = 79.7;
+const DEG = Math.PI / 180;
 /** A case flies in the arm's own view this long at most, then carries on in the world (`onCaseOut`). */
 const CASE_IN_VIEW = 0.8;
 /** The mech's cannon arm, seen from the cockpit. */
@@ -58,8 +67,9 @@ const tmp = new THREE.Vector3();
  * behind a side window makes the rounds, every shot cycles the barrel's action
  * and throws a hot case out to the right (it carries on into the world once it
  * leaves the view), the heat shows on the heat sinks under the cooling fins,
- * and a reload throws out the spent coolant cell, opens the fins to vent the
- * housing and seats a fresh cell.
+ * and on a reload the free hand pulls the spent coolant cell and throws it,
+ * the fins open to vent the housing, and the hand seats a fresh cell (the
+ * pilot seen from outside does the same: weapon/reload.ts).
  *
  * Drawn in its own scene after the world with the depth buffer cleared, so it
  * never pokes through walls and keeps its own field of view while the world
@@ -67,7 +77,7 @@ const tmp = new THREE.Vector3();
  */
 export class Viewmodel {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
+  readonly camera = new THREE.PerspectiveCamera(ARM_FOV, 1, 0.01, 10);
   /** Carries the arm on foot and the cannon in a mech. */
   private readonly rig = new THREE.Group();
   /** Holds the arm in use on the rig. */
@@ -312,6 +322,18 @@ export class Viewmodel {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.cockpit?.resize(this.camera.fov, aspect);
+  }
+
+  /**
+   * Follow the player's field of view (the world camera's, high, in degrees, before
+   * aiming or speed change it): the arm and the cockpit take the same share of it.
+   */
+  setFov(worldFov: number): void {
+    const k = Math.tan((worldFov / 2) * DEG) / Math.tan((FRAMED_IN / 2) * DEG);
+    const fov = (2 * Math.atan(Math.tan((ARM_FOV / 2) * DEG) * k)) / DEG;
+    if (Math.abs(fov - this.camera.fov) < 0.01) return;
+    this.camera.fov = fov;
+    this.resize(this.aspect);
   }
 
   /** Every cockpit in the scene, for having the card make its shaders before play. Returns what takes them out again. */

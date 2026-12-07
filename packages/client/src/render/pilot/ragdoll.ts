@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COMBAT, RAPIER, TUNING, eulerDegToQuat, type MapBox, type Vec3 } from '@dropline/shared';
+import { burn, tickJets } from './jet';
 import type { BoneName, Skeleton } from './rig';
 
 /**
@@ -547,9 +548,10 @@ export class Ragdolls {
   private jetFx(c: Corpse, dt: number): void {
     const jet = c.jet;
     const on = jet !== null && jet.on;
+    if (on) tickJets();
     for (const f of c.parts.flames) {
       f.visible = on;
-      f.scale.y = 0.7 + Math.random() * 0.9;
+      if (on) burn(f, 0.7 + Math.random() * 0.9);
     }
     if (!on) return;
     // Exhaust at a steady rate whatever the frame rate.

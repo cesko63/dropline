@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { WEAPONS, lenH, type Actor, type PlayerState, type Vec3 } from '@dropline/shared';
 import { PilotAnimator } from './pilot/animate';
+import { CELL_IN_HAND, CELL_LIFT } from './pilot/freeHand';
+import { burn, jetFlame, tickJets } from './pilot/jet';
 import type { CorpseParts } from './pilot/ragdoll';
 import { BONES, buildSkeleton, type BoneName, type Skeleton } from './pilot/rig';
 import { LOD_AT, MID, POD_MUZZLE, suit, suitSkin } from './pilot/suits';
@@ -13,6 +15,7 @@ import { Wounds } from './pilot/wounds';
 import { MuzzleFlash, type CaseKind } from './weapon/casings';
 import { ArmGun, steadyGun } from './weapon/gun';
 import { gunMats } from './weapon/parts';
+import { RELOAD, between, cellPlace } from './weapon/reload';
 
 /** Per-team look. Allies also carry a chevron overhead, so teams never rest on colour alone. */
 export const TEAM_LOOK = [
@@ -26,22 +29,6 @@ const MUZZLE = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
   depthWrite: false,
 });
-/** A jet: a coloured cone round a white-hot core, hanging from the nozzle's mouth. */
-const FLAME_GEO = new THREE.ConeGeometry(0.05, 0.45, 12, 1, true).translate(0, -0.225, 0);
-const CORE_GEO = new THREE.ConeGeometry(0.025, 0.22, 10, 1, true).translate(0, -0.11, 0);
-const flameLooks: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial][] = [];
-
-/** A team's jet flame and its core, shared by every pilot of the team. */
-function flameLook(team: number, color: string): [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial] {
-  return (flameLooks[team] ??= (() => {
-    const outer = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-    outer.color.multiplyScalar(2.2);
-    const core = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    core.color.multiplyScalar(3);
-    return [outer, core];
-  })());
-}
-
 /** The suits' lights are made to bloom on their own; the match's look brightens lights again, so they burn at this share. */
 const GLOW_IN_MATCH = 0.5;
 /** How strongly the light halos show at each detail level, close up first. */
@@ -61,6 +48,8 @@ const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 1.05, 0), 1.45);
  */
 const GUN_AT = new THREE.Vector3(0, -0.265, -0.075);
 const GUN_SCALE = 1.2;
+/** A thrown cell is in sight this long, seconds. */
+const CELL_FLIGHT = 0.8;
 /** The forms the barrel takes ('none': drawn in while the pod is up), each held still at range. */
 const STEADY_IDS = ['carbine', 'scattergun', 'longshot', 'none'];
 const NO_GEO = new THREE.BufferGeometry();
@@ -172,6 +161,16 @@ export class Avatar {
   private readonly muzzleFlash: THREE.Mesh;
   /** How fast the pilot moves, so a thrown case carries it. */
   private readonly vel = new THREE.Vector3();
+  /** The weapon's coolant cell, which the free hand swaps on a reload; its seat on the weapon forearm. */
+  private readonly cell = new THREE.Object3D();
+  private readonly cellSeat = new THREE.Vector3();
+  /** The spent cell once the hand has thrown it: where it is in the world, how fast it goes, and how long it is still in sight. */
+  private readonly spent: THREE.Mesh;
+  private readonly spentAt = new THREE.Vector3();
+  private readonly spentVel = new THREE.Vector3();
+  private spentLife = 0;
+  /** How far through the cell swap, 0..1, or -1: the pilot's own clock, as other pilots' reloads arrive only as a flag. */
+  private swapT = -1;
   /**
    * The gun threw a case: where, how fast, lying how (world space), and how hot.
    * Never called while the pilot is drawn only for its shadow.
@@ -182,7 +181,6 @@ export class Avatar {
   private readonly flames: THREE.Group[] = [];
   /** The gimballed jet nozzles, on the chest; each carries its flame. */
   private readonly nozzles: THREE.Object3D[] = [];
-  private readonly flameSize: number;
   /** The launcher's lift arm, its ram and the ram's rod, on the chest. */
   private readonly mount = {} as Record<MountPart, THREE.Object3D>;
   /** What moves each part of the drawn suit (pilot/vanguard/skinned.ts SLOTS). */
@@ -223,7 +221,7 @@ export class Avatar {
       this.boneAt[b] = new THREE.Vector3();
       this.boneVel[b] = new THREE.Vector3();
     }
-    this.anim = new PilotAnimator(this.bones, this.body);
+    this.anim = new PilotAnimator(this.bones, this.body, near.cellAt);
     const skin = suitSkin(team);
     this.glowBoost = near.glowBoost * GLOW_IN_MATCH;
     this.lights = glowMaterial(this.glowBoost);
@@ -268,15 +266,12 @@ export class Avatar {
     this.mount.ram.position.set(...RAM_BASE);
 
     // The jet nozzles, each with its flame.
-    const [outer, core] = flameLook(machine ? 1 : 0, near.flame);
-    this.flameSize = near.flameSize;
     for (const at of near.pivots) {
       const nozzle = new THREE.Object3D();
       nozzle.position.set(...at);
-      const flame = new THREE.Group();
-      flame.add(new THREE.Mesh(FLAME_GEO, outer), new THREE.Mesh(CORE_GEO, core));
+      const flame = jetFlame(team, near.flame, haloMap());
       flame.position.set(...near.flameAt);
-      flame.scale.setScalar(this.flameSize);
+      flame.scale.setScalar(near.flameSize);
       flame.visible = false;
       nozzle.add(flame);
       this.flames.push(flame);
@@ -284,10 +279,24 @@ export class Avatar {
       this.bones.chest.add(nozzle);
     }
 
+    this.cellSeat.set(...near.cellAt);
+    this.cell.position.copy(this.cellSeat);
+    this.bones.foreArmR.add(this.cell);
+    // The thrown cell flies on its own, outside the body, so a body left lying never carries it.
+    this.spent = new THREE.Mesh(kit.levels[MID].cell.body ?? NO_GEO, skin);
+    this.spent.visible = false;
+    this.root.add(this.spent);
+
     // The suit itself: at each detail level a skinned mesh for the body, one for
     // the lights and one for the markings, all moved by the same bones.
     const slots = SLOTS.map((s) =>
-      s === 'nozzle0' || s === 'nozzle1' ? this.nozzles[s === 'nozzle0' ? 0 : 1] : s === 'boom' || s === 'ram' || s === 'rod' ? this.mount[s] : this.bones[s],
+      s === 'nozzle0' || s === 'nozzle1'
+        ? this.nozzles[s === 'nozzle0' ? 0 : 1]
+        : s === 'boom' || s === 'ram' || s === 'rod'
+          ? this.mount[s]
+          : s === 'cell'
+            ? this.cell
+            : this.bones[s],
     );
     this.skeleton = new THREE.Skeleton(slots as THREE.Bone[], slots.map(() => new THREE.Matrix4()));
     this.owned.push(this.skeleton);
@@ -590,6 +599,7 @@ export class Avatar {
       this.root.rotation.y = this.heading;
     }
 
+    this.swapT = this.swapClock(dt, a);
     this.anim.update(dt, {
       s,
       alive: a.alive,
@@ -602,8 +612,9 @@ export class Avatar {
       raise,
       shoulder: this.shoulder,
       podUp: this.podUp,
-      venting: a.reload > 0 && !this.shoulder,
+      reload: this.swapT,
     });
+    this.placeCell(dt);
     // The pod tips back to take new rockets.
     const reloadTip = a.reload > 0 && this.shoulder ? 0.45 : 0;
     this.bones.pod.rotation.x = damp(this.bones.pod.rotation.x, this.anim.podPitch + reloadTip * this.podUp, 16, dt);
@@ -641,11 +652,11 @@ export class Avatar {
     const boost = a.alive && !s.thrusting && (s.sliding || s.wallrun.active) && speed > 2;
     const jets = a.alive && (s.thrusting || boost);
     if (jets) this.aimNozzles(dt, s, boost);
+    if (jets) tickJets();
     for (const flame of this.flames) {
       flame.visible = jets;
-      if (!jets) continue;
-      const k = this.flameSize * (boost ? 0.85 : 1);
-      flame.scale.set(k, k * (boost ? 1.45 : 1) * (0.85 + Math.random() * 0.35), k);
+      // The plume moves by itself; its length only breathes a little.
+      if (jets) burn(flame, (boost ? 1.45 : 1) * (0.92 + Math.random() * 0.16), boost ? 0.85 : 1);
     }
 
     if (a.alive) {
@@ -670,6 +681,86 @@ export class Avatar {
       }
       if (dt > 0) this.track(dt);
     }
+  }
+
+  /**
+   * The cell swap's clock (weapon/reload.ts): it starts with the reload and runs
+   * over the weapon's reload time. A reload cut short before the cell is out
+   * leaves it in; after that, the swap finishes at speed.
+   */
+  private swapClock(dt: number, a: Actor): number {
+    const on = a.alive && a.reload > 0 && !this.shoulder;
+    const time = WEAPONS[this.weapon]?.reloadTime ?? 2;
+    if (this.swapT < 0) return on ? 0 : -1;
+    // Ahead of the reload's own end (a remote pilot's arrives late), the hand waits at the gun.
+    if (on) return Math.min(0.999, this.swapT + dt / time);
+    if (this.swapT < RELOAD.out) return -1;
+    const next = this.swapT + (3 * dt) / time;
+    return next >= 1 ? -1 : next;
+  }
+
+  /**
+   * The cell through a swap: in its port (lifted as the clamps let go), in the
+   * free hand, or gone (thrown, or the fresh one not yet fetched).
+   */
+  private placeCell(dt: number): void {
+    const cell = this.cell;
+    const r = this.swapT;
+    const place = r < 0 ? 'port' : cellPlace(r);
+    this.flySpent(dt);
+    const gone = cell.scale.x < 0.5;
+    if (place === 'loose') {
+      if (!gone) this.throwCell();
+      return;
+    }
+    const to = place === 'hand' ? this.bones.handL : this.bones.foreArmR;
+    if (cell.parent !== to) {
+      // A fresh cell appears in the hand at the belt; one moving between hand and port keeps where it is.
+      if (gone) to.add(cell);
+      else {
+        this.root.updateMatrixWorld(true);
+        to.attach(cell);
+      }
+    }
+    if (place === 'hand') {
+      tmp.copy(CELL_IN_HAND.pos);
+      qA.copy(CELL_IN_HAND.quat);
+    } else {
+      tmp.copy(this.cellSeat);
+      tmp.z -= r < 0 ? 0 : CELL_LIFT * between(r, RELOAD.grab, RELOAD.out);
+      qA.identity();
+    }
+    const k = gone ? 1 : 1 - Math.exp(-30 * dt);
+    cell.position.lerp(tmp, k);
+    cell.quaternion.slerp(qA, k);
+    cell.scale.setScalar(1);
+  }
+
+  /** The hand lets the spent cell go: out to the left and up, carrying the pilot's own speed. */
+  private throwCell(): void {
+    this.root.updateMatrixWorld(true);
+    const sp = this.spent;
+    this.cell.getWorldPosition(this.spentAt);
+    this.cell.getWorldQuaternion(sp.quaternion).premultiply(this.root.getWorldQuaternion(qB).invert());
+    this.spentVel.set(-1.6, 1.3, -0.6).applyQuaternion(this.bones.chest.getWorldQuaternion(qB)).add(this.vel);
+    this.spentLife = CELL_FLIGHT;
+    sp.visible = true;
+    this.cell.scale.setScalar(1e-4);
+  }
+
+  /** The thrown cell falls away, tumbling, until it is out of sight. */
+  private flySpent(dt: number): void {
+    const sp = this.spent;
+    if (!sp.visible) return;
+    this.spentLife -= dt;
+    sp.visible = this.spentLife > 0;
+    this.spentVel.y -= 9.8 * dt;
+    this.spentAt.addScaledVector(this.spentVel, dt);
+    this.root.updateWorldMatrix(true, false);
+    sp.position.copy(this.spentAt);
+    this.root.worldToLocal(sp.position);
+    sp.rotation.x += 11 * dt;
+    sp.rotation.z += 7 * dt;
   }
 
   /**

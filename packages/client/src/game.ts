@@ -43,7 +43,7 @@ import { Input, PAD_START } from './input/input';
 import type { Connection } from './net/connection';
 import { Avatar, TEAM_LOOK } from './render/avatar';
 import { suitSkin } from './render/pilot/suits';
-import { Effects, type Surfaces } from './render/effects';
+import { Effects, type Muzzle, type Surfaces } from './render/effects';
 import { Blobs } from './render/fx/blobs';
 import { buildMapMeshes } from './render/mapMesh';
 import { ALLY_ZONE, ENEMY_ZONE, MechAvatar } from './render/mechAvatar';
@@ -229,6 +229,16 @@ export class Game {
   /** Where a wreck's fires sit, filled each frame. */
   private readonly burn = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   private readonly tmp = new THREE.Vector3();
+  /**
+   * The player's own barrel as it shows in the world, through this frame's view
+   * (the arm is drawn with a lens of its own), for streaks that leave it.
+   */
+  private readonly ownMuzzle: Muzzle = {
+    muzzleWorld: (out) => {
+      this.rig.camera.updateMatrixWorld();
+      return this.viewmodel.muzzleWorld(this.rig.camera, out);
+    },
+  };
   private readonly woundAt = new THREE.Vector3();
   /** Where the death camera looks from: the player's own body as it falls. */
   private readonly deathCam = v3();
@@ -408,6 +418,7 @@ export class Game {
   private apply(s: Settings): void {
     this.input.setSettings(s);
     this.rig.baseFov = verticalFov(s.fov);
+    this.viewmodel.setFov(this.rig.baseFov);
     this.rig.calm = s.reduceMotion;
     this.shakeScale = s.shake;
     this.sfx.setVolume(s.volume, s.muted);
@@ -570,7 +581,8 @@ export class Game {
     const loop = (now: number): void => {
       // A frame that throws stops the loop instead of failing every frame after it.
       if (!this.manual && !this.crashed) {
-        const real = (now - this.lastTime) / 1000;
+        // The frame's time can start before `start` ran when start-up held the page: never step back.
+        const real = Math.max(0, (now - this.lastTime) / 1000);
         try {
           const t = performance.now();
           this.frame(Math.min(MAX_FRAME, real));
@@ -1371,14 +1383,15 @@ export class Game {
         if (mine && source === 'server') break;
         const firstPerson = mine && !this.rig.outside;
         const body = a.inMech ? this.mechAvatars[a.id] : this.avatars[a.id];
-        const muzzle = firstPerson ? this.viewmodel.muzzleWorld(this.rig.camera, this.tmp) : body.muzzleWorld(this.tmp);
+        const from: Muzzle = firstPerson ? this.ownMuzzle : body;
+        const muzzle = from.muzzleWorld(this.tmp);
         const color = mine ? OWN_TRACER : TEAM_LOOK[a.team].tracer;
         // A cannon round is drawn thicker than a rifle's, a rail slug thicker still.
-        const width = (firstPerson ? 0.02 : 0.04) * (a.inMech ? 2.2 : 1) * (e.weapon === 'lance' ? 2 : 1);
+        const width = (firstPerson ? 0.03 : 0.04) * (a.inMech ? 2.2 : 1) * (e.weapon === 'lance' ? 2 : 1);
         let struck: Vec3 | null = null;
         let surface: Surface = 'metal';
         for (const t of e.traces) {
-          this.fx.tracer(muzzle, t.end, color, width);
+          this.fx.tracer(muzzle, t.end, color, width, from);
           if (t.normal) {
             this.fx.impact(t.end, t.normal, a.inMech);
             struck = t.end;

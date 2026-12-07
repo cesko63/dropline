@@ -13,8 +13,8 @@ import type { SuitBuild } from './parts';
  * so the surface detail, which is cut in that space, never swims as a limb moves.
  */
 
-/** What moves the suit's parts: the skeleton's bones, the launcher's arm, ram and rod, and the two jet nozzles. */
-export const SLOTS = [...BONES, 'boom', 'ram', 'rod', 'nozzle0', 'nozzle1'] as const;
+/** What moves the suit's parts: the skeleton's bones, the launcher's arm, ram and rod, the two jet nozzles and the weapon's coolant cell. */
+export const SLOTS = [...BONES, 'boom', 'ram', 'rod', 'nozzle0', 'nozzle1', 'cell'] as const;
 export type Slot = (typeof SLOTS)[number];
 
 export interface SkinnedLevel {
@@ -100,6 +100,7 @@ export function skinLevel(b: SuitBuild): SkinnedLevel {
   const parts = (slot: Slot): BoneMeshes | undefined => {
     if (slot === 'boom' || slot === 'ram' || slot === 'rod') return b.mount.parts[slot];
     if (slot === 'nozzle0' || slot === 'nozzle1') return b.nozzle;
+    if (slot === 'cell') return b.cell;
     return b.bones[slot];
   };
   const merged = (kind: keyof BoneMeshes): THREE.BufferGeometry | undefined => {

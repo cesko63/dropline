@@ -524,7 +524,9 @@ Changes apply at once and are saved in the browser.
   already belongs to another action swaps over: that action takes the old key,
   and the screen says so. One button puts every binding back.
 - **Display:** field of view (80° to 120°, measured across a 16:9 screen; the
-  default 112° is the view the game always had), HUD size, frame counter,
+  default 112° is the view the game always had; the first-person arm and the
+  cockpit take the same share of it, so a wider view shows more round the arm
+  and a narrower one less, as in most shooters), HUD size, frame counter,
   fullscreen when play starts; graphics quality (High: sharp shadows and up to
   2× pixels on sharp screens; Medium: softer shadows, up to 1.25×; Low: no
   shadows, 1×) and auto resolution (on by default: see Performance).
@@ -572,11 +574,16 @@ three barrels, and a launcher pod rides on the right shoulder.
   shot loads the coolant cell, and the number on the HUD is how many more shots
   the cell can take. The heat bar and the arm's lights go from blue through
   orange to red, and a full cell flickers.
-- **Reloading** (R, or on its own when the cell is full) throws out the hot
-  cell, vents the housing in a cloud of steam and seats a fresh cell. It takes
-  as long as a reload always did. The pod tips back and takes two new rockets.
+- **Reloading** (R, or on its own when the cell is full): the arm turns its
+  port toward the pilot, the free hand pulls the hot cell and throws it, the
+  housing vents in a cloud of steam while the hand fetches a fresh cell from
+  the belt, and the hand slides it in until the clamps close. Pilots seen from
+  outside do the same, step for step (`client/src/render/weapon/reload.ts`). It
+  takes as long as a reload always did. The pod tips back and takes two new rockets.
 - **Aiming** raises the arm under the crosshair, so the view stays open while
-  wallrunning or sliding. Only the marksman barrel has a scope.
+  wallrunning or sliding; seen from outside, the pilot turns side-on behind the
+  arm and holds the housing from underneath with the free hand. Only the
+  marksman barrel has a scope.
 
 | Weapon | Mount | Role |
 |---|---|---|
@@ -1070,7 +1077,10 @@ packages/
   and settle along the floor or wall they came off; fire, flashes, embers and
   sparks glow on top; sparks bounce on the floor; debris tumbles, glances off
   walls and comes to rest; hits leave bullet holes, craters, scorches and
-  scuffs. A rocket is a fireball rolling up into dark smoke, a flak shell a
+  scuffs. A shot is a bright streak that leaves the muzzle at 800 m/s, so it
+  reaches its mark in a frame or two, its tail held to the barrel as the
+  shooter moves. Jet flames are flickering plumes, white-hot at the nozzle and
+  the team's colour along their length. A rocket is a fireball rolling up into dark smoke, a flak shell a
   white crack and a puff of black, a mech's death a fireball, burning plates
   and a black column. Pilots bleed: the Corps red blood, a Z.E.R.O frame a
   dark crude with a few sparks. A hit bursts in a quick puff where it struck,

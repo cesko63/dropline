@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { PlayerState } from '@dropline/shared';
+import { RELOAD, between } from '../weapon/reload';
+import { FreeHand } from './freeHand';
 import { BONES, HIP_HEIGHT, SHIN_LEN, THIGH_LEN, type BoneName, type Skeleton } from './rig';
 
 /** What the animation reads each frame. Everything comes from synced state, so remote pilots move the same. */
@@ -23,8 +25,11 @@ export interface AnimInput {
   shoulder: boolean;
   /** 0..1, how far the pod is swung up. */
   podUp: number;
-  /** Swapping the coolant cell: the forearm comes up across the chest. */
-  venting: boolean;
+  /**
+   * How far through swapping the coolant cell (../weapon/reload.ts), 0..1, or -1:
+   * the weapon forearm comes up in front of the chest and the free hand swaps the cell.
+   */
+  reload: number;
 }
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
@@ -35,6 +40,10 @@ const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** Leg length from hip to ankle with the thigh swung `a` forward and the knee bent `b`. */
 const reach = (a: number, b: number): number => THIGH_LEN * Math.cos(a) + SHIN_LEN * Math.cos(a - b);
 const REST_REACH = THIGH_LEN + SHIN_LEN;
+/** Aiming, the chest turns this far to the right (radians), bringing the free shoulder round toward the weapon. */
+const BLADE = 0.45;
+const FREE_ARM = ['upperArmL', 'foreArmL', 'handL'] as const;
+const tq = new THREE.Quaternion();
 
 /**
  * Drives the pilot skeleton from movement state. Each frame builds a target
@@ -73,13 +82,19 @@ export class PilotAnimator {
   podPitch = 1.15;
   /** A foot came down this frame (running, or running along a wall): the footstep sound goes here. */
   footfall = false;
+  private readonly free: FreeHand;
+  /** The free arm as the stride, the jump or the fall would swing it, before the hand reaches for anything. */
+  private readonly swing = { upperArmL: new THREE.Euler(), foreArmL: new THREE.Euler(), handL: new THREE.Euler() };
 
   constructor(
     private readonly bones: Skeleton,
     /** The group that holds the hips: it leans and rolls the whole body about the feet. */
     private readonly body: THREE.Object3D,
+    /** Where the weapon's coolant cell sits on the weapon forearm (the suit's `cellAt`). */
+    cellAt: [number, number, number],
   ) {
     for (const b of BONES) this.target[b] = new THREE.Vector3();
+    this.free = new FreeHand(bones, cellAt);
   }
 
   /** A hit: the chest and head snap back. */
@@ -373,12 +388,14 @@ export class PilotAnimator {
     t.hips.y += hipsTwist;
 
     // The head and chest turn toward the view when the body faces elsewhere (a slide, a wallrun).
+    // Aiming, the chest turns to the right behind the weapon and the head turns back to the view.
     const look = clamp(inp.lookYaw, -1.3, 1.3);
-    chestTwist += look * 0.4;
+    const lift = inp.shoulder ? 0 : inp.raise;
+    chestTwist += look * 0.4 - BLADE * lift;
     t.spine.x = spine + 0.06 * this.flinch;
     t.chest.x = chest + 0.18 * this.flinch + 0.04 * this.kick;
     t.chest.y = chestTwist;
-    t.head.y = look * 0.6;
+    t.head.y = look * 0.6 + BLADE * lift;
 
     // Ease the body first; the arms and head aim against where it ended up.
     const r = ease(18, dt);
@@ -395,21 +412,19 @@ export class PilotAnimator {
     }
     const tilt = this.body.rotation.x + this.bones.hips.rotation.x + this.bones.spine.rotation.x + this.bones.chest.rotation.x;
 
-    // Aiming: the weapon arm points along the view, held straight, and the free
-    // hand comes across to brace the housing. The pod keeps the arm down.
+    // Aiming: the weapon arm points along the view, held straight (turned back
+    // in against the chest's turn), and the free hand braces the housing
+    // (./freeHand.ts). The pod keeps the arm down.
     const aim = Math.PI / 2 + inp.aimPitch - tilt;
-    const lift = inp.shoulder ? 0 : inp.raise;
     armRx = mix(armRx, aim, lift) + 0.12 * this.kick;
-    armRz = mix(armRz, 0, lift);
+    armRz = mix(armRz, -BLADE, lift);
     elbowR = mix(elbowR, 0, lift);
-    armLx = mix(armLx, aim * 0.78, lift);
-    armLz = mix(armLz, 0.62, lift);
-    elbowL = mix(elbowL, 0.95, lift);
-    if (inp.venting) {
-      armRx = 0.8;
-      armRz = -0.45;
-      elbowR = 1.5;
-    }
+    // A reload: the weapon forearm comes up in front of the chest, its port toward the face, and the head looks down at it.
+    const swap = inp.shoulder ? -1 : inp.reload;
+    const present = swap < 0 ? 0 : between(swap, 0, 0.08) * (1 - between(swap, RELOAD.release, 1));
+    armRx = mix(armRx, 0.75, present);
+    armRz = mix(armRz, -0.12, present);
+    elbowR = mix(elbowR, 1.55, present);
     t.upperArmL.set(armLx, 0, armLz);
     t.foreArmL.x = elbowL;
     t.upperArmR.set(armRx, 0, armRz);
@@ -418,14 +433,26 @@ export class PilotAnimator {
     t.handR.x = 0;
     t.neck.x = 0;
     // The head levels itself and looks along the view.
-    t.head.x = clamp(inp.aimPitch * 0.8 - tilt * 0.85, -0.9, 0.9) + 0.12 * this.flinch;
+    t.head.x = clamp(inp.aimPitch * 0.8 - tilt * 0.85, -0.9, 0.9) + 0.12 * this.flinch - 0.35 * present;
+    t.head.y -= 0.15 * present;
 
     const ra = ease(20, dt);
-    for (const b of ['upperArmL', 'foreArmL', 'handL', 'upperArmR', 'foreArmR', 'handR', 'neck', 'head'] as const) {
+    for (const b of ['upperArmR', 'foreArmR', 'handR', 'neck', 'head'] as const) {
       this.bones[b].rotation.x += (t[b].x - this.bones[b].rotation.x) * ra;
       this.bones[b].rotation.y += (t[b].y - this.bones[b].rotation.y) * ra;
       this.bones[b].rotation.z += (t[b].z - this.bones[b].rotation.z) * ra;
     }
+    // The free arm swings as the body moves, and the free hand takes it over as it reaches.
+    this.free.update(dt, lift, swap);
+    const turns = [this.free.turns.upper, this.free.turns.fore, this.free.turns.hand];
+    FREE_ARM.forEach((b, i) => {
+      const e = this.swing[b];
+      e.x += (t[b].x - e.x) * ra;
+      e.y += (t[b].y - e.y) * ra;
+      e.z += (t[b].z - e.z) * ra;
+      this.bones[b].quaternion.setFromEuler(e);
+      if (this.free.weight > 0.001) this.bones[b].quaternion.slerp(tq.copy(turns[i]), this.free.weight);
+    });
 
     // The pod follows the view while it is up, and lies folded back otherwise.
     this.podPitch = mix(1.15, inp.aimPitch - tilt, inp.podUp);

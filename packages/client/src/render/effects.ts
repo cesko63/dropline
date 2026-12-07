@@ -18,9 +18,15 @@ const DEBRIS = 80;
 const CASINGS = 40;
 const ROCKETS = 24;
 const RINGS = 6;
-/** Tracer streaks fly at this speed, meters a second, and are this long. */
-const TRACER_SPEED = 260;
-const TRACER_LENGTH = 10;
+/**
+ * Tracer streaks fly at this speed, meters a second, and are this long: out of
+ * the barrel the frame the shot is fired, and at the target two or three frames
+ * later, so a shot reads at once and never trails the hit it made.
+ */
+const TRACER_SPEED = 800;
+const TRACER_LENGTH = 14;
+/** A streak narrows toward its tail to this share of its width, and fades out there. */
+const TRACER_TAIL = 0.2;
 /** The one breeze every plume leans with, meters a second. */
 const WIND_X = 0.75;
 const WIND_Z = 0.3;
@@ -88,8 +94,34 @@ function reset(): Emit {
   return e;
 }
 
+/** What a shot leaves from: a pilot's arm or pod, a mech's cannon, the player's own arm. */
+export interface Muzzle {
+  muzzleWorld(out: THREE.Vector3): THREE.Vector3;
+}
+
+/**
+ * A tracer's streak, one long along +Z (the way it flies): bright and full width
+ * at its head, narrowing and fading to nothing at its tail, so it reads as a
+ * round in flight rather than a rod, and never as a bar where it leaves the barrel.
+ */
+function streakGeometry(): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const p = g.getAttribute('position');
+  const color = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const head = p.getZ(i) > 0;
+    if (!head) p.setXY(i, p.getX(i) * TRACER_TAIL, p.getY(i) * TRACER_TAIL);
+    color.fill(head ? 1 : 0, i * 3, i * 3 + 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  return g;
+}
+
 interface Tracer {
   from: THREE.Vector3;
+  to: THREE.Vector3;
+  /** Followed every frame while the streak flies, so it leaves the barrel wherever the shooter has moved it since. */
+  muzzle: Muzzle | null;
   dir: THREE.Vector3;
   dist: number;
   /** Distance the head of the streak has covered; -1 when unused. */
@@ -197,7 +229,7 @@ export class Effects {
     for (const c of this.casings) scene.add(c.root);
 
     const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false };
-    this.tracerMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(additive), TRACERS);
+    this.tracerMesh = new THREE.InstancedMesh(streakGeometry(), new THREE.MeshBasicMaterial({ ...additive, vertexColors: true }), TRACERS);
     // Debris: rough lumps, each stretched to its own shape, lit like the map.
     const lump = new THREE.DodecahedronGeometry(0.5, 0);
     this.debrisMesh = new THREE.InstancedMesh(lump, new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.35, flatShading: true }), DEBRIS);
@@ -233,7 +265,7 @@ export class Effects {
       scene.add(mesh);
     }
     for (let i = 0; i < TRACERS; i++) {
-      this.tracers.push({ from: new THREE.Vector3(), dir: new THREE.Vector3(), dist: 0, head: -1, color: new THREE.Color(), width: 0.03 });
+      this.tracers.push({ from: new THREE.Vector3(), to: new THREE.Vector3(), muzzle: null, dir: new THREE.Vector3(), dist: 0, head: -1, color: new THREE.Color(), width: 0.03 });
       this.tracerMesh.setColorAt(i, col.set(0));
     }
     for (let i = 0; i < DEBRIS; i++) {
@@ -478,18 +510,22 @@ export class Effects {
 
   // --- Named effects ------------------------------------------------------------
 
-  /** A streak from the muzzle to where the round stopped. */
-  tracer(from: THREE.Vector3, to: Vec3, color: string, width = 0.035): void {
-    const t = this.tracers[this.nextTracer++ % TRACERS];
+  /**
+   * A streak from the muzzle to where the round stopped. Given the `muzzle` it
+   * left, the streak keeps leaving it while it flies, so strafing never leaves it
+   * hanging beside the barrel.
+   */
+  tracer(from: THREE.Vector3, to: Vec3, color: string, width = 0.035, muzzle: Muzzle | null = null): void {
+    const i = this.nextTracer++ % TRACERS;
+    const t = this.tracers[i];
     t.from.copy(from);
-    t.dir.set(to.x - from.x, to.y - from.y, to.z - from.z);
-    t.dist = t.dir.length();
-    if (t.dist < 1.5) {
+    t.to.set(to.x, to.y, to.z);
+    if (t.from.distanceTo(t.to) < 1.5) {
       t.head = -1;
-      this.tracerMesh.setMatrixAt(this.tracers.indexOf(t), HIDDEN);
+      this.tracerMesh.setMatrixAt(i, HIDDEN);
       return;
     }
-    t.dir.divideScalar(t.dist);
+    t.muzzle = muzzle;
     t.head = 0;
     t.color.set(color);
     t.width = width;
@@ -855,7 +891,10 @@ export class Effects {
   /** Remove every mark and effect (new match). */
   clear(): void {
     for (const c of this.casings) c.clear();
-    for (const t of this.tracers) t.head = -1;
+    for (const t of this.tracers) {
+      t.head = -1;
+      t.muzzle = null;
+    }
     this.smokeLayer.clear();
     this.fireLayer.clear();
     this.sparkLayer.clear();
@@ -923,11 +962,16 @@ export class Effects {
     for (let i = 0; i < TRACERS; i++) {
       const t = this.tracers[i];
       if (t.head < 0) continue;
+      if (t.muzzle) t.muzzle.muzzleWorld(t.from);
+      t.dir.subVectors(t.to, t.from);
+      t.dist = t.dir.length();
+      t.dir.divideScalar(Math.max(t.dist, 1e-6));
       t.head += TRACER_SPEED * dt;
       const front = Math.min(t.dist, t.head);
       const back = Math.max(0, t.head - TRACER_LENGTH);
       if (back >= t.dist) {
         t.head = -1;
+        t.muzzle = null;
         this.tracerMesh.setMatrixAt(i, HIDDEN);
         continue;
       }

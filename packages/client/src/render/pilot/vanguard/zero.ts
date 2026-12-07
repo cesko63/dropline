@@ -199,6 +199,13 @@ export function vanguardZero(): SuitBuild {
     .glow('n', cyl(0.02, 0.004, 18), glow, [0, -0.028, 0]);
   for (let i = 0; i < 4; i++) nz.add('n', rbox(0.003, 0.02, 0.012, 0.001), graphite, [0.036 * Math.sin(i * HALF_PI + 0.78), -0.026, 0.036 * Math.cos(i * HALF_PI + 0.78)], { rot: [0, i * HALF_PI + 0.78, 0] });
   const nozzle = nz.build().n!;
+  // The coolant cell on the weapon housing: graphite between steel caps, lit along its back.
+  const cl = new SuitForge<'c'>(0.02);
+  cl.add('c', rbox(0.03, 0.066, 0.014, 0.004), graphite)
+    .add('c', rbox(0.032, 0.006, 0.016, 0.002), joint, [0, 0.033, 0])
+    .add('c', rbox(0.032, 0.006, 0.016, 0.002), joint, [0, -0.033, 0])
+    .glow('c', rbox(0.004, 0.05, 0.002, 0.0008), glow, [0, 0, -0.0075]);
+  const cell = cl.build().c!;
   for (let i = 0; i < 6; i++) f.sym('chest', cyl(0.0355, 0.004, 18), graphite, [0.074, 0.06 + i * 0.012, 0.168]);
 
   // A shoulder block for the launcher's bracket: Z.E.R.O has no jump kit to bolt it to.
@@ -211,6 +218,8 @@ export function vanguardZero(): SuitBuild {
     bones,
     mount,
     nozzle,
+    cell,
+    cellAt: [0, -0.105, -0.091],
     pivots: [[0.074, -0.006, 0.168], [-0.074, -0.006, 0.168]],
     flameAt: [0, -0.044, 0],
     flameSize: 0.75,
@@ -220,6 +229,6 @@ export function vanguardZero(): SuitBuild {
     glowBoost: 3.0,
     emissive: '#200406',
     emissiveIntensity: 0.06,
-    triangles: f.triangles + mount.triangles + nz.triangles * 2,
+    triangles: f.triangles + mount.triangles + nz.triangles * 2 + cl.triangles,
   };
 }
