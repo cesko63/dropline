@@ -9,6 +9,8 @@ import {
   TO_ALL,
   TO_NONE,
   Writer,
+  MatchTally,
+  cleanId,
   createHistory,
   createMatch,
   decodeInput,
@@ -26,7 +28,9 @@ import {
   type MapData,
   type MatchEvent,
   type MatchInfo,
+  type MatchRecord,
   type MatchState,
+  type PlayerStint,
   type ServerMessage,
 } from '@dropline/shared';
 
@@ -78,6 +82,8 @@ interface Seat {
   client: Client | null;
   token: string;
   name: string;
+  /** The player's browser id, for the stats page. */
+  pid: string;
   /** Ticks the seat is still held for its dropped player. */
   holdFor: number;
 
@@ -122,6 +128,8 @@ export interface RoomStats {
 export interface RoomOptions {
   seed?: number;
   log?: (line: string) => void;
+  /** Called when a match that had players in it ends, with what they did. */
+  record?: (r: MatchRecord) => void;
 }
 
 const sanitizeName = (raw: unknown): string =>
@@ -167,6 +175,13 @@ export class Room {
   private readonly worldWriter = new Writer(1024);
   private readonly writer = new Writer(4096);
   private readonly log: (line: string) => void;
+  private readonly record: (r: MatchRecord) => void;
+
+  /** The current match's numbers, the players who have left it, the ones in it by seat, and the most at once. */
+  private tally!: MatchTally;
+  private stints: PlayerStint[] = [];
+  private readonly open: (PlayerStint | null)[] = [];
+  private mostHumans = 0;
 
   constructor(
     private readonly world: CollisionWorld,
@@ -175,6 +190,7 @@ export class Room {
   ) {
     this.seed = options.seed ?? 1;
     this.log = options.log ?? (() => {});
+    this.record = options.record ?? (() => {});
     this.newMatch();
   }
 
@@ -213,6 +229,10 @@ export class Room {
     m.history.snapOffset = this.tickBase;
     this.restartIn = 0;
     this.carry.length = 0;
+    this.tally = new MatchTally(m.actors.length);
+    this.stints = [];
+    this.open.length = 0;
+    this.mostHumans = 0;
     for (const a of m.actors) {
       const old = this.seats[a.id];
       const seat: Seat = old ?? {
@@ -222,6 +242,7 @@ export class Room {
         client: null,
         token: '',
         name: '',
+        pid: '',
         holdFor: 0,
         queue: [],
         ack: 0,
@@ -242,6 +263,7 @@ export class Room {
       if (seat.token) {
         seatHuman(m, a, seat.name);
         this.bump(seat, true);
+        this.startStint(seat);
       }
     }
     m.events.length = 0;
@@ -249,6 +271,53 @@ export class Room {
       this.log(`match ${this.round} starts`);
       this.broadcast({ t: 'match', match: this.info() });
     }
+  }
+
+  // ---------------------------------------------------------------- the stats page
+
+  /** A player starts counting in this match. */
+  private startStint(seat: Seat): void {
+    this.tally.take(seat.id);
+    this.open[seat.id] = {
+      pid: seat.pid,
+      name: seat.name,
+      team: this.match.actors[seat.id].team,
+      joined: Math.round(this.match.time),
+      left: 0,
+      stayed: false,
+      reconnects: 0,
+      tally: this.tally.pilots[seat.id],
+    };
+  }
+
+  /** A player is done with this match: they left, or it ended with them in it. */
+  private endStint(seat: Seat, stayed: boolean): void {
+    const stint = this.open[seat.id];
+    if (!stint) return;
+    this.open[seat.id] = null;
+    stint.left = Math.round(this.match.time);
+    stint.stayed = stayed;
+    stint.tally = this.tally.take(seat.id);
+    this.stints.push(stint);
+  }
+
+  /** The match is over: hand on what the players did, if anyone played. */
+  private recordMatch(): void {
+    const m = this.match;
+    for (const seat of this.seats) this.endStint(seat, true);
+    if (!this.stints.length) return;
+    this.record({
+      kind: 'match',
+      mode: 'online',
+      at: new Date().toISOString(),
+      map: this.map.name,
+      seconds: Math.round(m.time),
+      score: [...m.score],
+      winner: m.winner,
+      humans: this.mostHumans,
+      players: this.stints,
+    });
+    this.stints = [];
   }
 
   private humansOn(team: number): number {
@@ -280,6 +349,7 @@ export class Room {
   private release(seat: Seat): void {
     const m = this.match;
     this.log(`${seat.name} left; ${seat.botName} takes seat ${seat.id}`);
+    this.endStint(seat, false);
     seat.token = '';
     seat.name = '';
     seat.client = null;
@@ -338,13 +408,17 @@ export class Room {
       // The same player on a new connection; an old one still open is replaced.
       if (seat.client) this.drop(seat.client, 'replaced by a new connection');
       seat.holdFor = 0;
+      const stint = this.open[seat.id];
+      if (stint) stint.reconnects++;
     } else {
       seat = this.freeSeat(msg.side === 1 ? 1 : msg.side === 0 ? 0 : -1) ?? undefined;
       if (!seat) return this.reject(client, 'full');
       seat.token = newToken();
       seat.name = sanitizeName(msg.name) || `Pilot ${seat.id + 1}`;
+      seat.pid = cleanId(msg.pid);
       if (!m.over) {
         seatHuman(m, m.actors[seat.id], seat.name);
+        this.startStint(seat);
       } else {
         m.actors[seat.id].name = seat.name;
       }
@@ -499,6 +573,9 @@ export class Room {
     } else {
       this.countRewinds();
       stepMatch(m, this.world, this.cmds, TICK_DT);
+      this.tally.step(m, m.events, TICK_DT);
+      this.mostHumans = Math.max(this.mostHumans, this.humans());
+      if (m.over) this.recordMatch();
     }
 
     const events = this.carry.length ? [...this.carry, ...m.events] : m.events;

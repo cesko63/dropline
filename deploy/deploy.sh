@@ -9,6 +9,10 @@
 #   DOMAIN   the web address, for example dropline.duckdns.org
 #   INVITE   the invite code; set it to empty to open the game to everyone
 #   BRANCH   the branch to run (default: main)
+#   STATS_KEY  password of the stats page, https://<DOMAIN>/stats?key=<STATS_KEY>
+#
+# Match numbers and feedback are kept in /var/lib/dropline, apart from the code,
+# so updates never touch them.
 set -euo pipefail
 
 APP=/opt/dropline
@@ -27,14 +31,16 @@ main() {
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
 
 # ---- Settings --------------------------------------------------------------
-DOMAIN="" INVITE="" BRANCH=main
+DOMAIN="" INVITE="" BRANCH=main STATS_KEY=""
 [ -f "$SETTINGS" ] && . "$SETTINGS"
 [ -n "${1:-}" ] && DOMAIN="$1"
 [ -n "$DOMAIN" ] || fail "give the web address, for example: sudo bash deploy.sh dropline.duckdns.org"
 if [ ! -f "$SETTINGS" ]; then
   INVITE=$(od -An -N5 -tx1 /dev/urandom | tr -d ' \n')
 fi
-printf 'DOMAIN=%s\nINVITE=%s\nBRANCH=%s\n' "$DOMAIN" "$INVITE" "$BRANCH" >"$SETTINGS"
+# Made once, also on a server set up before the stats page existed.
+[ -n "$STATS_KEY" ] || STATS_KEY=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
+printf 'DOMAIN=%s\nINVITE=%s\nBRANCH=%s\nSTATS_KEY=%s\n' "$DOMAIN" "$INVITE" "$BRANCH" "$STATS_KEY" >"$SETTINGS"
 chmod 600 "$SETTINGS"
 
 # ---- Checks before changing anything ----------------------------------------
@@ -124,6 +130,11 @@ WorkingDirectory=$APP/src/packages/server
 Environment=PATH=$APP/node/bin:/usr/bin:/bin
 Environment=HOST=127.0.0.1
 Environment=PORT=$GAME_PORT
+# Match numbers and feedback: /var/lib/dropline, made by systemd and kept across updates.
+StateDirectory=dropline
+Environment=STATS_DIR=/var/lib/dropline
+# STATS_KEY, read by systemd (as root) from the settings file.
+EnvironmentFile=$SETTINGS
 ExecStart=$APP/src/packages/server/node_modules/.bin/tsx src/index.ts
 Restart=always
 RestartSec=3
@@ -154,6 +165,13 @@ say "Setting up the web address and its padlock"
     echo "		}"
   fi
   echo "		handle /ws {"
+  echo "			reverse_proxy 127.0.0.1:$GAME_PORT"
+  echo "		}"
+  echo "		handle /api/* {"
+  echo "			reverse_proxy 127.0.0.1:$GAME_PORT"
+  echo "		}"
+  echo "		@stats path /stats /stats.json"
+  echo "		handle @stats {"
   echo "			reverse_proxy 127.0.0.1:$GAME_PORT"
   echo "		}"
   echo "		handle {"
@@ -188,6 +206,8 @@ else
   say "Dropline is online for everyone:"
   echo "   https://$DOMAIN"
 fi
+say "Your stats page (keep this link to yourself):"
+echo "   https://$DOMAIN/stats?key=$STATS_KEY"
 }
 
 main "$@"

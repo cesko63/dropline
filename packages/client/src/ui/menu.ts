@@ -35,6 +35,7 @@ export class Menu {
   onLeave: () => void = () => {};
   onSettings: () => void = () => {};
   onHangar: () => void = () => {};
+  onFeedback: () => void = () => {};
 
   private readonly overlay = el('overlay');
   private readonly choose = el('menu');
@@ -50,6 +51,7 @@ export class Menu {
   private readonly keys = el('menu-keys');
   private readonly settingsBox = el('settings');
   private readonly hangarBox = el('hangar');
+  private readonly feedbackBox = el('feedback');
   private readonly hangarSummary = el('hangar-summary');
   private readonly start = el<HTMLButtonElement>('start');
   /** Which of the two first screens was up before the settings opened. */
@@ -75,6 +77,8 @@ export class Menu {
     el('settings-menu').addEventListener('click', () => this.onSettings());
     el('settings-resume').addEventListener('click', () => this.onSettings());
     el('hangar-menu').addEventListener('click', () => this.onHangar());
+    el('feedback-menu').addEventListener('click', () => this.onFeedback());
+    el('feedback-resume').addEventListener('click', () => this.onFeedback());
     // The page shows these greyed out with "loading" until the game is ready.
     this.busy(false);
     el<HTMLButtonElement>('settings-menu').disabled = false;
@@ -100,6 +104,16 @@ export class Menu {
   hideHangar(): void {
     this.hangarBox.hidden = true;
     this.hideSub('hangar-menu');
+  }
+
+  /** The feedback form too, from either screen. */
+  showFeedback(): void {
+    this.showSub();
+  }
+
+  hideFeedback(): void {
+    this.feedbackBox.hidden = true;
+    this.hideSub(this.before === 'menu' ? 'feedback-menu' : 'feedback-resume');
   }
 
   /** What the player will deploy with, on the hangar button. */
@@ -249,7 +263,7 @@ export class Menu {
   }
 
   private get settingsOpen(): boolean {
-    return !this.settingsBox.hidden || !this.hangarBox.hidden;
+    return !this.settingsBox.hidden || !this.hangarBox.hidden || !this.feedbackBox.hidden;
   }
 
   /** Take the screen away without the mouse being captured (automated checks). */

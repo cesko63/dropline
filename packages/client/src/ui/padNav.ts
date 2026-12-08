@@ -1,6 +1,7 @@
 import type { Sfx } from '../audio/sfx';
 import { PAD_START } from '../input/input';
 import type { Pad } from '../input/gamepad';
+import type { FeedbackForm } from './feedback';
 import type { Hangar } from './hangar';
 import type { SettingsScreen } from './settingsScreen';
 
@@ -36,6 +37,7 @@ export class PadNav {
     private readonly settings: SettingsScreen,
     private readonly sfx: Sfx,
     private readonly hangar: Hangar,
+    private readonly feedback: FeedbackForm,
   ) {}
 
   /** Once a frame while the start screen is up. */
@@ -51,6 +53,7 @@ export class PadNav {
     if (p[PAD_START]) {
       if (this.settings.isOpen) this.settings.close();
       if (this.hangar.isOpen) this.hangar.close();
+      if (this.feedback.isOpen) this.feedback.close();
       this.onStart();
       return;
     }
@@ -58,6 +61,7 @@ export class PadNav {
     if (p[B] && this.hangar.isOpen) this.hangar.close();
     if (this.settings.isOpen && (p[LB] || p[RB])) this.settings.nextTab(p[RB] ? 1 : -1);
     if (p[B] && this.settings.isOpen) this.settings.close();
+    if (p[B] && this.feedback.isOpen) this.feedback.close();
     if (p[A]) {
       const f = this.focused();
       if (f) {
@@ -110,7 +114,7 @@ export class PadNav {
 
   /** Everything on screen that can be pressed or changed, in page order. */
   private targets(): HTMLElement[] {
-    return [...this.panel.querySelectorAll<HTMLElement>('button, input, [tabindex="0"]')].filter(
+    return [...this.panel.querySelectorAll<HTMLElement>('button, input, textarea, [tabindex="0"]')].filter(
       (e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null,
     );
   }

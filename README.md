@@ -70,7 +70,7 @@ seats with bots.
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Start the client with hot reload |
-| `pnpm host` | Start the game server on port 8787 (`PORT`, `SEED` and `MAP` change the port, the match and the map) |
+| `pnpm host` | Start the game server on port 8787 (`PORT`, `SEED` and `MAP` change the port, the match and the map; `STATS_DIR` and `STATS_KEY` the stats folder and page password) |
 | `pnpm dev:server` | The same, restarting when the code changes |
 | `pnpm lag` | Start the lag simulator on port 8788, in front of the server (see Multiplayer) |
 | `pnpm test` | Run the headless movement, combat, bot, mech, map, netcode, settings and sound tests |
@@ -184,6 +184,37 @@ per kind.
 What a player has learned is kept with the settings, so a returning player
 sees none of it. **Settings → Controls → Help** turns the tips off or shows
 every one again; the full controls list stays on the start and pause screens.
+
+## Stats and feedback
+
+The game counts what happens on its own, so balance and fixes can follow what
+players really do, and the start screen has a **Feedback** button for what they
+think. Both are read on the stats page, `/stats` on the game server (see
+`deploy/README.md` for the link with its key; on your own machine,
+http://localhost:8787/stats opens without one).
+
+- **Online matches** (recorded by the server, only those with a player in them):
+  length, score, winner, and for each player when they joined and left, whether
+  they stayed to the end, reconnects, and what they did: kills and deaths
+  (against bots and players apart), headshots, best streak, damage, shots, hits
+  and kills per weapon, what killed them, mechs called, piloted, lost and their
+  kills per frame.
+- **Practice matches** (sent by the page when one ends or is left, if played for
+  5 s or more): the same for the one player.
+- **Each visit** (sent by the page when it is hidden or closed): load time, time
+  on the page and in a match, frame rate and share of slow frames, ping, joins
+  and practices, which menus were opened, the hangar picks, the graphics setting,
+  browser, system, graphics card and screen, connections that ended badly and
+  the first few errors.
+- **Feedback**: a fun rating (1 to 5, optional), a topic, the player's words,
+  the callsign, and where they were (online or practice, map, match time, browser).
+
+A player is a random id the browser makes up and keeps (`dropline.player`); no
+address, email or real name is stored. The server keeps everything as lines of
+JSON in `STATS_DIR` and limits how much one address may send in an hour.
+`MatchTally` (`shared/src/sim/tally.ts`) does the counting for both server and
+page; `shared/src/net/stats.ts` holds the record formats and the checks on what
+a browser sends.
 
 ## When something goes wrong
 
@@ -1002,7 +1033,8 @@ packages/
     tests/                Settings, bindings, stick, sound, coaching, look, new map, bake, fit, mark and bug report tests
   server/             Dedicated game server (Node, WebSocket)
     src/index.ts          Sockets, the tick loop, /health
-    src/rooms/room.ts     One match: seats, command queues, snapshots, reconnects
+    src/rooms/room.ts     One match: seats, command queues, snapshots, reconnects, match records
+    src/stats/            Stats and feedback: saving records, the /api routes, the /stats page
     src/lagProxy.ts       Lag simulator
     tests/                Netcode tests: a server and clients on a simulated line
 ```

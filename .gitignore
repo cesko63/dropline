@@ -6,3 +6,5 @@ dist/
 tools/audio/.cache/
 # Pictures from pnpm read:spire-nine: made again by every run (the readings beside them are kept).
 packages/client/concepts/shots/readable/*.jpg
+# The game server's match numbers and feedback, when run from the source folder.
+packages/server/stats/
