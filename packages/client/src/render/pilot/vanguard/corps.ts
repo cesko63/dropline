@@ -138,6 +138,12 @@ export function vanguardCorps(): SuitBuild {
     .add('n', lathe([[0.026, 0.0], [0.037, -0.03], [0.041, -0.03], [0.03, 0.0]], 22), copper, [0, -0.04, 0])
     .glow('n', cyl(0.024, 0.004, 20), glow, [0, -0.044, 0]);
   const nozzle = nz.build().n!;
+  // The coolant cell in the weapon housing: glass between steel caps.
+  const cl = new SuitForge<'c'>(0.02);
+  cl.add('c', rbox(0.034, 0.07, 0.016, 0.005), coolant)
+    .add('c', rbox(0.036, 0.008, 0.019, 0.003), darkSteel, [0, 0.034, 0])
+    .add('c', rbox(0.036, 0.008, 0.019, 0.003), darkSteel, [0, -0.034, 0]);
+  const cell = cl.build().c!;
   for (let i = 0; i < 7; i++) {
     const a = i * 0.4 - 1.2;
     f.sym('chest', rbox(0.004, 0.034, 0.018, 0.001), darkSteel, [0.098 + 0.044 * Math.sin(a), 0.232, pz + 0.05 + 0.044 * Math.cos(a)], { rot: [0, a, 0] });
@@ -210,7 +216,6 @@ export function vanguardCorps(): SuitBuild {
     .add('foreArmR', cut(G, HALF_PI - 0.6, HALF_PI + 0.6, lerp(-0.215, -0.2), flat(-0.075), { thick: 0.008, lift: 0.005, ...hard, nu: 3, nv: 6 }), shell2, [0, 0, -0.004])
     .add('foreArmR', rbox(0.012, 0.15, 0.1, 0.005, 2), shell2, [-0.074, -0.13, -0.002])
     .add('foreArmR', rbox(0.07, 0.1, 0.012, 0.004), shell2, [-0.004, -0.08, -0.0745])
-    .add('foreArmR', rbox(0.034, 0.07, 0.016, 0.005), coolant, [-0.004, -0.08, -0.079])
     .sym('foreArmR', rbox(0.008, 0.084, 0.02, 0.003), steel, [0.024, -0.08, -0.078])
     .add('foreArmR', rbox(0.156, 0.02, 0.146, 0.006), darkSteel, [0, -0.262, 0])
     .add('foreArmR', rbox(0.152, 0.012, 0.142, 0.005), darkSteel, [0, -0.022, -0.005])
@@ -271,6 +276,8 @@ export function vanguardCorps(): SuitBuild {
     bones,
     mount,
     nozzle,
+    cell,
+    cellAt: [-0.004, -0.08, -0.079],
     pivots: [[0.098, -0.016, pz + 0.05], [-0.098, -0.016, pz + 0.05]],
     flameAt: [0, -0.059, 0],
     flameSize: 0.85,
@@ -278,6 +285,6 @@ export function vanguardCorps(): SuitBuild {
     glow,
     grime: 0.4,
     glowBoost: 2.4,
-    triangles: f.triangles + mount.triangles + nz.triangles * 2,
+    triangles: f.triangles + mount.triangles + nz.triangles * 2 + cl.triangles,
   };
 }

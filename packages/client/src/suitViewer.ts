@@ -25,11 +25,12 @@ type State =
   | 'wallrun L'
   | 'wallrun R'
   | 'jump'
+  | 'run jump'
   | 'double jump'
   | 'jetpack'
   | 'mantle'
   | 'death';
-const STATES: State[] = ['idle', 'walk', 'sprint', 'strafe L', 'strafe R', 'backpedal', 'run diagonal', 'back diagonal', 'crouch', 'crouch walk', 'slide', 'wallrun L', 'wallrun R', 'jump', 'double jump', 'jetpack', 'mantle', 'death'];
+const STATES: State[] = ['idle', 'walk', 'sprint', 'strafe L', 'strafe R', 'backpedal', 'run diagonal', 'back diagonal', 'crouch', 'crouch walk', 'slide', 'wallrun L', 'wallrun R', 'jump', 'run jump', 'double jump', 'jetpack', 'mantle', 'death'];
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const renderer = createRenderer(canvas);
@@ -211,7 +212,7 @@ function drive(p: Pilot, dt: number): void {
   s.wallrun.side = st === 'wallrun L' ? -1 : 1;
   s.mantle.active = st === 'mantle' && clock % 1.4 < 0.35;
   const speed =
-    st === 'walk' ? 5.5 : st === 'sprint' ? 9 : st === 'crouch walk' ? 2.8 : st === 'slide' ? 11 : s.wallrun.active ? 11.5 : st === 'jetpack' ? 4 : 0;
+    st === 'walk' ? 5.5 : st === 'sprint' ? 9 : st === 'crouch walk' ? 2.8 : st === 'slide' ? 11 : s.wallrun.active ? 11.5 : st === 'jetpack' ? 4 : st === 'run jump' ? 8 : 0;
   // Running "forward" along -Z; the body turns to match when momentum decides facing.
   s.vel.x = 0;
   s.vel.z = -speed;
@@ -225,20 +226,20 @@ function drive(p: Pilot, dt: number): void {
   };
   const w = way[st];
   if (w) [s.vel.x, s.vel.z] = w;
-  if (st === 'jump' || st === 'double jump') {
+  if (st === 'jump' || st === 'run jump' || st === 'double jump') {
     // Jump, (jump again at the top), fall, land, stand a beat, repeat.
     if (s.grounded) {
       if (clock > 0.7) {
         s.grounded = false;
         s.vel.y = 7;
         clock = 0;
-        (s as { dbl?: boolean }).dbl = false;
+        s.airJumpsUsed = 0;
       }
     } else {
       s.vel.y -= 20 * dt;
-      if (st === 'double jump' && !(s as { dbl?: boolean }).dbl && s.vel.y < 0.5) {
+      if (st === 'double jump' && s.airJumpsUsed === 0 && s.vel.y < 0.5) {
         s.vel.y = 7.4;
-        (s as { dbl?: boolean }).dbl = true;
+        s.airJumpsUsed = 1;
       }
       s.pos.y += s.vel.y * dt;
       if (s.pos.y <= 0) {
@@ -283,13 +284,17 @@ let lastHit = 0;
 let yaw = 0.5;
 let tilt = 0.18;
 let dist = 5.2;
+/** Where the orbit looks: across, and up. */
+let lookX = 0;
+let lookY = 1;
 let last = performance.now();
 const vm = new Viewmodel();
 const armCam = new THREE.PerspectiveCamera(40, 1, 0.01, 10);
 let armDist = 0.6;
 
 function frame(now: number): void {
-  let dt = Math.min(0.05, (now - last) / 1000);
+  // A frame the browser had queued can carry an older time than a hand step: never step back.
+  let dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (opts.slow) dt *= 0.25;
   clock += dt;
@@ -370,7 +375,7 @@ function frame(now: number): void {
     if (!manual) requestAnimationFrame(frame);
     return;
   }
-  const target = new THREE.Vector3(0, 1.0, 0);
+  const target = new THREE.Vector3(lookX, lookY, 0);
   camera.position.set(
     target.x + Math.sin(yaw) * Math.cos(tilt) * dist,
     target.y + Math.sin(tilt) * dist,
@@ -409,10 +414,12 @@ requestAnimationFrame(frame);
     refresh();
   },
   refresh,
-  view(y: number, t: number, d: number) {
+  view(y: number, t: number, d: number, at = 1, across = 0) {
     yaw = y;
     tilt = t;
     dist = d;
+    lookY = at;
+    lookX = across;
   },
   /** Stop the frame loop and step it by hand: `suits.step(1/60, 30)`. */
   step(dt: number, n = 1) {
@@ -423,4 +430,6 @@ requestAnimationFrame(frame);
     }
   },
   pilots,
+  /** The first-person arm: `suits.vm.setFov(50)` frames it for another field of view. */
+  vm,
 };

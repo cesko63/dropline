@@ -190,8 +190,10 @@ export class ArmGun {
     readonly level: number,
     /** Pieces cast shadows. */
     shadows = true,
+    /** Drawn in the first-person scene. */
+    near = false,
   ) {
-    this.shop = new Shop('gun', side, level, shadows);
+    this.shop = new Shop('gun', side, level, shadows, near);
     this.printMat = heatMaterial('#2a2622', 0.8);
     const { lever, dial } = this.buildBreech();
     this.bolt = lever;

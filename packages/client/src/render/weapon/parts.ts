@@ -314,9 +314,14 @@ export interface GunMats {
 
 const mats: GunMats[] = [];
 
-/** The gun's materials for a side, shared by every gun of that side (first person and third). */
-export function gunMats(side: 0 | 1): GunMats {
-  return (mats[side] ??= {
+/**
+ * The gun's materials for a side, shared by every gun of that side in the world.
+ * The first-person arm has a set of its own (`near`): a map lights the eye's own
+ * scene its own way (render/pipeline.ts), and a material keeps the light of the
+ * scene it is first drawn in.
+ */
+export function gunMats(side: 0 | 1, near = false): GunMats {
+  return (mats[side + (near ? 2 : 0)] ??= {
     body: suitMaterial({ grime: 0.25, chips: 0.35, scale: 1.3 }),
     glow: glowMaterial(3),
     decal: gunMarkMaterial(),
@@ -400,9 +405,11 @@ export class Shop {
     readonly level: number,
     /** Pieces cast shadows. */
     private readonly shadows = true,
+    /** Drawn in the first-person scene (`gunMats`). */
+    near = false,
   ) {
     this.K = GUN_PAL[side];
-    this.M = gunMats(side);
+    this.M = gunMats(side, near);
     const key = `${what} ${side} ${level}`;
     let kit = kits.get(key);
     if (!kit) kits.set(key, (kit = []));

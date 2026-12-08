@@ -139,6 +139,8 @@ export class CameraRig {
 
     // Landing dip on a damped spring.
     if (events & MoveEvent.Land && s.landSpeed > 4) this.dip.v -= Math.min(s.landSpeed, 22) * 0.085;
+    // A jump in the air: the jets' kick shoves the view down a touch before it lifts.
+    if (events & MoveEvent.DoubleJump) this.dip.v -= 0.55;
     stepSpring(this.dip, mech ? 120 : 190, mech ? 16 : 22, dt);
     this.dip.x = clamp(this.dip.x, -0.35, 0.1);
 

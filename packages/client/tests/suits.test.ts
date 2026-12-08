@@ -26,7 +26,7 @@ describe('Vanguard suits', () => {
     });
   }
 
-  it('every level has the same bones, launcher arm and nozzle', () => {
+  it('every level has the same bones, launcher arm, nozzle and coolant cell', () => {
     for (const build of [vanguardCorps, vanguardZero]) {
       const [near, mid, far] = DETAIL.map((d) => withDetail(d, build));
       const bones = Object.keys(near.bones).sort();
@@ -35,6 +35,7 @@ describe('Vanguard suits', () => {
       for (const l of [near, mid, far]) {
         expect(Object.keys(l.mount.parts).sort()).toEqual(['boom', 'ram', 'rod']);
         expect(l.nozzle.body).toBeTruthy();
+        expect(l.cell.body).toBeTruthy();
         expect(l.pivots).toHaveLength(2);
       }
     }
@@ -80,7 +81,7 @@ describe('Vanguard suits', () => {
 /** Triangles a build spends on one material, across its bones, launcher arm and both nozzles. */
 function triangles(b: SuitBuild, kind: 'body' | 'glow' | 'decal'): number {
   const n = (g?: { getAttribute(name: string): { count: number } }): number => (g ? g.getAttribute('position').count / 3 : 0);
-  let sum = 2 * n(b.nozzle[kind]);
+  let sum = 2 * n(b.nozzle[kind]) + n(b.cell[kind]);
   for (const m of Object.values(b.bones)) sum += n(m?.[kind]);
   for (const m of Object.values(b.mount.parts)) sum += n(m?.[kind]);
   return sum;

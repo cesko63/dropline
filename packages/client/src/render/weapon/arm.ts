@@ -5,6 +5,7 @@ import { CASES, CASE_KINDS, Casings, MuzzleFlash, NearFx, caseGeometry, roundLen
 import { ArmGun } from './gun';
 import { GM } from './marks';
 import { DECAL, FACE, HALF_PI, Shop, band, front, heatMaterial, plan, rrect, screw, setHeat, side, stadium, xcyl, zcyl, type GF, type P2, type V3 } from './parts';
+import { RELOAD, between } from './reload';
 
 /**
  * The suit's weapon arm as the player sees it: the housing round the wrist
@@ -18,22 +19,45 @@ import { DECAL, FACE, HALF_PI, Shop, band, front, heatMaterial, plan, rrect, scr
  *   the printer reshapes the barrel.
  * - The cooling chamber on top: three heat-sink pads glowing through their
  *   slotted covers as the cell fills, under seven louvres that open to vent.
- * - The coolant cell clamped in its port behind them: on a reload the clamps
- *   open, the cell lifts and is thrown out hot and steaming, the housing
- *   vents, a fresh cell slides in and the clamps close.
+ * - The coolant cell clamped in its port behind them. On a reload (./reload.ts)
+ *   the clamps open, the free hand comes up, pulls the cell and throws it out
+ *   hot and steaming; the housing vents while the hand fetches a fresh cell,
+ *   which it slides in until the clamps close on it.
  * - A readout on the back: rounds left, the weapon, heat, and what it is doing.
  * - The hand and forearm of the suit it belongs to: the Corps hardsuit's
  *   glove and undersuit with a shell bracer, or the Z.E.R.O frame's steel
- *   fingers over crimson fibre.
+ *   fingers over crimson fibre. The free hand, seen only on a reload, is the
+ *   same hand mirrored.
  */
 
 const BARREL_Y = 0.05;
 const GUN_Z = -0.183;
 const CELL_SEAT = new THREE.Vector3(-0.03, 0.094, 0.05);
-/** Reload, as a share of its time: the spent cell leaves, the housing vents, a fresh cell seats. */
-const CELL_OUT = 0.14;
-const VENT_END = 0.6;
-const CELL_IN = 0.85;
+/** The cell's grab handle, from its middle: the free hand holds it here. */
+const HANDLE = new THREE.Vector3(-0.0248, 0, 0.03);
+/** Where the cell goes on a reload (./reload.ts): popped up by the clamps, pulled clear, thrown, and the fresh one behind the port. */
+const CELL_LIFT = CELL_SEAT.clone().add(new THREE.Vector3(0, 0.03, 0));
+const CELL_PULLED = CELL_SEAT.clone().add(new THREE.Vector3(-0.08, 0.1, 0.04));
+const CELL_FLUNG = CELL_SEAT.clone().add(new THREE.Vector3(-0.2, 0.13, 0.07));
+const CELL_READY = CELL_SEAT.clone().add(new THREE.Vector3(0, 0.025, 0.2));
+/** The spent cell tips this far as the hand flings it. */
+const FLING_TIP = 0.7;
+/** The free hand out of sight, below the view to the left. */
+const HAND_AWAY = new THREE.Vector3(-0.3, -0.32, 0.3);
+/** The free hand where it lets the spent cell go. */
+const HAND_FLUNG = HANDLE.clone().applyEuler(new THREE.Euler(0, 0, FLING_TIP)).add(CELL_FLUNG);
+/** How the free hand turns holding the cell's handle (knuckles up, the forearm down toward the player), and out of sight. */
+const HAND_GRIP_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(HALF_PI - 0.35, 0, -0.35));
+const HAND_AWAY_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(HALF_PI - 0.7, 0, -0.8));
+/**
+ * Each suit's hand as the arm has it (`buildHand`): the middle of its grip, and
+ * the turn that lays the grip along Y with the knuckles to -Z. The free hand is
+ * that hand mirrored, held there.
+ */
+const OFF_GRIP: [V3, V3][] = [
+  [[0.004, -0.08, -0.163], [0, 0, 0]],
+  [[0, -0.1, -0.19], [0, 0, HALF_PI]],
+];
 const CASE_OF: Record<string, CaseKind> = { scattergun: 'shell', carbine: 'rifle', longshot: 'magnum' };
 /** The print head's face, where each round's base sits as it is printed, and the bay's front wall. */
 const PRINT_Z = -0.0136;
@@ -116,7 +140,10 @@ export class FirstPersonArm {
   /** How hot the housing is, 0..1, as the heat sinks show it. */
   heat = 0;
   private pulse = 0;
+  /** The free hand, which comes into view only to swap the cell: the suit's own hand, mirrored. */
+  private readonly offHand = new THREE.Group();
   private cellOut = false;
+  private cellThrown = false;
   private steamT = 0;
   private idle = 0;
   private scale = 1;
@@ -132,10 +159,10 @@ export class FirstPersonArm {
     /** Detail level of the housing and barrel: 0 close up, 1 on a slow computer. */
     level: number,
   ) {
-    this.shop = new Shop('arm', side, level, false);
+    this.shop = new Shop('arm', side, level, false, true);
     this.casings = new Casings(side, 24, level, false);
     this.casings.puff = (p, vx, vy, vz, s0, s1, life, alpha) => this.fx.puff(p, vx, vy, vz, s0, s1, life, alpha);
-    this.gun = new ArmGun(side, level, false);
+    this.gun = new ArmGun(side, level, false, true);
     this.gun.root.position.set(0, BARREL_Y, GUN_Z);
     this.root.add(this.gun.root);
     this.gun.muzzle.add(this.flash.root);
@@ -160,7 +187,8 @@ export class FirstPersonArm {
     spent.visible = false;
     this.spent = { obj: spent, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0 };
     this.buildHand();
-    this.root.add(this.hand, this.vents, this.breech);
+    this.buildOffHand();
+    this.root.add(this.hand, this.offHand, this.vents, this.breech);
     this.vents.position.set(0, 0.1, -0.1);
     this.breech.position.set(0, BARREL_Y, GUN_Z - 0.046);
   }
@@ -255,7 +283,7 @@ export class FirstPersonArm {
     }
 
     // Heat fills the cell with every shot and drains while it vents.
-    const cooled = reloading < 0 ? 1 : clamp01(1 - (reloading - CELL_OUT) / (VENT_END - CELL_OUT));
+    const cooled = reloading < 0 ? 1 : clamp01(1 - (reloading - RELOAD.out) / (RELOAD.port - RELOAD.out));
     this.heat = damp(this.heat, s.filled * cooled, 10, dt);
     this.pulse = Math.max(0, this.pulse - dt * 9);
     const h = this.heat;
@@ -264,7 +292,7 @@ export class FirstPersonArm {
     this.drawScreen(s, h);
     setHeat(this.heatMat, Math.min(1, h * 0.95 + 0.12 * this.pulse + flicker), 1.25);
 
-    const venting = reloading >= CELL_OUT && reloading < CELL_IN ? 1 : 0;
+    const venting = reloading >= RELOAD.out && reloading < RELOAD.seated ? 1 : 0;
     this.fins.forEach((fin, i) => (fin.rotation.x = damp(fin.rotation.x, venting * (0.95 - i * 0.04), 15 - i * 1.2, dt)));
     this.updateCell(dt, reloading);
 
@@ -315,48 +343,99 @@ export class FirstPersonArm {
     }
   }
 
-  private updateCell(dt: number, reloading: number): void {
+  /**
+   * The cell swap (./reload.ts): the clamps open, the free hand pulls the spent
+   * cell and throws it, the housing vents while the hand is away, and the hand
+   * brings a fresh cell in behind the port and pushes it home.
+   */
+  private updateCell(dt: number, r: number): void {
+    const R = RELOAD;
     const cell = this.cell;
-    // The clamps stand open from just before the cell leaves until just after the fresh one seats.
-    const clampOpen = reloading < 0 ? 0 : smooth(clamp01(reloading / 0.06)) * (1 - smooth(clamp01((reloading - CELL_IN) / 0.07)));
+    const hand = this.offHand;
+    // The clamps stand open from the grab until just after the fresh cell seats.
+    const clampOpen = r < 0 ? 0 : between(r, R.grab, R.grab + 0.04) * (1 - between(r, R.seated, R.seated + 0.05));
     this.latches.forEach((l, i) => (l.rotation.x = (i ? 1 : -1) * 1.15 * clampOpen));
-    if (reloading < 0) {
-      this.cellOut = false;
-      cell.visible = true;
+    hand.visible = r >= 0;
+    cell.visible = true;
+    cell.rotation.set(0, 0, 0);
+    if (r < 0) {
+      this.cellOut = this.cellThrown = false;
       cell.position.copy(CELL_SEAT);
       return;
     }
-    if (reloading < CELL_OUT) {
-      cell.visible = true;
-      cell.position.copy(CELL_SEAT);
-      cell.position.y += 0.03 * smooth(clamp01((reloading - 0.05) / (CELL_OUT - 0.05)));
-      return;
-    }
-    if (!this.cellOut) {
+    if (r >= R.out && !this.cellOut) {
+      // The port opens: the housing blows off its steam.
       this.cellOut = true;
-      const sp = this.spent;
-      cell.getWorldPosition(sp.obj.position);
-      cell.getWorldQuaternion(sp.obj.quaternion);
-      sp.vel.set(-0.55 - Math.random() * 0.2, 1.25 + Math.random() * 0.2, 0.1).applyQuaternion(this.root.getWorldQuaternion(tq)).multiplyScalar(this.scale * 1.1);
-      sp.spin.set(7 + Math.random() * 5, 3, 9 + Math.random() * 5);
-      sp.life = 1.2;
-      sp.obj.visible = true;
-      setHeat(this.spentMat, Math.max(0.5, this.heat), 1.4);
       this.steam(this.vents, 6, 1);
     }
-    if (reloading < VENT_END) {
+    if (r >= R.toss && !this.cellThrown) {
+      this.cellThrown = true;
+      this.throwCell();
+    }
+
+    // Where the cell is, and how close the hand is to it (1: holding it).
+    let near = 1;
+    if (r < R.grab) {
+      cell.position.copy(CELL_SEAT);
+      near = between(r, 0, R.grab);
+      hand.position.lerpVectors(HAND_AWAY, tv.addVectors(CELL_SEAT, HANDLE), near);
+    } else if (r < R.toss) {
+      const t = r < R.out ? 0 : (r - R.out) / (R.toss - R.out);
+      if (r < R.out) cell.position.lerpVectors(CELL_SEAT, CELL_LIFT, between(r, R.grab, R.out));
+      else this.cellPath(t, cell);
+      if (t > 0 && Math.random() < dt * 25) this.steam(cell, 1, 0.6);
+    } else if (r < R.belt) {
       cell.visible = false;
-      // Steam thins out as the housing cools.
-      this.steamT += dt * (1.2 - (reloading - CELL_OUT) / (VENT_END - CELL_OUT));
+      near = 1 - between(r, R.toss, R.toss + 0.12);
+      hand.position.lerpVectors(HAND_AWAY, HAND_FLUNG, near);
+    } else if (r < R.port) {
+      near = between(r, R.belt, R.port);
+      cell.position.lerpVectors(tv.subVectors(HAND_AWAY, HANDLE), CELL_READY, near);
+      cell.rotation.z = 0.6 * (1 - near);
+    } else if (r < R.release) {
+      cell.position.lerpVectors(CELL_READY, CELL_SEAT, between(r, R.port, R.seated));
+    } else {
+      cell.position.copy(CELL_SEAT);
+      near = 1 - between(r, R.release, 1);
+      hand.position.lerpVectors(HAND_AWAY, tv.addVectors(CELL_SEAT, HANDLE), near);
+    }
+    // Holding the cell, the hand is on its handle.
+    const held = cell.visible && r >= R.grab && r < R.release;
+    if (held) hand.position.copy(HANDLE).applyEuler(cell.rotation).add(cell.position);
+    hand.quaternion.slerpQuaternions(HAND_AWAY_Q, HAND_GRIP_Q, near);
+
+    // The housing vents while the port stands open, thinning as it cools.
+    if (r >= R.out && r < R.port) {
+      this.steamT += dt * (1.2 - (r - R.out) / (R.port - R.out));
       if (this.steamT > 0.04) {
         this.steamT = 0;
         this.steam(this.vents, 1, 1);
       }
-      return;
     }
-    const seat = smooth(clamp01((reloading - VENT_END) / (CELL_IN - VENT_END)));
-    cell.visible = true;
-    cell.position.set(CELL_SEAT.x, CELL_SEAT.y + 0.02 * (1 - seat), CELL_SEAT.z + 0.2 * (1 - seat));
+  }
+
+  /** The spent cell on its way out in the hand: pulled clear of the port, then flung, tipping as it goes; `t` 0..1. */
+  private cellPath(t: number, cell: THREE.Object3D): void {
+    const u = 1 - t;
+    cell.position
+      .copy(CELL_LIFT)
+      .multiplyScalar(u * u)
+      .addScaledVector(CELL_PULLED, 2 * u * t)
+      .addScaledVector(CELL_FLUNG, t * t);
+    cell.rotation.z = FLING_TIP * t;
+  }
+
+  /** The hand lets the spent cell go: it flies on, tumbling, glowing and steaming (`updateSpent`). */
+  private throwCell(): void {
+    const sp = this.spent;
+    this.cellPath(1, this.cell);
+    this.cell.getWorldPosition(sp.obj.position);
+    this.cell.getWorldQuaternion(sp.obj.quaternion);
+    sp.vel.set(-1.1 - Math.random() * 0.25, 0.9 + Math.random() * 0.25, 0.15).applyQuaternion(this.root.getWorldQuaternion(tq)).multiplyScalar(this.scale);
+    sp.spin.set(5 + Math.random() * 4, 3, 9 + Math.random() * 5);
+    sp.life = 1.2;
+    sp.obj.visible = true;
+    setHeat(this.spentMat, Math.max(0.5, this.heat), 1.4);
   }
 
   /** The spent cell falls out of view, glowing and steaming as it goes. */
@@ -716,6 +795,19 @@ export class FirstPersonArm {
         }),
       );
     }
+  }
+
+  /** The free hand: the arm's own hand and forearm mirrored, held by the middle of its grip so it can take the cell's handle. */
+  private buildOffHand(): void {
+    const [grip, turn] = OFF_GRIP[this.side];
+    const mirror = this.hand.clone();
+    mirror.scale.x = -1;
+    mirror.position.set(grip[0], -grip[1], -grip[2]);
+    const holder = new THREE.Group();
+    holder.rotation.set(...turn);
+    holder.add(mirror);
+    this.offHand.add(holder);
+    this.offHand.visible = false;
   }
 
   /** Every part out (the spent cell, the flash, a case of each kind), for the card to make their shaders. Returns the way back. */
