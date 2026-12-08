@@ -7,7 +7,7 @@ import { skinLevel, type SkinnedLevel } from './vanguard/skinned';
 import { suitMaterial } from './vanguard/surface';
 import { vanguardZero } from './vanguard/zero';
 
-export { POD_MUZZLE } from './vanguard/launcher';
+export { POD_MUZZLE, TUBE_X } from './vanguard/launcher';
 export type { SuitBuild, V3 };
 
 /**
@@ -35,7 +35,8 @@ export interface Halo {
 export interface Suit {
   /**
    * One build per detail level, close up first. Only the middle one keeps its
-   * parts bone by bone (for stains and gibs); the others are drawn as `skinned`.
+   * parts bone by bone (for stains and gibs), and the close-up one its launcher
+   * (for the first-person view); the rest is drawn as `skinned`.
    */
   levels: SuitBuild[];
   /** Each level as skinned meshes, as it is drawn. */
@@ -68,7 +69,10 @@ export function suit(team: number): Suit {
   return (suits[t] ??= (() => {
     const built = DETAIL.map((d) => withDetail(d, t === 1 ? vanguardZero : vanguardCorps));
     const skinned = built.map(skinLevel);
-    const levels = built.map((b, i) => (i === MID ? b : { ...b, bones: {}, mount: { ...b.mount, parts: {} }, nozzle: {}, cell: {} }));
+    // The close-up level also keeps its launcher, for the first-person view (viewmodel.ts).
+    const levels = built.map((b, i) =>
+      i === MID ? b : { ...b, bones: i === 0 ? { pod: b.bones.pod } : {}, mount: { ...b.mount, parts: {} }, nozzle: {}, cell: {} },
+    );
     return { levels, skinned, halos: HALOS[t], pulse: t === 1 ? 0.22 : 0 };
   })());
 }
@@ -76,11 +80,14 @@ export function suit(team: number): Suit {
 /** The suit's one material (shared by every pilot of the team): each vertex carries its own surface. */
 export function suitSkin(team: number): THREE.MeshStandardMaterial {
   const t = team === 1 ? 1 : 0;
-  return (skins[t] ??= (() => {
-    const b = suit(t).levels[0];
-    const m = suitMaterial({ grime: b.grime, emissive: b.emissive, emissiveIntensity: b.emissiveIntensity });
-    // Thin shells (visor rims, cuffs) are seen from inside too.
-    m.side = THREE.DoubleSide;
-    return m;
-  })());
+  return (skins[t] ??= newSuitSkin(t));
+}
+
+/** A material of its own for the suit's parts, for a view drawn apart from the world (the first-person launcher). */
+export function newSuitSkin(team: number): THREE.MeshStandardMaterial {
+  const b = suit(team).levels[0];
+  const m = suitMaterial({ grime: b.grime, emissive: b.emissive, emissiveIntensity: b.emissiveIntensity });
+  // Thin shells (visor rims, cuffs) are seen from inside too.
+  m.side = THREE.DoubleSide;
+  return m;
 }

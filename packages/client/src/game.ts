@@ -1415,7 +1415,8 @@ export class Game {
         if (a.inMech && !firstPerson) this.fx.muzzleSmoke(muzzle, e.weapon !== 'autocannon');
         body.fireFlash();
         if (mine) {
-          this.viewmodel.fire();
+          // The first-person arm only kicks (and throws its cases) while it is the one on screen.
+          if (firstPerson) this.viewmodel.fire();
           if (source !== 'server') this.input.rumble(a.inMech ? 0.35 : 0, a.inMech ? 0.3 : (WEAPONS[e.weapon]?.pellets ?? 1) > 1 ? 0.45 : 0.18, a.inMech ? 70 : 45);
         }
         this.sfx.fire(e.weapon, mine ? null : a.p.pos);
