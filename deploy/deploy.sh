@@ -21,6 +21,9 @@ SETTINGS=/etc/dropline.env
 say() { printf '\n== %s\n' "$*"; }
 fail() { printf '\nSTOPPED: %s\nNothing else was changed.\n' "$*" >&2; exit 1; }
 
+# Everything runs inside main, so when the script is piped in (curl ... | bash),
+# bash has read all of it before any command can swallow the rest of the pipe.
+main() {
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
 
 # ---- Settings --------------------------------------------------------------
@@ -29,7 +32,7 @@ DOMAIN="" INVITE="" BRANCH=main
 [ -n "${1:-}" ] && DOMAIN="$1"
 [ -n "$DOMAIN" ] || fail "give the web address, for example: sudo bash deploy.sh dropline.duckdns.org"
 if [ ! -f "$SETTINGS" ]; then
-  INVITE=$(tr -dc 'a-z0-9' </dev/urandom | head -c 10)
+  INVITE=$(od -An -N5 -tx1 /dev/urandom | tr -d ' \n')
 fi
 printf 'DOMAIN=%s\nINVITE=%s\nBRANCH=%s\n' "$DOMAIN" "$INVITE" "$BRANCH" >"$SETTINGS"
 chmod 600 "$SETTINGS"
@@ -45,12 +48,12 @@ esac
 
 # Ports 80 and 443 must be free, or already held by the Caddy this script set up.
 for port in 80 443; do
-  holder=$(ss -ltnpH "sport = :$port" | grep -o 'users:(("[^"]*' | cut -d'"' -f2 | sort -u | tr '\n' ' ')
+  holder=$(ss -ltnpH "sport = :$port" | grep -o 'users:(("[^"]*' | cut -d'"' -f2 | sort -u | tr '\n' ' ' || true)
   if [ -n "$holder" ] && { [ "$holder" != "caddy " ] || ! grep -q '^# dropline' /etc/caddy/Caddyfile 2>/dev/null; }; then
     fail "port $port is already used by: $holder(probably SOLREAPER). Send this message to Claude to adapt the setup."
   fi
 done
-holder=$(ss -ltnpH "sport = :$GAME_PORT" | grep -o 'users:(("[^"]*' | cut -d'"' -f2 | sort -u)
+holder=$(ss -ltnpH "sport = :$GAME_PORT" | grep -o 'users:(("[^"]*' | cut -d'"' -f2 | sort -u || true)
 if [ -n "$holder" ] && [ "$holder" != node ]; then
   fail "port $GAME_PORT is already used by: $holder"
 fi
@@ -185,3 +188,6 @@ else
   say "Dropline is online for everyone:"
   echo "   https://$DOMAIN"
 fi
+}
+
+main "$@"
