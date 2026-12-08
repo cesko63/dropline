@@ -186,10 +186,11 @@ export function fireAtlas(): THREE.CanvasTexture {
 }
 
 /**
- * Marks left on a surface, as coverage in every colour channel (an alpha map,
- * so each kind of mark takes its own tint): tile 0 a bullet hole with
- * a chipped rim, tile 1 a blast scorch with streaks thrown out from the middle,
- * tile 2 a smaller pockmark, tile 3 a scuff of dust for a heavy footfall.
+ * Marks left on a surface, coverage in alpha, so each kind of mark takes its own
+ * tint: tile 0 a bullet hole with a chipped rim, tile 1 a blast scorch with
+ * streaks thrown out from the middle, tile 2 a crater, tile 3 a scuff of dust for
+ * a heavy footfall. The holes are dark with light broken chips round them in the
+ * colour channels, so they read on dark wet ground too; the rest is white.
  */
 export function markAtlas(): THREE.CanvasTexture {
   const tile = 128;
@@ -208,10 +209,12 @@ export function markAtlas(): THREE.CanvasTexture {
           const r = Math.hypot(u, v) * 2;
           const n = noise(u * 9 + t * 4, v * 9, 4);
           let a: number;
+          let shade = 1;
           if (t === 0 || t === 2) {
             const hole = t === 0 ? 0.16 : 0.24;
             const rim = r + (n - 0.5) * 0.35;
             a = rim < hole ? 1 : Math.max(0, 0.75 * (1 - smoothstep(hole, 0.85, rim)) * (0.5 + n));
+            shade = rim < hole ? 0.04 : 0.45 + 0.55 * smoothstep(0.35, 0.7, n);
           } else if (t === 1) {
             const ang = Math.atan2(v, u);
             let streak = 0;
@@ -227,8 +230,8 @@ export function markAtlas(): THREE.CanvasTexture {
             a = (1 - smoothstep(0.2, 0.95, r + (n - 0.5) * 0.5)) * (0.3 + n * 0.5);
           }
           const i = ((oy + y) * size + ox + x) * 4;
-          px[i] = px[i + 1] = px[i + 2] = Math.min(1, Math.max(0, a)) * 255;
-          px[i + 3] = 255;
+          px[i] = px[i + 1] = px[i + 2] = shade * 255;
+          px[i + 3] = Math.min(1, Math.max(0, a)) * 255;
         }
       }
     }

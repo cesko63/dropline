@@ -1,0 +1,3350 @@
+[
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 3423,
+   "seen": {
+    "normal": {
+     "ratio": 1.87,
+     "dE": 17.8
+    },
+    "protan": {
+     "ratio": 1.82,
+     "dE": 15.3
+    },
+    "deutan": {
+     "ratio": 1.9,
+     "dE": 16.7
+    },
+    "tritan": {
+     "ratio": 1.86,
+     "dE": 18.6
+    }
+   },
+   "picture": "high-avenue-from-the-south-10-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 59602,
+   "seen": {
+    "normal": {
+     "ratio": 2.5,
+     "dE": 24.7
+    },
+    "protan": {
+     "ratio": 2.36,
+     "dE": 21.8
+    },
+    "deutan": {
+     "ratio": 2.59,
+     "dE": 24.1
+    },
+    "tritan": {
+     "ratio": 2.5,
+     "dE": 24.9
+    }
+   },
+   "picture": "high-avenue-from-the-south-10-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 516,
+   "seen": {
+    "normal": {
+     "ratio": 1.35,
+     "dE": 8.8
+    },
+    "protan": {
+     "ratio": 1.32,
+     "dE": 7.1
+    },
+    "deutan": {
+     "ratio": 1.37,
+     "dE": 8.1
+    },
+    "tritan": {
+     "ratio": 1.34,
+     "dE": 9.4
+    }
+   },
+   "picture": "high-avenue-from-the-south-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 8289,
+   "seen": {
+    "normal": {
+     "ratio": 1.79,
+     "dE": 15
+    },
+    "protan": {
+     "ratio": 1.78,
+     "dE": 14.4
+    },
+    "deutan": {
+     "ratio": 1.8,
+     "dE": 14.7
+    },
+    "tritan": {
+     "ratio": 1.79,
+     "dE": 14.7
+    }
+   },
+   "picture": "high-avenue-from-the-south-25-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 127,
+   "seen": {
+    "normal": {
+     "ratio": 1.16,
+     "dE": 4.1
+    },
+    "protan": {
+     "ratio": 1.16,
+     "dE": 3.9
+    },
+    "deutan": {
+     "ratio": 1.16,
+     "dE": 4
+    },
+    "tritan": {
+     "ratio": 1.16,
+     "dE": 4.3
+    }
+   },
+   "picture": "high-avenue-from-the-south-50-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 2014,
+   "seen": {
+    "normal": {
+     "ratio": 1.22,
+     "dE": 6.4
+    },
+    "protan": {
+     "ratio": 1.22,
+     "dE": 5.9
+    },
+    "deutan": {
+     "ratio": 1.22,
+     "dE": 5.8
+    },
+    "tritan": {
+     "ratio": 1.22,
+     "dE": 5.9
+    }
+   },
+   "picture": "high-avenue-from-the-south-50-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 3412,
+   "seen": {
+    "normal": {
+     "ratio": 1.6,
+     "dE": 12.3
+    },
+    "protan": {
+     "ratio": 1.56,
+     "dE": 11.5
+    },
+    "deutan": {
+     "ratio": 1.62,
+     "dE": 12.3
+    },
+    "tritan": {
+     "ratio": 1.59,
+     "dE": 12.5
+    }
+   },
+   "picture": "high-avenue-from-the-north-10-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 59647,
+   "seen": {
+    "normal": {
+     "ratio": 2.66,
+     "dE": 24.8
+    },
+    "protan": {
+     "ratio": 2.57,
+     "dE": 23.6
+    },
+    "deutan": {
+     "ratio": 2.71,
+     "dE": 24.8
+    },
+    "tritan": {
+     "ratio": 2.65,
+     "dE": 24.9
+    }
+   },
+   "picture": "high-avenue-from-the-north-10-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 516,
+   "seen": {
+    "normal": {
+     "ratio": 1.52,
+     "dE": 10.7
+    },
+    "protan": {
+     "ratio": 1.48,
+     "dE": 9.8
+    },
+    "deutan": {
+     "ratio": 1.54,
+     "dE": 10.8
+    },
+    "tritan": {
+     "ratio": 1.51,
+     "dE": 10.7
+    }
+   },
+   "picture": "high-avenue-from-the-north-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 8036,
+   "seen": {
+    "normal": {
+     "ratio": 2.39,
+     "dE": 21.2
+    },
+    "protan": {
+     "ratio": 2.36,
+     "dE": 20.7
+    },
+    "deutan": {
+     "ratio": 2.4,
+     "dE": 21.2
+    },
+    "tritan": {
+     "ratio": 2.39,
+     "dE": 21.3
+    }
+   },
+   "picture": "high-avenue-from-the-north-25-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 127,
+   "seen": {
+    "normal": {
+     "ratio": 1.28,
+     "dE": 6.4
+    },
+    "protan": {
+     "ratio": 1.27,
+     "dE": 6.2
+    },
+    "deutan": {
+     "ratio": 1.28,
+     "dE": 6.4
+    },
+    "tritan": {
+     "ratio": 1.28,
+     "dE": 6.3
+    }
+   },
+   "picture": "high-avenue-from-the-north-50-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 2026,
+   "seen": {
+    "normal": {
+     "ratio": 1.59,
+     "dE": 11.9
+    },
+    "protan": {
+     "ratio": 1.58,
+     "dE": 11.4
+    },
+    "deutan": {
+     "ratio": 1.59,
+     "dE": 11.6
+    },
+    "tritan": {
+     "ratio": 1.59,
+     "dE": 11.9
+    }
+   },
+   "picture": "high-avenue-from-the-north-50-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 3410,
+   "seen": {
+    "normal": {
+     "ratio": 1.88,
+     "dE": 17
+    },
+    "protan": {
+     "ratio": 1.86,
+     "dE": 16.4
+    },
+    "deutan": {
+     "ratio": 1.9,
+     "dE": 17
+    },
+    "tritan": {
+     "ratio": 1.88,
+     "dE": 17.1
+    }
+   },
+   "picture": "high-under-the-jib-10-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 59605,
+   "seen": {
+    "normal": {
+     "ratio": 2.13,
+     "dE": 20.5
+    },
+    "protan": {
+     "ratio": 2.07,
+     "dE": 19.1
+    },
+    "deutan": {
+     "ratio": 2.17,
+     "dE": 20
+    },
+    "tritan": {
+     "ratio": 2.13,
+     "dE": 20
+    }
+   },
+   "picture": "high-under-the-jib-10-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 515,
+   "seen": {
+    "normal": {
+     "ratio": 1.32,
+     "dE": 7.5
+    },
+    "protan": {
+     "ratio": 1.31,
+     "dE": 7
+    },
+    "deutan": {
+     "ratio": 1.32,
+     "dE": 7.3
+    },
+    "tritan": {
+     "ratio": 1.32,
+     "dE": 7.7
+    }
+   },
+   "picture": "high-under-the-jib-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 8048,
+   "seen": {
+    "normal": {
+     "ratio": 1.71,
+     "dE": 14.5
+    },
+    "protan": {
+     "ratio": 1.7,
+     "dE": 13.8
+    },
+    "deutan": {
+     "ratio": 1.71,
+     "dE": 14
+    },
+    "tritan": {
+     "ratio": 1.7,
+     "dE": 14.4
+    }
+   },
+   "picture": "high-under-the-jib-25-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 3411,
+   "seen": {
+    "normal": {
+     "ratio": 1.88,
+     "dE": 15.6
+    },
+    "protan": {
+     "ratio": 1.87,
+     "dE": 15.3
+    },
+    "deutan": {
+     "ratio": 1.88,
+     "dE": 15.4
+    },
+    "tritan": {
+     "ratio": 1.88,
+     "dE": 15.6
+    }
+   },
+   "picture": "high-z-e-r-o-ground-to-the-line-10-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 59251,
+   "seen": {
+    "normal": {
+     "ratio": 2.38,
+     "dE": 23.7
+    },
+    "protan": {
+     "ratio": 2.28,
+     "dE": 21.1
+    },
+    "deutan": {
+     "ratio": 2.44,
+     "dE": 22.6
+    },
+    "tritan": {
+     "ratio": 2.39,
+     "dE": 23.8
+    }
+   },
+   "picture": "high-z-e-r-o-ground-to-the-line-10-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 514,
+   "seen": {
+    "normal": {
+     "ratio": 1.46,
+     "dE": 9.6
+    },
+    "protan": {
+     "ratio": 1.47,
+     "dE": 9.7
+    },
+    "deutan": {
+     "ratio": 1.45,
+     "dE": 9.5
+    },
+    "tritan": {
+     "ratio": 1.46,
+     "dE": 9.5
+    }
+   },
+   "picture": "high-z-e-r-o-ground-to-the-line-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 8871,
+   "seen": {
+    "normal": {
+     "ratio": 2.2,
+     "dE": 20.8
+    },
+    "protan": {
+     "ratio": 2.2,
+     "dE": 20.4
+    },
+    "deutan": {
+     "ratio": 2.2,
+     "dE": 20.4
+    },
+    "tritan": {
+     "ratio": 2.21,
+     "dE": 20.1
+    }
+   },
+   "picture": "high-z-e-r-o-ground-to-the-line-25-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 3406,
+   "seen": {
+    "normal": {
+     "ratio": 1.83,
+     "dE": 14.9
+    },
+    "protan": {
+     "ratio": 1.83,
+     "dE": 14.8
+    },
+    "deutan": {
+     "ratio": 1.83,
+     "dE": 14.8
+    },
+    "tritan": {
+     "ratio": 1.83,
+     "dE": 14.9
+    }
+   },
+   "picture": "high-corps-ground-to-the-line-10-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 59647,
+   "seen": {
+    "normal": {
+     "ratio": 2.14,
+     "dE": 19.6
+    },
+    "protan": {
+     "ratio": 2.17,
+     "dE": 19.8
+    },
+    "deutan": {
+     "ratio": 2.12,
+     "dE": 19.3
+    },
+    "tritan": {
+     "ratio": 2.14,
+     "dE": 19.5
+    }
+   },
+   "picture": "high-corps-ground-to-the-line-10-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 514,
+   "seen": {
+    "normal": {
+     "ratio": 1.54,
+     "dE": 10.6
+    },
+    "protan": {
+     "ratio": 1.53,
+     "dE": 10.4
+    },
+    "deutan": {
+     "ratio": 1.55,
+     "dE": 10.7
+    },
+    "tritan": {
+     "ratio": 1.54,
+     "dE": 10.5
+    }
+   },
+   "picture": "high-corps-ground-to-the-line-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 8811,
+   "seen": {
+    "normal": {
+     "ratio": 2.69,
+     "dE": 24.2
+    },
+    "protan": {
+     "ratio": 2.76,
+     "dE": 25
+    },
+    "deutan": {
+     "ratio": 2.64,
+     "dE": 23.9
+    },
+    "tritan": {
+     "ratio": 2.69,
+     "dE": 24.2
+    }
+   },
+   "picture": "high-corps-ground-to-the-line-25-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 3356,
+   "seen": {
+    "normal": {
+     "ratio": 1.81,
+     "dE": 20.1
+    },
+    "protan": {
+     "ratio": 1.62,
+     "dE": 14.6
+    },
+    "deutan": {
+     "ratio": 1.93,
+     "dE": 18.9
+    },
+    "tritan": {
+     "ratio": 1.84,
+     "dE": 21.2
+    }
+   },
+   "picture": "high-rail-deck-10-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 58294,
+   "seen": {
+    "normal": {
+     "ratio": 2.53,
+     "dE": 29.2
+    },
+    "protan": {
+     "ratio": 2.21,
+     "dE": 23.1
+    },
+    "deutan": {
+     "ratio": 2.73,
+     "dE": 28.5
+    },
+    "tritan": {
+     "ratio": 2.58,
+     "dE": 30.6
+    }
+   },
+   "picture": "high-rail-deck-10-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 513,
+   "seen": {
+    "normal": {
+     "ratio": 2.89,
+     "dE": 28.4
+    },
+    "protan": {
+     "ratio": 2.71,
+     "dE": 26.8
+    },
+    "deutan": {
+     "ratio": 2.99,
+     "dE": 29
+    },
+    "tritan": {
+     "ratio": 2.86,
+     "dE": 27.9
+    }
+   },
+   "picture": "high-rail-deck-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 8804,
+   "seen": {
+    "normal": {
+     "ratio": 2.6,
+     "dE": 26.3
+    },
+    "protan": {
+     "ratio": 2.43,
+     "dE": 23.8
+    },
+    "deutan": {
+     "ratio": 2.7,
+     "dE": 26.2
+    },
+    "tritan": {
+     "ratio": 2.59,
+     "dE": 26.5
+    }
+   },
+   "picture": "high-rail-deck-25-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 119,
+   "seen": {
+    "normal": {
+     "ratio": 1.24,
+     "dE": 5.7
+    },
+    "protan": {
+     "ratio": 1.22,
+     "dE": 5.3
+    },
+    "deutan": {
+     "ratio": 1.25,
+     "dE": 5.7
+    },
+    "tritan": {
+     "ratio": 1.24,
+     "dE": 5.8
+    }
+   },
+   "picture": "high-rail-deck-50-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 2081,
+   "seen": {
+    "normal": {
+     "ratio": 1.67,
+     "dE": 13.2
+    },
+    "protan": {
+     "ratio": 1.65,
+     "dE": 12.8
+    },
+    "deutan": {
+     "ratio": 1.69,
+     "dE": 13.3
+    },
+    "tritan": {
+     "ratio": 1.67,
+     "dE": 12.8
+    }
+   },
+   "picture": "high-rail-deck-50-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 479,
+   "seen": {
+    "normal": {
+     "ratio": 1.54,
+     "dE": 11.6
+    },
+    "protan": {
+     "ratio": 1.49,
+     "dE": 10.1
+    },
+    "deutan": {
+     "ratio": 1.56,
+     "dE": 11.4
+    },
+    "tritan": {
+     "ratio": 1.53,
+     "dE": 12.1
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 8563,
+   "seen": {
+    "normal": {
+     "ratio": 2,
+     "dE": 18.6
+    },
+    "protan": {
+     "ratio": 1.88,
+     "dE": 15.7
+    },
+    "deutan": {
+     "ratio": 2.07,
+     "dE": 18.2
+    },
+    "tritan": {
+     "ratio": 2,
+     "dE": 19.1
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-25-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 127,
+   "seen": {
+    "normal": {
+     "ratio": 1.23,
+     "dE": 6.5
+    },
+    "protan": {
+     "ratio": 1.24,
+     "dE": 5.4
+    },
+    "deutan": {
+     "ratio": 1.23,
+     "dE": 5.5
+    },
+    "tritan": {
+     "ratio": 1.23,
+     "dE": 6.9
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-50-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 2191,
+   "seen": {
+    "normal": {
+     "ratio": 1.39,
+     "dE": 10.8
+    },
+    "protan": {
+     "ratio": 1.31,
+     "dE": 6.7
+    },
+    "deutan": {
+     "ratio": 1.45,
+     "dE": 9.2
+    },
+    "tritan": {
+     "ratio": 1.39,
+     "dE": 11.7
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-50-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 57,
+   "seen": {
+    "normal": {
+     "ratio": 1.1,
+     "dE": 5.3
+    },
+    "protan": {
+     "ratio": 1.06,
+     "dE": 1.8
+    },
+    "deutan": {
+     "ratio": 1.14,
+     "dE": 3.6
+    },
+    "tritan": {
+     "ratio": 1.1,
+     "dE": 6.3
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-75-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 736,
+   "seen": {
+    "normal": {
+     "ratio": 1.14,
+     "dE": 5.9
+    },
+    "protan": {
+     "ratio": 1.1,
+     "dE": 2.4
+    },
+    "deutan": {
+     "ratio": 1.17,
+     "dE": 4.1
+    },
+    "tritan": {
+     "ratio": 1.14,
+     "dE": 6.8
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-75-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 3399,
+   "seen": {
+    "normal": {
+     "ratio": 1.98,
+     "dE": 18.3
+    },
+    "protan": {
+     "ratio": 1.92,
+     "dE": 17
+    },
+    "deutan": {
+     "ratio": 2.03,
+     "dE": 18.3
+    },
+    "tritan": {
+     "ratio": 1.98,
+     "dE": 18.7
+    }
+   },
+   "picture": "high-transit-hall-10-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 512,
+   "seen": {
+    "normal": {
+     "ratio": 1.52,
+     "dE": 11.1
+    },
+    "protan": {
+     "ratio": 1.46,
+     "dE": 9.5
+    },
+    "deutan": {
+     "ratio": 1.56,
+     "dE": 11
+    },
+    "tritan": {
+     "ratio": 1.52,
+     "dE": 11.5
+    }
+   },
+   "picture": "high-transit-hall-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 3410,
+   "seen": {
+    "normal": {
+     "ratio": 1.73,
+     "dE": 14.3
+    },
+    "protan": {
+     "ratio": 1.68,
+     "dE": 13.3
+    },
+    "deutan": {
+     "ratio": 1.76,
+     "dE": 14.2
+    },
+    "tritan": {
+     "ratio": 1.73,
+     "dE": 14.3
+    }
+   },
+   "picture": "high-west-street-10-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 59611,
+   "seen": {
+    "normal": {
+     "ratio": 1.77,
+     "dE": 14.9
+    },
+    "protan": {
+     "ratio": 1.71,
+     "dE": 13.8
+    },
+    "deutan": {
+     "ratio": 1.8,
+     "dE": 14.8
+    },
+    "tritan": {
+     "ratio": 1.76,
+     "dE": 14.8
+    }
+   },
+   "picture": "high-west-street-10-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 470,
+   "seen": {
+    "normal": {
+     "ratio": 1.24,
+     "dE": 5.8
+    },
+    "protan": {
+     "ratio": 1.23,
+     "dE": 5.1
+    },
+    "deutan": {
+     "ratio": 1.24,
+     "dE": 5.3
+    },
+    "tritan": {
+     "ratio": 1.24,
+     "dE": 5.9
+    }
+   },
+   "picture": "high-west-street-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 3392,
+   "seen": {
+    "normal": {
+     "ratio": 2.15,
+     "dE": 19.9
+    },
+    "protan": {
+     "ratio": 2.07,
+     "dE": 18.5
+    },
+    "deutan": {
+     "ratio": 2.21,
+     "dE": 20
+    },
+    "tritan": {
+     "ratio": 2.15,
+     "dE": 20.3
+    }
+   },
+   "picture": "high-construction-yard-10-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 10,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 58792,
+   "seen": {
+    "normal": {
+     "ratio": 2.16,
+     "dE": 19.8
+    },
+    "protan": {
+     "ratio": 2.1,
+     "dE": 18.8
+    },
+    "deutan": {
+     "ratio": 2.2,
+     "dE": 19.8
+    },
+    "tritan": {
+     "ratio": 2.16,
+     "dE": 19.9
+    }
+   },
+   "picture": "high-construction-yard-10-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 516,
+   "seen": {
+    "normal": {
+     "ratio": 1.82,
+     "dE": 15.4
+    },
+    "protan": {
+     "ratio": 1.74,
+     "dE": 13.9
+    },
+    "deutan": {
+     "ratio": 1.87,
+     "dE": 15.6
+    },
+    "tritan": {
+     "ratio": 1.81,
+     "dE": 15.7
+    }
+   },
+   "picture": "high-construction-yard-25-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 25,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "pixels": 8864,
+   "seen": {
+    "normal": {
+     "ratio": 1.88,
+     "dE": 15.9
+    },
+    "protan": {
+     "ratio": 1.87,
+     "dE": 15.6
+    },
+    "deutan": {
+     "ratio": 1.89,
+     "dE": 15.8
+    },
+    "tritan": {
+     "ratio": 1.88,
+     "dE": 15.8
+    }
+   },
+   "picture": "high-construction-yard-25-corps-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "pixels": 127,
+   "seen": {
+    "normal": {
+     "ratio": 1.24,
+     "dE": 5.3
+    },
+    "protan": {
+     "ratio": 1.25,
+     "dE": 5.3
+    },
+    "deutan": {
+     "ratio": 1.23,
+     "dE": 5
+    },
+    "tritan": {
+     "ratio": 1.23,
+     "dE": 5.2
+    }
+   },
+   "picture": "high-construction-yard-50-corps-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 50,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 75,
+  "subject": "mech",
+  "team": 0,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 3066,
+   "seen": {
+    "normal": {
+     "ratio": 1.96,
+     "dE": 18.6
+    },
+    "protan": {
+     "ratio": 1.85,
+     "dE": 15.6
+    },
+    "deutan": {
+     "ratio": 2.03,
+     "dE": 17.9
+    },
+    "tritan": {
+     "ratio": 1.96,
+     "dE": 19.2
+    }
+   },
+   "picture": "high-avenue-from-the-south-10-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 59512,
+   "seen": {
+    "normal": {
+     "ratio": 3.13,
+     "dE": 30.4
+    },
+    "protan": {
+     "ratio": 2.91,
+     "dE": 27.5
+    },
+    "deutan": {
+     "ratio": 3.27,
+     "dE": 30.3
+    },
+    "tritan": {
+     "ratio": 3.12,
+     "dE": 30.9
+    }
+   },
+   "picture": "high-avenue-from-the-south-10-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 481,
+   "seen": {
+    "normal": {
+     "ratio": 1.45,
+     "dE": 10
+    },
+    "protan": {
+     "ratio": 1.39,
+     "dE": 8.2
+    },
+    "deutan": {
+     "ratio": 1.48,
+     "dE": 9.7
+    },
+    "tritan": {
+     "ratio": 1.45,
+     "dE": 10.4
+    }
+   },
+   "picture": "high-avenue-from-the-south-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 8285,
+   "seen": {
+    "normal": {
+     "ratio": 2.22,
+     "dE": 19.8
+    },
+    "protan": {
+     "ratio": 2.18,
+     "dE": 18.9
+    },
+    "deutan": {
+     "ratio": 2.25,
+     "dE": 19.7
+    },
+    "tritan": {
+     "ratio": 2.22,
+     "dE": 19.9
+    }
+   },
+   "picture": "high-avenue-from-the-south-25-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 125,
+   "seen": {
+    "normal": {
+     "ratio": 1.14,
+     "dE": 3.7
+    },
+    "protan": {
+     "ratio": 1.13,
+     "dE": 3.1
+    },
+    "deutan": {
+     "ratio": 1.15,
+     "dE": 3.6
+    },
+    "tritan": {
+     "ratio": 1.14,
+     "dE": 3.8
+    }
+   },
+   "picture": "high-avenue-from-the-south-50-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 2014,
+   "seen": {
+    "normal": {
+     "ratio": 1.36,
+     "dE": 8.4
+    },
+    "protan": {
+     "ratio": 1.36,
+     "dE": 7.8
+    },
+    "deutan": {
+     "ratio": 1.37,
+     "dE": 7.9
+    },
+    "tritan": {
+     "ratio": 1.36,
+     "dE": 8.5
+    }
+   },
+   "picture": "high-avenue-from-the-south-50-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the south",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 3074,
+   "seen": {
+    "normal": {
+     "ratio": 1.6,
+     "dE": 12.4
+    },
+    "protan": {
+     "ratio": 1.57,
+     "dE": 11.6
+    },
+    "deutan": {
+     "ratio": 1.62,
+     "dE": 12.2
+    },
+    "tritan": {
+     "ratio": 1.6,
+     "dE": 12.6
+    }
+   },
+   "picture": "high-avenue-from-the-north-10-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 59550,
+   "seen": {
+    "normal": {
+     "ratio": 2.87,
+     "dE": 27
+    },
+    "protan": {
+     "ratio": 2.78,
+     "dE": 25.8
+    },
+    "deutan": {
+     "ratio": 2.93,
+     "dE": 27.1
+    },
+    "tritan": {
+     "ratio": 2.87,
+     "dE": 27.2
+    }
+   },
+   "picture": "high-avenue-from-the-north-10-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 483,
+   "seen": {
+    "normal": {
+     "ratio": 1.62,
+     "dE": 12.1
+    },
+    "protan": {
+     "ratio": 1.6,
+     "dE": 11.4
+    },
+    "deutan": {
+     "ratio": 1.63,
+     "dE": 11.9
+    },
+    "tritan": {
+     "ratio": 1.62,
+     "dE": 12.2
+    }
+   },
+   "picture": "high-avenue-from-the-north-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 8032,
+   "seen": {
+    "normal": {
+     "ratio": 2.56,
+     "dE": 22.9
+    },
+    "protan": {
+     "ratio": 2.51,
+     "dE": 22.3
+    },
+    "deutan": {
+     "ratio": 2.58,
+     "dE": 22.9
+    },
+    "tritan": {
+     "ratio": 2.55,
+     "dE": 23
+    }
+   },
+   "picture": "high-avenue-from-the-north-25-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 125,
+   "seen": {
+    "normal": {
+     "ratio": 1.19,
+     "dE": 5.5
+    },
+    "protan": {
+     "ratio": 1.18,
+     "dE": 4.1
+    },
+    "deutan": {
+     "ratio": 1.2,
+     "dE": 4.7
+    },
+    "tritan": {
+     "ratio": 1.19,
+     "dE": 5.7
+    }
+   },
+   "picture": "high-avenue-from-the-north-50-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 2026,
+   "seen": {
+    "normal": {
+     "ratio": 1.74,
+     "dE": 13.9
+    },
+    "protan": {
+     "ratio": 1.73,
+     "dE": 13.2
+    },
+    "deutan": {
+     "ratio": 1.74,
+     "dE": 13.6
+    },
+    "tritan": {
+     "ratio": 1.74,
+     "dE": 13.9
+    }
+   },
+   "picture": "high-avenue-from-the-north-50-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Avenue, from the north",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 3073,
+   "seen": {
+    "normal": {
+     "ratio": 2.4,
+     "dE": 22.4
+    },
+    "protan": {
+     "ratio": 2.4,
+     "dE": 22.1
+    },
+    "deutan": {
+     "ratio": 2.41,
+     "dE": 22.2
+    },
+    "tritan": {
+     "ratio": 2.4,
+     "dE": 22.3
+    }
+   },
+   "picture": "high-under-the-jib-10-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 59503,
+   "seen": {
+    "normal": {
+     "ratio": 2.69,
+     "dE": 25.4
+    },
+    "protan": {
+     "ratio": 2.57,
+     "dE": 23.7
+    },
+    "deutan": {
+     "ratio": 2.76,
+     "dE": 25.4
+    },
+    "tritan": {
+     "ratio": 2.68,
+     "dE": 25.6
+    }
+   },
+   "picture": "high-under-the-jib-10-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 483,
+   "seen": {
+    "normal": {
+     "ratio": 1.47,
+     "dE": 10.3
+    },
+    "protan": {
+     "ratio": 1.48,
+     "dE": 10
+    },
+    "deutan": {
+     "ratio": 1.47,
+     "dE": 10
+    },
+    "tritan": {
+     "ratio": 1.47,
+     "dE": 10.4
+    }
+   },
+   "picture": "high-under-the-jib-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 8040,
+   "seen": {
+    "normal": {
+     "ratio": 1.95,
+     "dE": 17.4
+    },
+    "protan": {
+     "ratio": 1.91,
+     "dE": 16.3
+    },
+    "deutan": {
+     "ratio": 1.98,
+     "dE": 17.3
+    },
+    "tritan": {
+     "ratio": 1.95,
+     "dE": 17.6
+    }
+   },
+   "picture": "high-under-the-jib-25-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Under the jib",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 3075,
+   "seen": {
+    "normal": {
+     "ratio": 2.25,
+     "dE": 20.1
+    },
+    "protan": {
+     "ratio": 2.29,
+     "dE": 20.2
+    },
+    "deutan": {
+     "ratio": 2.22,
+     "dE": 19.6
+    },
+    "tritan": {
+     "ratio": 2.24,
+     "dE": 20.4
+    }
+   },
+   "picture": "high-z-e-r-o-ground-to-the-line-10-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 59157,
+   "seen": {
+    "normal": {
+     "ratio": 2.9,
+     "dE": 28.3
+    },
+    "protan": {
+     "ratio": 2.72,
+     "dE": 25.5
+    },
+    "deutan": {
+     "ratio": 3,
+     "dE": 27.9
+    },
+    "tritan": {
+     "ratio": 2.91,
+     "dE": 28.9
+    }
+   },
+   "picture": "high-z-e-r-o-ground-to-the-line-10-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 483,
+   "seen": {
+    "normal": {
+     "ratio": 1.71,
+     "dE": 13.8
+    },
+    "protan": {
+     "ratio": 1.78,
+     "dE": 14.2
+    },
+    "deutan": {
+     "ratio": 1.67,
+     "dE": 13.1
+    },
+    "tritan": {
+     "ratio": 1.71,
+     "dE": 14
+    }
+   },
+   "picture": "high-z-e-r-o-ground-to-the-line-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 8867,
+   "seen": {
+    "normal": {
+     "ratio": 2.83,
+     "dE": 25.8
+    },
+    "protan": {
+     "ratio": 2.83,
+     "dE": 25.5
+    },
+    "deutan": {
+     "ratio": 2.83,
+     "dE": 25.6
+    },
+    "tritan": {
+     "ratio": 2.83,
+     "dE": 25.8
+    }
+   },
+   "picture": "high-z-e-r-o-ground-to-the-line-25-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Z.E.R.O ground, to the Line",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 3076,
+   "seen": {
+    "normal": {
+     "ratio": 2.16,
+     "dE": 19.4
+    },
+    "protan": {
+     "ratio": 2.19,
+     "dE": 19.6
+    },
+    "deutan": {
+     "ratio": 2.14,
+     "dE": 19
+    },
+    "tritan": {
+     "ratio": 2.15,
+     "dE": 19.5
+    }
+   },
+   "picture": "high-corps-ground-to-the-line-10-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 59556,
+   "seen": {
+    "normal": {
+     "ratio": 2.55,
+     "dE": 23.9
+    },
+    "protan": {
+     "ratio": 2.56,
+     "dE": 24.1
+    },
+    "deutan": {
+     "ratio": 2.55,
+     "dE": 23.7
+    },
+    "tritan": {
+     "ratio": 2.55,
+     "dE": 24
+    }
+   },
+   "picture": "high-corps-ground-to-the-line-10-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 483,
+   "seen": {
+    "normal": {
+     "ratio": 1.8,
+     "dE": 14.7
+    },
+    "protan": {
+     "ratio": 1.83,
+     "dE": 14.5
+    },
+    "deutan": {
+     "ratio": 1.8,
+     "dE": 14.2
+    },
+    "tritan": {
+     "ratio": 1.8,
+     "dE": 14.8
+    }
+   },
+   "picture": "high-corps-ground-to-the-line-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 8807,
+   "seen": {
+    "normal": {
+     "ratio": 3.13,
+     "dE": 27.9
+    },
+    "protan": {
+     "ratio": 3.21,
+     "dE": 28.6
+    },
+    "deutan": {
+     "ratio": 3.08,
+     "dE": 27.6
+    },
+    "tritan": {
+     "ratio": 3.13,
+     "dE": 27.9
+    }
+   },
+   "picture": "high-corps-ground-to-the-line-25-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Corps ground, to the Line",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 3020,
+   "seen": {
+    "normal": {
+     "ratio": 1.85,
+     "dE": 20.5
+    },
+    "protan": {
+     "ratio": 1.67,
+     "dE": 16.3
+    },
+    "deutan": {
+     "ratio": 1.95,
+     "dE": 19.7
+    },
+    "tritan": {
+     "ratio": 1.89,
+     "dE": 21.2
+    }
+   },
+   "picture": "high-rail-deck-10-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 58192,
+   "seen": {
+    "normal": {
+     "ratio": 2.6,
+     "dE": 30.3
+    },
+    "protan": {
+     "ratio": 2.27,
+     "dE": 24.6
+    },
+    "deutan": {
+     "ratio": 2.8,
+     "dE": 29.8
+    },
+    "tritan": {
+     "ratio": 2.65,
+     "dE": 31.5
+    }
+   },
+   "picture": "high-rail-deck-10-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 481,
+   "seen": {
+    "normal": {
+     "ratio": 3.67,
+     "dE": 34.7
+    },
+    "protan": {
+     "ratio": 3.51,
+     "dE": 33
+    },
+    "deutan": {
+     "ratio": 3.78,
+     "dE": 34.6
+    },
+    "tritan": {
+     "ratio": 3.65,
+     "dE": 34.4
+    }
+   },
+   "picture": "high-rail-deck-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 8804,
+   "seen": {
+    "normal": {
+     "ratio": 2.83,
+     "dE": 29
+    },
+    "protan": {
+     "ratio": 2.63,
+     "dE": 26.8
+    },
+    "deutan": {
+     "ratio": 2.94,
+     "dE": 29.2
+    },
+    "tritan": {
+     "ratio": 2.81,
+     "dE": 29.1
+    }
+   },
+   "picture": "high-rail-deck-25-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 119,
+   "seen": {
+    "normal": {
+     "ratio": 1.33,
+     "dE": 8.4
+    },
+    "protan": {
+     "ratio": 1.33,
+     "dE": 7.7
+    },
+    "deutan": {
+     "ratio": 1.34,
+     "dE": 7.9
+    },
+    "tritan": {
+     "ratio": 1.34,
+     "dE": 8.8
+    }
+   },
+   "picture": "high-rail-deck-50-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 2081,
+   "seen": {
+    "normal": {
+     "ratio": 1.56,
+     "dE": 11.6
+    },
+    "protan": {
+     "ratio": 1.54,
+     "dE": 11.1
+    },
+    "deutan": {
+     "ratio": 1.58,
+     "dE": 11.6
+    },
+    "tritan": {
+     "ratio": 1.56,
+     "dE": 11.7
+    }
+   },
+   "picture": "high-rail-deck-50-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Rail deck",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 444,
+   "seen": {
+    "normal": {
+     "ratio": 1.78,
+     "dE": 14.6
+    },
+    "protan": {
+     "ratio": 1.76,
+     "dE": 13.6
+    },
+    "deutan": {
+     "ratio": 1.8,
+     "dE": 14.3
+    },
+    "tritan": {
+     "ratio": 1.78,
+     "dE": 14.9
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 8563,
+   "seen": {
+    "normal": {
+     "ratio": 2.42,
+     "dE": 22.8
+    },
+    "protan": {
+     "ratio": 2.26,
+     "dE": 20.2
+    },
+    "deutan": {
+     "ratio": 2.51,
+     "dE": 22.8
+    },
+    "tritan": {
+     "ratio": 2.41,
+     "dE": 23.3
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-25-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 124,
+   "seen": {
+    "normal": {
+     "ratio": 1.23,
+     "dE": 5.8
+    },
+    "protan": {
+     "ratio": 1.22,
+     "dE": 4.9
+    },
+    "deutan": {
+     "ratio": 1.23,
+     "dE": 5.3
+    },
+    "tritan": {
+     "ratio": 1.23,
+     "dE": 5.9
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-50-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 2191,
+   "seen": {
+    "normal": {
+     "ratio": 1.5,
+     "dE": 11.9
+    },
+    "protan": {
+     "ratio": 1.4,
+     "dE": 8.2
+    },
+    "deutan": {
+     "ratio": 1.56,
+     "dE": 10.9
+    },
+    "tritan": {
+     "ratio": 1.5,
+     "dE": 12.8
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-50-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 56,
+   "seen": {
+    "normal": {
+     "ratio": 1.13,
+     "dE": 4.9
+    },
+    "protan": {
+     "ratio": 1.09,
+     "dE": 2.1
+    },
+    "deutan": {
+     "ratio": 1.16,
+     "dE": 3.7
+    },
+    "tritan": {
+     "ratio": 1.13,
+     "dE": 5.5
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-75-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Spire, third floor, over the avenue",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 736,
+   "seen": {
+    "normal": {
+     "ratio": 1.16,
+     "dE": 5.7
+    },
+    "protan": {
+     "ratio": 1.11,
+     "dE": 2.7
+    },
+    "deutan": {
+     "ratio": 1.2,
+     "dE": 4.5
+    },
+    "tritan": {
+     "ratio": 1.16,
+     "dE": 6.5
+    }
+   },
+   "picture": "high-spire-third-floor-over-the-avenue-75-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 3061,
+   "seen": {
+    "normal": {
+     "ratio": 2.14,
+     "dE": 20.8
+    },
+    "protan": {
+     "ratio": 2.09,
+     "dE": 19.7
+    },
+    "deutan": {
+     "ratio": 2.18,
+     "dE": 20.5
+    },
+    "tritan": {
+     "ratio": 2.13,
+     "dE": 21
+    }
+   },
+   "picture": "high-transit-hall-10-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 483,
+   "seen": {
+    "normal": {
+     "ratio": 1.72,
+     "dE": 14.3
+    },
+    "protan": {
+     "ratio": 1.66,
+     "dE": 13
+    },
+    "deutan": {
+     "ratio": 1.76,
+     "dE": 14.1
+    },
+    "tritan": {
+     "ratio": 1.71,
+     "dE": 14.5
+    }
+   },
+   "picture": "high-transit-hall-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Transit Hall",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 3074,
+   "seen": {
+    "normal": {
+     "ratio": 2.04,
+     "dE": 18.4
+    },
+    "protan": {
+     "ratio": 1.99,
+     "dE": 17.5
+    },
+    "deutan": {
+     "ratio": 2.07,
+     "dE": 18.1
+    },
+    "tritan": {
+     "ratio": 2.03,
+     "dE": 18.4
+    }
+   },
+   "picture": "high-west-street-10-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 59510,
+   "seen": {
+    "normal": {
+     "ratio": 2.02,
+     "dE": 18.3
+    },
+    "protan": {
+     "ratio": 1.93,
+     "dE": 17
+    },
+    "deutan": {
+     "ratio": 2.07,
+     "dE": 18.4
+    },
+    "tritan": {
+     "ratio": 2.01,
+     "dE": 18.4
+    }
+   },
+   "picture": "high-west-street-10-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 483,
+   "seen": {
+    "normal": {
+     "ratio": 2.3,
+     "dE": 20.8
+    },
+    "protan": {
+     "ratio": 2.35,
+     "dE": 21.1
+    },
+    "deutan": {
+     "ratio": 2.27,
+     "dE": 20.5
+    },
+    "tritan": {
+     "ratio": 2.29,
+     "dE": 20.6
+    }
+   },
+   "picture": "high-west-street-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "West street",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 10,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 3042,
+   "seen": {
+    "normal": {
+     "ratio": 2.65,
+     "dE": 25.2
+    },
+    "protan": {
+     "ratio": 2.59,
+     "dE": 24.1
+    },
+    "deutan": {
+     "ratio": 2.69,
+     "dE": 25
+    },
+    "tritan": {
+     "ratio": 2.64,
+     "dE": 25.4
+    }
+   },
+   "picture": "high-construction-yard-10-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 10,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 58700,
+   "seen": {
+    "normal": {
+     "ratio": 2.57,
+     "dE": 24.5
+    },
+    "protan": {
+     "ratio": 2.49,
+     "dE": 23.4
+    },
+    "deutan": {
+     "ratio": 2.62,
+     "dE": 24.6
+    },
+    "tritan": {
+     "ratio": 2.56,
+     "dE": 24.6
+    }
+   },
+   "picture": "high-construction-yard-10-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 25,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 482,
+   "seen": {
+    "normal": {
+     "ratio": 2.14,
+     "dE": 19.3
+    },
+    "protan": {
+     "ratio": 2.06,
+     "dE": 17.7
+    },
+    "deutan": {
+     "ratio": 2.19,
+     "dE": 19.2
+    },
+    "tritan": {
+     "ratio": 2.13,
+     "dE": 19.7
+    }
+   },
+   "picture": "high-construction-yard-25-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 25,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "pixels": 8864,
+   "seen": {
+    "normal": {
+     "ratio": 2.22,
+     "dE": 19.5
+    },
+    "protan": {
+     "ratio": 2.21,
+     "dE": 19.3
+    },
+    "deutan": {
+     "ratio": 2.23,
+     "dE": 19.5
+    },
+    "tritan": {
+     "ratio": 2.22,
+     "dE": 19.6
+    }
+   },
+   "picture": "high-construction-yard-25-zero-mech.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 50,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "pixels": 114,
+   "seen": {
+    "normal": {
+     "ratio": 1.68,
+     "dE": 13.4
+    },
+    "protan": {
+     "ratio": 1.71,
+     "dE": 13.2
+    },
+    "deutan": {
+     "ratio": 1.66,
+     "dE": 12.7
+    },
+    "tritan": {
+     "ratio": 1.67,
+     "dE": 13.4
+    }
+   },
+   "picture": "high-construction-yard-50-zero-pilot.jpg"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 50,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 75,
+  "subject": "pilot",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ },
+ {
+  "setting": "high",
+  "spot": "Construction yard",
+  "dist": 75,
+  "subject": "mech",
+  "team": 1,
+  "reading": {
+   "skip": "no clear view"
+  }
+ }
+]

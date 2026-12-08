@@ -7,16 +7,9 @@
 //   pnpm perf:spire-nine high passes  split by pass only, which disturbs the timing less
 // It opens an installed Chrome or Edge without a window (BROWSER=path picks another)
 // at 1920 x 1080 on a page of the dev server. Numbers are for this computer only.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite';
+import { openChrome, wait } from './chrome';
 
-const CLIENT = fileURLToPath(new URL('..', import.meta.url));
 const SETTINGS = ['high', 'medium', 'low'];
-const PORT = 9341;
 
 const args = process.argv.slice(2);
 const which = args.filter((a) => SETTINGS.includes(a));
@@ -24,72 +17,6 @@ const seconds = Number(args.find((a) => /^\d+$/.test(a)) ?? 30);
 const settings = which.length ? which : SETTINGS;
 /** `parts`: the card's time split by pass (each timed on its own, so the total runs a little high; frame figures then use that total). */
 const parts = args.includes('parts') ? 'true' : args.includes('passes') ? "'passes'" : 'false';
-
-const { env } = process;
-const browser = [
-  env.BROWSER,
-  ...[env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA].flatMap((d) => (d ? [join(d, 'Google/Chrome/Application/chrome.exe'), join(d, 'Microsoft/Edge/Application/msedge.exe')] : [])),
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-].find((p) => p && existsSync(p));
-if (!browser) throw new Error('No Chrome or Edge found. Set BROWSER to the path of one.');
-
-const wait = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
-
-const server = await createServer({ root: CLIENT, logLevel: 'error', server: { port: 5198, host: '127.0.0.1', hmr: false, watch: null } });
-await server.listen();
-const page = server.resolvedUrls!.local[0];
-const profile = mkdtempSync(join(tmpdir(), 'perf-'));
-const child = spawn(
-  browser,
-  [
-    '--headless=new',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-extensions',
-    '--disable-gpu-watchdog',
-    '--ignore-gpu-blocklist',
-    '--force-high-performance-gpu',
-    '--disable-background-timer-throttling',
-    '--disable-renderer-backgrounding',
-    '--window-size=1920,1080',
-    `--remote-debugging-port=${PORT}`,
-    `--user-data-dir=${profile}`,
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-
-/** The browser's own remote control: send a command, get its answer. */
-async function connect(): Promise<(method: string, params?: object) => Promise<any>> {
-  let target: { webSocketDebuggerUrl: string } | undefined;
-  for (let i = 0; i < 100 && !target; i++) {
-    await wait(200);
-    try {
-      target = ((await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()) as { type: string; webSocketDebuggerUrl: string }[]).find((t) => t.type === 'page');
-    } catch {
-      // Not up yet.
-    }
-  }
-  if (!target) throw new Error('the browser did not start');
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((ok) => (ws.onopen = ok));
-  let id = 0;
-  const waiting = new Map<number, (m: any) => void>();
-  ws.onmessage = (e) => {
-    const m = JSON.parse(String(e.data));
-    if (m.id) waiting.get(m.id)?.(m);
-    else if (m.method === 'Runtime.exceptionThrown') console.log(`  page error: ${m.params.exceptionDetails.exception?.description?.split('\n')[0]}`);
-    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') console.log(`  page: ${String(m.params.args[0]?.value ?? m.params.args[0]?.description).split('\n')[0].slice(0, 200)}`);
-  };
-  return (method, params = {}) =>
-    new Promise((ok, no) => {
-      const n = ++id;
-      waiting.set(n, (m) => (m.error ? no(new Error(m.error.message)) : ok(m.result)));
-      ws.send(JSON.stringify({ id: n, method, params }));
-    });
-}
 
 const say = (r: any): void => {
   const f = r.frame, ms = (x: any): string => `${x.mean} ms, 99% ${x.p99}, worst ${x.worst}`;
@@ -103,24 +30,10 @@ const say = (r: any): void => {
   if (r.compiled.length) console.log(`        shaders made while playing, for: ${r.compiled.join(' | ')}`);
 };
 
+const chrome = await openChrome(1920, 1080);
 try {
-  const send = await connect();
-  await send('Page.enable');
-  await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-  const evaluate = async (expression: string): Promise<any> => {
-    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-    return r.result.value;
-  };
-  const open = async (): Promise<void> => {
-    await send('Page.navigate', { url: `${page}?map=spire-nine&look=new&seed=7&meter=1` });
-    for (let i = 0; i < 300; i++) {
-      await wait(200);
-      if (await evaluate('!!window.dropline').catch(() => false)) return;
-    }
-    throw new Error('the game did not start');
-  };
+  const { evaluate } = chrome;
+  const open = (): Promise<void> => chrome.open(`?map=spire-nine&seed=7&meter=1`);
   console.log(`Spire Nine, ${seconds} s of a bot match per setting, 1920 x 1080`);
   for (const s of settings) {
     // Each setting from a fresh page, as a player who picked it would load it.
@@ -131,14 +44,6 @@ try {
     say(await evaluate(`import('/tools/perfPage.ts').then((m) => m.run(${seconds}, { parts: ${parts} }))`));
   }
 } finally {
-  const gone = new Promise((ok) => child.once('exit', ok));
-  child.kill();
-  await Promise.race([gone, wait(5000)]);
-  await server.close();
-  try {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
-  } catch {
-    // Left for the system to clear.
-  }
+  await chrome.close();
 }
 process.exit(0);

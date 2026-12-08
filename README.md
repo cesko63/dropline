@@ -81,6 +81,7 @@ seats with bots.
 | `pnpm fit:spire-nine` | List where Spire Nine looks solid and is not, or is solid and does not look it (`pnpm fit:spire-nine 3000000` casts three million rays; a test casts 400,000) |
 | `pnpm sight:spire-nine` | Rebuild the new look's table of what can be seen from where (about 5 minutes; a test says when) |
 | `pnpm bake:spire-nine` | Make the new look's light, surfaces and signs again (`assets/baked/spire-nine`, under a minute; a test says when). Opens an installed Chrome or Edge without a window, on a PC with a graphics card; `BROWSER=` picks another, `light`, `surfaces` or `signs` makes that part only |
+| `pnpm read:spire-nine` | Measure how well pilots and mechs stand out in the new look: each side at 10 to 75 m from fixed spots, on each setting, as everyone and each colour-blind eye sees it (`effects` measures lasers, shields, cloaks and marks instead, `hud` the HUD's words over white). Opens Chrome like `bake:spire-nine`; in software it takes hours |
 | `pnpm audio` | Rebuild `assets/audio`, `assets/music` and `AUDIO.md` from the CC0 recordings and music listed in `tools/audio/sounds.json` (needs ffmpeg) |
 
 Address options: `?map=gym` loads the test map (online, the server's map wins:
@@ -93,11 +94,13 @@ time), `?name=Ada` sets the callsign, `?net=1` opens the connection details,
 `?perf=1` shows frame time, the worst frame, draw calls, triangles and the
 resolution in the top left. `?fail=boot`, `?fail=frame` or `?fail=async` throws an error on purpose (at
 start-up, three seconds into a match, or outside the game loop) to check the
-error cards. `?look=new` draws through the new high-range picture (see
-[The new look](#the-new-look)); `?look=match` does so with today's picture, for
-checking that the pipeline itself changes nothing. With the new look, `?bake=off`
-(or `light`, `surfaces`, `signs`) leaves out what was baked ahead, to check that the
-map does without.
+error cards; `?fail=graphics` acts as a graphics card that cannot draw Spire Nine,
+`?fail=lost` drops the picture after 4 s. Spire Nine is always drawn in its own look
+(see [The new look](#the-new-look)); on the test map `?look=new` draws through the
+high-range picture and `?look=match` does so with the plain one, for checking that the
+pipeline itself changes nothing. `?bake=off` (or `light`, `surfaces`, `signs`) leaves
+out what was baked ahead for Spire Nine, to check that the map does without (the menu
+says what is missing).
 
 ## Controls
 
@@ -287,13 +290,14 @@ was the same after two minutes of play as after ten seconds.
 
 ### The new look
 
-Spire Nine is getting a new look in eight parts
-(`packages/client/concepts/SPIRE-NINE-LOOK-PLAN.md`). Part 1 is the picture
+Spire Nine has a new look, made in eight parts
+(`packages/client/concepts/SPIRE-NINE-LOOK-PLAN.md`); since part 8 it is the only one
+(the test map keeps the plain grid). Part 1 is the picture
 pipeline (`client/src/render/pipeline.ts`): the world is drawn in high range,
 then contact shade and fog, then glass, smoke and fire, then the first-person
 arm or cockpit, and last bloom, the eye's adaptation, the grade and edge
-smoothing. Until part 8 it is off unless the address says `?look=new`; a browser
-that cannot draw in high range keeps the old path. `client/src/render/look.ts`
+smoothing. A graphics card that cannot draw in high range gets a card saying so, with
+the test map to play instead. `client/src/render/look.ts`
 holds one table with the brightness of everything that shines. The hangar and
 the model viewers do not use it.
 
@@ -509,7 +513,40 @@ flames and shields that look the same drawn in one pass are drawn in one (five s
 fewer): 71 shaders in all, from 74. One map shader still makes the first frames wait
 0.1 to 0.16 s.
 
-Not done yet: the game has not run on a weaker computer.
+On a laptop, on High, it played at about 70 fps.
+
+Part 7 is fair and readable: `pnpm read:spire-nine` stands each side's pilot and mech
+at 10, 25, 50 and 75 m from ten fixed spots and measures, pixel by pixel, how far it
+stands out from what it covers (colour difference in OKLab, times 100), as everyone
+sees it and as each kind of colour-blind eye does (`client/tools/readPage.ts`). The
+table gives the worst of the four eyes at each range. Under 5 a pilot is lost to the
+eye; from about 6.5 it is plain (by looking at the shots). Where the map gives no clear
+line at a range the shot is left out: 86, 91 and 86 of 160 were measured.
+
+| Graphics | 10 m | 25 m | 50 m | 75 m |
+| --- | --- | --- | --- | --- |
+| High | 11.5 → 14.1 | 5.1 → 8.5 | 3.1 → 8.2 | 1.8 → 10.6 |
+| Medium | 12.7 → 11.4 | 5.0 → 8.4 | 3.1 → 8.2 | 2.1 → 11.0 |
+| Low | 14.2 → 14.9 | 6.1 → 6.9 | 5.5 → 6.9 | 4.1 → 14.2 |
+
+- Pilots and mechs take the fog to the power 0.3 (`MOVER_AIR`): the map dims behind
+  them, they do not. In layers the stencil marks where they are drawn and the fog goes
+  over them in a pass of its own; on Low their own shader does it. Far pilots were lost
+  in the haze before (3 at 50 m, 2 at 75 m); bots see 75 m.
+- From 25 m, as the worst eye sees them: lasers 14 or more, locked lasers 10.5,
+  tracers 33, shields 6.5 to 17. The shield and the landing zone are whiter than their
+  side's colour, so red reads to a red-blind eye over red neon (the landing zone went
+  from 3 to 8). A cloak is meant to be faint: 2.5 to 5 standing, 4 to 9 moving.
+- Bullet holes and craters are dark with light chips round them, so they read on dark
+  wet ground: craters at 8 m, holes up close (about 3 at 6 m); further off a hit is read
+  by its sparks.
+- The HUD's words have a dark outline and shadow: over pure white every line is at
+  least 4.6 to 1 (the web's rule asks 4.5, 3 for large type).
+- Nothing flashes more than three times a second (a failing sign, a spent shield, the
+  landing beam, start-up lights); with Reduce motion signs hold steady and screens
+  move at a fifth of their speed.
+
+A match online on Spire Nine, played on the PC that will run it, looked fine.
 
 ## Settings
 
@@ -532,7 +569,8 @@ Changes apply at once and are saved in the browser.
   shadows, 1×) and auto resolution (on by default: see Performance).
 - **Sound & comfort:** volume, music volume, sound off, screen shake strength, and reduce
   motion (no widening of the view at speed or on a kill, no lean into strafes,
-  half the wallrun tilt).
+  half the wallrun tilt; in Spire Nine's new look, signs that hold steady and screens
+  that move slowly).
 
 The settings are one versioned object with one migration function per version.
 Every field is checked on load. If the stored copy is broken, the last good copy
@@ -1109,9 +1147,8 @@ packages/
 - **Bots do not wallrun.** They climb, drop and leap, but never run along a
   wall or chain jumps off one, and they do not cross the 8 m break in the rail
   deck (they take the fallen carriage instead).
-- **Maps are built from boxes.** Spire Nine has its layout, light and dressing
-  (concrete, steel, glass, blue conduits, black machine panels, crimson lights,
-  a lit skyline), but no props, decals or models yet.
+- **The test map is built from boxes**, in a plain grid. Spire Nine draws itself
+  over its boxes (see [The new look](#the-new-look)).
 - **Mechs can land on roofs.** A call-in only needs open sky, so a player's mech
   can come down on the Transit Hall roof. Bots only call theirs where it can
   walk out.
@@ -1158,8 +1195,8 @@ packages/
    3. Solid where it looks solid (done)
    4. Light, surfaces and signs baked ahead (done)
    5. Pilots, mechs and effects in that light (done)
-   6. Speed (done but for the check on a weaker computer; Low's card time is over
-      its limit, and two card stalls at a first wound and a first death remain)
-   7. Fair and readable
-   8. Switch over
+   6. Speed (done; Low's card time is over its limit, and two card stalls at a first
+      wound and a first death remain)
+   7. Fair and readable (done)
+   8. Switch over (done but for a match online on Spire Nine and your go-ahead)
 7. Deployment

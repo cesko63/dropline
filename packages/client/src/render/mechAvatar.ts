@@ -266,8 +266,9 @@ export class MechAvatar {
 
     const A = frame.ability;
     if (A.kind === 'shield') {
-      // The wall: a sheet of light, bowed a little, with a brighter rim.
-      const mat = new THREE.MeshBasicMaterial({ color: look.visor, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      // The wall: a sheet of light, bowed a little, with a brighter rim. Both whiter than
+      // the side's colour, so they read by brightness too (red over red neon, to a red-blind eye).
+      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(look.visor).lerp(WHITE, 0.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
       const geo = new THREE.PlaneGeometry(A.width, A.height, 12, 6);
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) pos.setZ(i, (pos.getX(i) / (A.width / 2)) ** 2 * 0.45);
@@ -275,7 +276,7 @@ export class MechAvatar {
       const sheet = new THREE.Mesh(geo, mat);
       sheet.position.set(0, A.height / 2, -A.forward);
       const rimGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(A.width, A.height));
-      const rimMat = new THREE.LineBasicMaterial({ color: look.visor, transparent: true, opacity: 0.8 });
+      const rimMat = new THREE.LineBasicMaterial({ color: new THREE.Color(look.visor).lerp(WHITE, 0.6), transparent: true, opacity: 0.8 });
       const rim = new THREE.LineSegments(rimGeo, rimMat);
       rim.position.copy(sheet.position);
       const wall = new THREE.Group();
@@ -303,7 +304,8 @@ export class MechAvatar {
     const R = COMBAT.mech.drop.crushRadius;
     const zoneMat = (opacity: number, additive: boolean): THREE.MeshBasicMaterial => {
       const mat = new THREE.MeshBasicMaterial({
-        color: ally ? ALLY_ZONE : ENEMY_ZONE,
+        // Whiter than the side's colour, so it reads by brightness too: red over red neon and a pink sky, to a red-blind eye.
+        color: new THREE.Color(ally ? ALLY_ZONE : ENEMY_ZONE).lerp(WHITE, 0.35),
         transparent: true,
         opacity,
         depthWrite: false,
@@ -581,7 +583,7 @@ export class MechAvatar {
       this.zoneFill.scale.setScalar(Math.max(0.001, fall));
       this.zoneBeam.scale.y = Math.max(0.01, height);
       this.zoneBeam.position.y = height / 2;
-      (this.zoneBeam.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.2 * Math.sin(this.time * 22);
+      (this.zoneBeam.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.2 * Math.sin(this.time * 17);
     }
 
     // The legs trail the torso when it turns, so it turns like a machine. Walking, they
@@ -629,7 +631,7 @@ export class MechAvatar {
       bow = -0.3 * (1 - up);
       open = 1 - up;
       // Waiting, the lights idle low; starting up, they stutter on before they hold.
-      power = k.state === 'idle' ? 0.12 : t < 0.55 ? (Math.sin(this.time * 47) > 0.2 - t ? 0.25 + t : 0.08) : 0.6 + 0.4 * smooth((t - 0.55) / 0.45);
+      power = k.state === 'idle' ? 0.12 : t < 0.55 ? (Math.sin(this.time * 17) > 0.2 - t ? 0.25 + t : 0.08) : 0.6 + 0.4 * smooth((t - 0.55) / 0.45);
     } else {
       this.gait = damp(this.gait, k.grounded ? Math.min(1, speed / F.move.walkSpeed) : 0, 8, dt);
       // Each stride swings the legs the way it walks: forward or back, and out to the side.
@@ -796,8 +798,8 @@ export class MechAvatar {
     wall.rotation.y = this.bones.torso.rotation.y;
     wall.scale.set(1, Math.max(0.02, smooth(this.shieldShow)), 1);
     const left = k.shield / A.health;
-    // Nearly spent, it flickers: a warning to whoever stands behind it.
-    const flicker = left < 0.25 ? 0.5 + 0.5 * Math.sin(this.time * 40) : 1;
+    // Nearly spent, it pulses: a warning to whoever stands behind it. Under three times a second, so it does not strobe.
+    const flicker = left < 0.25 ? 0.5 + 0.5 * Math.sin(this.time * 17) : 1;
     this.shieldMat.opacity = (0.12 + 0.16 * left + 0.4 * this.shieldFlash) * flicker * this.shieldShow;
   }
 

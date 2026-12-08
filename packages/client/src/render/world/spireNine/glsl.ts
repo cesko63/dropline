@@ -56,6 +56,8 @@ export const G = {
   /** 0 none, 1 from the pictures above, 2 worked out on the spot (Low). */
   uAirMode: { value: 0 },
   uAirShade: { value: 0 },
+  /** 1 with Reduce motion: signs hold steady and screens move slowly (`FLICK`, `holoMaterial`). */
+  uCalm: { value: 0 },
 };
 
 export const NOISE = /* glsl */ `
@@ -73,6 +75,22 @@ float fbm2(vec2 p,int o){ float a=.5,r=0.,n=0.; for(int i=0;i<o;i++){ r+=a*vn2(p
 float fbm3(vec3 p,int o){ float a=.5,r=0.,n=0.; for(int i=0;i<o;i++){ r+=a*vn3(p); n+=a; p=p*2.03+11.7; a*=.5; } return r/n; }
 vec3 safe(vec3 c){ return (c.r>=0.&&c.g>=0.&&c.b>=0.)?min(c,vec3(120.)):vec3(0.); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+`;
+
+/**
+ * How bright a flickering light is now, by its seed (0 is steady; after NOISE). Up
+ * to 0.7 a faint, slow buzz; above, a failing tube that drops out, at most twice a
+ * second: three flashes a second is the limit for people sensitive to flashing
+ * light. Steady with Reduce motion.
+ */
+export const FLICK = /* glsl */ `
+uniform float uCalm;
+float flick(float s){
+  if(s<=0.||uCalm>.5) return 1.;
+  float t=uTime+s*40.; float f=1.-.08*vn2(vec2(t*1.5,s*9.));
+  if(s>.7){ float h=h12(vec2(floor(t*2.),s*31.)); f*=mix(1.,.3,step(.55,h)*step(fract(t*2.),.3)); }
+  return f;
+}
 `;
 
 /** The sky without its clouds: also what the bounce light sees. */

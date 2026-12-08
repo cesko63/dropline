@@ -233,7 +233,7 @@ shader version, picture or vertex layout is drawn then; cause not found. Memory 
 259 and 138 MB in the match, under the new limits of 380 and 150. First visit 9.0 to
 9.3 s on a 25 Mbit line (4.7 to 5.2 from this PC, 6.8 to 7.4 at 50 Mbit): the match
 behind the start screen leaves pilots and mechs out until every shader is done, and
-the suit's shader is started on as soon as the map is in. Not run on a weaker computer yet.
+the suit's shader is started on as soon as the map is in. On a laptop, on High, about 70 fps.
 
 ### 7. Fair and readable (medium)
 
@@ -250,6 +250,25 @@ A richer picture hides people better. This part makes sure it does not.
 
 *Done when:* the contrast table is filled and passes, and you have played a match.
 
+*Done, in part:* `pnpm read:spire-nine` measures each side's pilot and mech at 10 to
+75 m from ten spots, per pixel, as everyone and each colour-blind eye sees it, on each
+setting. Worst eye, before → after (under 5 is lost; from about 6.5 plain):
+
+| Graphics | 10 m | 25 m | 50 m | 75 m |
+| --- | --- | --- | --- | --- |
+| High | 11.5 → 14.1 | 5.1 → 8.5 | 3.1 → 8.2 | 1.8 → 10.6 |
+| Medium | 12.7 → 11.4 | 5.0 → 8.4 | 3.1 → 8.2 | 2.1 → 11.0 |
+| Low | 14.2 → 14.9 | 6.1 → 6.9 | 5.5 → 6.9 | 4.1 → 14.2 |
+
+Pilots and mechs take less of the fog than the map behind them (the fog to the power
+0.3), which fixed the far ones. Lasers, tracers and shields read; the shield and the
+landing zone are whiter than their side's colour for red-blind eyes (zone 3 → 8);
+a cloak stays faint as meant (2.5 to 9). Bullet holes and craters have light chips
+round a dark hole: craters read at 8 m, holes only up close; further off, the sparks.
+HUD lines are 4.6:1 or more over white. Nothing flashes over three times a second, and
+Reduce motion holds signs and slows screens. A match played online on Spire Nine
+looked fine.
+
 ### 8. Switch over (small)
 
 - The new look becomes the default; today's look for Spire Nine goes.
@@ -261,6 +280,19 @@ A richer picture hides people better. This part makes sure it does not.
   the lag simulator.
 
 *Done when:* all of that passes and you say it ships.
+
+*Done, in part:* Spire Nine is always drawn in the new look; the old one is gone from
+`mapMesh.ts`, which now draws only the test map's grid. Error cards, each tried on
+purpose in a browser: a card that cannot draw in high range (`?fail=graphics`) gets
+"This graphics card cannot draw Spire Nine" with the test map to play instead; a lost
+picture (`?fail=lost`, on both maps) gets the reload card; light, surfaces or signs that
+did not download (`?bake=`) leave the map plainer and the menu says which. Type check,
+build, 24 bot matches and every test pass but one: the check that the bake is of the
+map as it is now gives other prints on this cloud machine than on the PC that baked,
+already at the commit that baked, so it is the machine, not the map; it is to be run
+on that PC. Online with two tabs through the lag simulator joined and played on the test
+map here, and on Spire Nine on a real PC. The concept page stays as a dev page (it is
+not in the build).
 
 ## Order and size
 

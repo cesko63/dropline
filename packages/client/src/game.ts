@@ -422,6 +422,7 @@ export class Game {
     this.rig.baseFov = verticalFov(s.fov);
     this.viewmodel.setFov(this.rig.baseFov);
     this.rig.calm = s.reduceMotion;
+    this.place?.calm(s.reduceMotion);
     this.shakeScale = s.shake;
     this.sfx.setVolume(s.volume, s.muted);
     this.sfx.music.setVolume(s.musicVolume);
