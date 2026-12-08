@@ -10,6 +10,7 @@ import {
   TO_NONE,
   Writer,
   MatchTally,
+  MODE_NAMES,
   cleanId,
   createHistory,
   createMatch,
@@ -17,12 +18,14 @@ import {
   emptyInput,
   encodeSnapshot,
   eventAudience,
+  modeFits,
   seatBot,
   seatHuman,
   stepMatch,
   writeWorld,
   type ClientHello,
   type CollisionWorld,
+  type GameMode,
   type InputCmd,
   type InputMsg,
   type MapData,
@@ -130,6 +133,8 @@ export interface RoomOptions {
   log?: (line: string) => void;
   /** Called when a match that had players in it ends, with what they did. */
   record?: (r: MatchRecord) => void;
+  /** How every match here is played. Default a skirmish. */
+  mode?: GameMode;
 }
 
 const sanitizeName = (raw: unknown): string =>
@@ -176,6 +181,7 @@ export class Room {
   private readonly writer = new Writer(4096);
   private readonly log: (line: string) => void;
   private readonly record: (r: MatchRecord) => void;
+  private readonly mode: GameMode;
 
   /** The current match's numbers, the players who have left it, the ones in it by seat, and the most at once. */
   private tally!: MatchTally;
@@ -191,6 +197,8 @@ export class Room {
     this.seed = options.seed ?? 1;
     this.log = options.log ?? (() => {});
     this.record = options.record ?? (() => {});
+    this.mode = options.mode ?? 'skirmish';
+    if (!modeFits(map, this.mode)) throw new Error(`map "${map.name}" has no zones: ${MODE_NAMES[this.mode]} cannot be played on it`);
     this.newMatch();
   }
 
@@ -199,6 +207,7 @@ export class Room {
   private info(): MatchInfo {
     return {
       round: this.round,
+      mode: this.mode,
       scoreLimit: this.match.scoreLimit,
       seats: this.match.actors.map((a) => ({ name: a.name, team: a.team, bot: a.brain ? a.brain.role : null })),
     };
@@ -220,7 +229,7 @@ export class Room {
 
   private newMatch(): void {
     this.round++;
-    const m = createMatch(this.map, this.world, { seed: this.seed++, humans: 0 });
+    const m = createMatch(this.map, this.world, { seed: this.seed++, humans: 0, mode: this.mode });
     m.history = createHistory(m.actors.length);
     this.match = m;
     this.tickBase = this.tick;
@@ -309,6 +318,7 @@ export class Room {
     this.record({
       kind: 'match',
       mode: 'online',
+      game: this.mode,
       at: new Date().toISOString(),
       map: this.map.name,
       seconds: Math.round(m.time),

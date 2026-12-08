@@ -40,7 +40,8 @@ export function killActor(m: MatchState, victim: Actor, attacker: Actor | null, 
   if (!attacker) return;
   attacker.kills++;
   addMeter(m, attacker, R.meter.perKill);
-  addScore(m, attacker.team, 1);
+  // In Hold the zone only the zone scores.
+  if (!m.zone) addScore(m, attacker.team, 1);
 }
 
 export function damageActor(m: MatchState, victim: Actor, attacker: Actor, amount: number, head: boolean, pos: Vec3, weapon: string): void {
@@ -71,7 +72,7 @@ export function destroyMech(m: MatchState, k: Mech, attacker: Actor | null, weap
   m.events.push({ type: 'mechDestroyed', mech: k.id, attacker: attacker ? attacker.id : -1, weapon, pos });
   if (!attacker) return;
   attacker.mechKills++;
-  addScore(m, attacker.team, R.destroyScore);
+  if (!m.zone) addScore(m, attacker.team, R.destroyScore);
 }
 
 export function damageMech(m: MatchState, k: Mech, attacker: Actor, amount: number, crit: boolean, pos: Vec3, weapon: string): void {

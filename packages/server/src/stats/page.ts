@@ -105,6 +105,7 @@ ${table(
 <h3>Online (with at least one player)</h3>
 ${tiles([
   ['matches', n0(o.matches)],
+  ['played as Hold the zone', pct(o.zone, o.matches)],
   ['minutes per match', n1(o.minutes)],
   ['players per match (most at once)', n1(o.humans)],
   ['Corps wins', pct(o.corpsWins, o.matches)],
@@ -118,6 +119,7 @@ ${tiles([
 <h3>Practice against bots</h3>
 ${tiles([
   ['matches', n0(s.offline.matches)],
+  ['played as Hold the zone', pct(s.offline.zone, s.offline.matches)],
   ['played to the end', pct(s.offline.finished, s.offline.matches)],
   ['won (of those finished)', pct(s.offline.won, s.offline.finished)],
   ['minutes per match', n1(s.offline.minutes)],

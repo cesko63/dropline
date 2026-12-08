@@ -9,6 +9,7 @@ import type { Mech } from './mech';
 import type { PlayerState } from './movement';
 import type { Projectile } from './projectiles';
 import type { Rng } from './rng';
+import type { ZoneState } from './zone';
 
 /** Health, respawn, match and mech rules. Edit /data/combat.json, not this file. */
 export const COMBAT = combat;
@@ -162,6 +163,10 @@ export type MatchEvent =
   /** A rocket left its launcher. */
   | { type: 'launch'; id: number; actor: number; kind: string; pos: Vec3; dir: Vec3 }
   | { type: 'explode'; id: number; actor: number; kind: string; pos: Vec3; normal: Vec3 | null }
+  /** Hold the zone: the zone moved on to the map's zone number `index`. */
+  | { type: 'zoneMoved'; index: number }
+  /** Hold the zone: who holds it changed (a team, `ZONE_EMPTY` or `ZONE_CONTESTED`). */
+  | { type: 'zoneHolder'; holder: number }
   | { type: 'matchEnd'; winner: number };
 
 export interface MatchState {
@@ -175,9 +180,11 @@ export interface MatchState {
   /** Rockets in flight. */
   projectiles: Projectile[];
   nextProjectile: number;
-  /** Points per team: one per pilot killed, more for a mech destroyed. */
+  /** Points per team: in a skirmish one per pilot killed and more for a mech destroyed; in Hold the zone, from the zone alone. */
   score: number[];
   scoreLimit: number;
+  /** Hold the zone's state; null in a skirmish. */
+  zone: ZoneState | null;
   over: boolean;
   winner: number;
   /** Events of the latest tick only. */

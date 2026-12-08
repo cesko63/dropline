@@ -6,6 +6,7 @@ import { createBodies, liveBodies, type Bodies } from '../sim/bodies';
 import type { Actor, MatchEvent, MatchState } from '../sim/combat';
 import { NET } from '../sim/lagcomp';
 import { createMatch } from '../sim/match';
+import { createZone } from '../sim/zone';
 import { frameOf, type Mech } from '../sim/mech';
 import { stepOwn } from '../sim/predict';
 import { TICK_DT, TICK_RATE } from '../sim/tuning';
@@ -148,7 +149,7 @@ export class NetClient {
 
   constructor(
     private readonly world: CollisionWorld,
-    map: MapData,
+    private readonly map: MapData,
     private readonly send: (data: ArrayBuffer) => void,
   ) {
     this.match = createMatch(map, world, { seed: 0, humans: 0 });
@@ -184,6 +185,7 @@ export class NetClient {
     m.over = false;
     m.winner = -1;
     m.score[0] = m.score[1] = 0;
+    m.zone = info.mode === 'zone' ? createZone(this.map, m.nav, m.navMech) : null;
     for (const k of m.mechs) k.state = 'none';
     this.setRoster(info);
   }
@@ -407,6 +409,11 @@ export class NetClient {
     m.score[1] = s0.score[1];
     m.over = s0.over;
     m.winner = s0.winner;
+    if (m.zone && s0.zone) {
+      m.zone.index = s0.zone.index;
+      m.zone.holder = s0.zone.holder;
+      m.zone.timeLeft = s0.zone.timeLeft;
+    }
     const me = this.own;
     for (const a of m.actors) {
       if (a === me) continue;

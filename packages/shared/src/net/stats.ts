@@ -1,6 +1,7 @@
 import { FRAME_LIST } from '../sim/mech';
 import { emptyTally, type PilotTally } from '../sim/tally';
 import { PROJECTILES, WEAPONS } from '../sim/weapons';
+import type { GameMode } from '../sim/zone';
 
 /**
  * What the game records for its stats page, and the checks the server runs on
@@ -27,6 +28,8 @@ export interface PlayerStint {
 export interface MatchRecord {
   kind: 'match';
   mode: 'online' | 'offline';
+  /** How it was played; missing on records from before Hold the zone (a skirmish). */
+  game?: GameMode;
   /** When it ended, ISO time. */
   at: string;
   map: string;
@@ -150,6 +153,7 @@ export function cleanOfflineMatch(v: unknown, at: string): MatchRecord {
   return {
     kind: 'match',
     mode: 'offline',
+    game: o.game === 'zone' ? 'zone' : 'skirmish',
     at,
     map: str(o.map, 32),
     seconds: num(o.seconds, 0, 24 * 3600),

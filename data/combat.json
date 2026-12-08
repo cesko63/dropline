@@ -6,6 +6,7 @@
   "spawnProtect": 1.5,
   "killY": -30,
   "scoreLimit": 50,
+  "zone": { "scoreLimit": 150, "pointTime": 1, "moveTime": 60 },
   "teamSize": 4,
   "semiBuffer": 0.15,
   "hitbox": { "bodyRadius": 0.33, "headRadius": 0.19, "headDrop": 0.15, "neck": 0.3 },

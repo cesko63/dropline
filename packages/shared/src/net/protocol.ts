@@ -1,6 +1,7 @@
 import { emptyInput, type InputCmd } from '../input';
 import { FRAME_LIST } from '../sim/mech';
 import { PROJECTILES, WEAPON_LIST } from '../sim/weapons';
+import type { GameMode } from '../sim/zone';
 
 /**
  * The wire format, shared by server and client. Anything sent many times a
@@ -9,9 +10,9 @@ import { PROJECTILES, WEAPON_LIST } from '../sim/weapons';
  * `PROTOCOL_VERSION`.
  */
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 /** Versions the server still talks to. Keep the previous one in here while a new build rolls out. */
-export const SUPPORTED_VERSIONS: readonly number[] = [3];
+export const SUPPORTED_VERSIONS: readonly number[] = [4];
 
 /** First byte of every binary message. */
 export const Msg = {
@@ -38,6 +39,8 @@ export interface SeatInfo {
 export interface MatchInfo {
   /** Counts up with every new match on this server. */
   round: number;
+  /** How this match is played (Hold the zone since protocol 4). */
+  mode: GameMode;
   scoreLimit: number;
   seats: SeatInfo[];
 }

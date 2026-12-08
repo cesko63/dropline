@@ -1013,6 +1013,18 @@ export class Sfx {
     this.play(b, 'callout', 0.6, 0.06);
   }
 
+  /** Hold the zone news: taken by the player's side, lost to the enemy, contested, or moved on. */
+  zone(what: 'taken' | 'lost' | 'contested' | 'moved'): void {
+    if (!this.allow('zone-news', 0.4)) return;
+    const b = this.bus(null, 0.7);
+    if (!b) return;
+    this.play(b, 'radio', 0.25);
+    if (what === 'taken') this.play(b, 'ui-confirm', 0.6, 0.06);
+    else if (what === 'lost') this.play(b, 'ui-error', 0.6, 0.06);
+    else if (what === 'moved') this.play(b, 'callout', 0.6, 0.06);
+    else for (const at of [0.06, 0.2]) this.play(b, 'zone-beep', 0.5, at);
+  }
+
   /** The line to the server dropped: a burst of static; or it came back. */
   link(up: boolean): void {
     const d = this.ui(0.5);

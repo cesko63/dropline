@@ -19,9 +19,11 @@
       <div id="hitmarker"><i></i><i></i><i></i><i></i><b></b></div>
       <div id="hurt-dirs"></div>
       <div id="mech-marker"><i></i><span id="mech-marker-text"></span></div>
+      <div id="zone-marker"><i></i><span id="zone-marker-text"></span></div>
       <div id="compass">
         <div id="compass-strip"></div>
         <i id="compass-mech"></i>
+        <i id="compass-zone"></i>
         <span id="compass-deg">000</span>
       </div>
 
@@ -47,7 +49,13 @@
             <div class="track"><div id="bar-enemy"></div></div>
             <span class="num" id="score-enemy">0</span>
           </div>
-          <div class="goal">TEAM SKIRMISH · FIRST TO <span id="score-limit">50</span></div>
+          <div class="goal"><span id="score-mode">TEAM SKIRMISH</span> · FIRST TO <span id="score-limit">50</span></div>
+          <div id="zone-status" hidden>
+            <i class="chip"></i>
+            <span class="where">ZONE <b id="zone-name">AVENUE</b></span>
+            <span class="who" id="zone-who">EMPTY</span>
+            <span class="time" id="zone-time">1:00</span>
+          </div>
         </div>
 
         <div id="status">
@@ -143,7 +151,10 @@
           <input id="callsign" type="text" maxlength="16" autocomplete="off" spellcheck="false" />
           <div class="choices">
             <button id="play-online" type="button" disabled><span>Deploy online</span><small>Up to 8 pilots on a server</small></button>
-            <button id="play-offline" type="button" class="quiet" disabled><span>Practice offline</span><small>4 v 4 against bots</small></button>
+            <div class="pair">
+              <button id="play-offline" type="button" class="quiet" disabled><span>Practice offline</span><small>4 v 4 against bots</small></button>
+              <button id="mode-menu" type="button" class="quiet" disabled><span>Mode</span><small id="mode-summary"></small></button>
+            </div>
             <button id="hangar-menu" type="button" class="quiet" disabled><span>Hangar</span><small id="hangar-summary"></small></button>
             <button id="settings-menu" type="button" class="quiet" disabled><span>Settings</span><small>Controls, sound, display</small></button>
             <button id="feedback-menu" type="button" class="quiet"><span>Feedback</span><small>Ideas, problems, wishes</small></button>

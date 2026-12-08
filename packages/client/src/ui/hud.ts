@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMBAT, FRAMES, TUNING, WEAPONS, frameOf, lenH, spreadDeg, weaponOf, type Actor, type MatchState, type NetStats, type Vec3 } from '@dropline/shared';
+import { COMBAT, FRAMES, MODE_NAMES, TUNING, WEAPONS, ZONE_CONTESTED, ZONE_EMPTY, frameOf, inZone, lenH, spreadDeg, weaponOf, type Actor, type MatchState, type NetStats, type Vec3 } from '@dropline/shared';
 import type { Action } from '../input/bindings';
 import { splatImages } from './splatter';
 
@@ -53,6 +53,56 @@ interface FeedLine {
   life: number;
 }
 
+/** Who holds the zone, from the player's side: the `data-holder` the HUD's colours key on. */
+type HolderName = 'ally' | 'enemy' | 'contested' | 'empty';
+
+const HOLDER_TEXT: Record<HolderName, string> = { ally: 'HELD', enemy: 'ENEMY HOLDS', contested: 'CONTESTED', empty: 'EMPTY' };
+
+function holderName(holder: number, team: number): HolderName {
+  if (holder === ZONE_EMPTY) return 'empty';
+  if (holder === ZONE_CONTESTED) return 'contested';
+  return holder === team ? 'ally' : 'enemy';
+}
+
+const v = new THREE.Vector3();
+
+/**
+ * Put a marker over the world point x, y, z, kept on screen: when the point is
+ * out of view the marker slides to the screen's edge (class `edge`).
+ */
+function pinOnScreen(node: HTMLElement, x: number, y: number, z: number, camera: THREE.Camera, w: number, h: number): void {
+  v.set(x, y, z).project(camera);
+  const behind = v.z > 1;
+  let sx = behind ? -v.x : v.x;
+  let sy = behind ? -v.y : v.y;
+  if (behind) {
+    const l = Math.hypot(sx, sy) || 1;
+    sx = (sx / l) * 2;
+    sy = (sy / l) * 2;
+  }
+  const over = Math.max(Math.abs(sx) / 0.9, Math.abs(sy) / 0.78, 1);
+  sx /= over;
+  sy /= over;
+  node.classList.toggle('edge', over > 1);
+  node.style.opacity = '1';
+  node.style.transform = `translate(${((sx * 0.5 + 0.5) * w).toFixed(1)}px, ${((0.5 - sy * 0.5) * h).toFixed(1)}px) translate(-50%, -100%)`;
+}
+
+/**
+ * Put a mark on the compass strip toward the world point x, z, pinned to the
+ * nearer end (class `edge`) when it is out of the strip's reach. Returns `show`.
+ */
+function compassPin(node: HTMLElement, show: boolean, me: Actor, x: number, z: number, heading: number, extra: string): boolean {
+  node.classList.toggle('on', show);
+  if (!show) return false;
+  const bearing = (Math.atan2(x - me.p.pos.x, -(z - me.p.pos.z)) * 180) / Math.PI;
+  const off = ((bearing - heading + 540) % 360) - 180;
+  const clamped = Math.max(-COMPASS_SPAN, Math.min(COMPASS_SPAN, off));
+  node.style.transform = `translateX(${(clamped * COMPASS_PX).toFixed(1)}px)${extra}`;
+  node.classList.toggle('edge', clamped !== off);
+  return true;
+}
+
 /** Writes text only when it changed, so the DOM is not touched every frame. */
 class Text {
   private last = '';
@@ -62,8 +112,6 @@ class Text {
     this.node.textContent = this.last = value;
   }
 }
-
-const v = new THREE.Vector3();
 
 /** A quick scale pop with a little overshoot, for a value that just changed. */
 function pop(node: HTMLElement, size: number): void {
@@ -111,6 +159,7 @@ export class Hud {
   private readonly bannerText = el('banner-text');
   private readonly compassStrip = el('compass-strip');
   private readonly compassMech = el('compass-mech');
+  private readonly compassZone = el('compass-zone');
   private readonly compassDeg = new Text(el('compass-deg'));
   private lastHeading = -1;
   private readonly callout = el('callout');
@@ -140,6 +189,12 @@ export class Hud {
   private readonly salvoValue = new Text(el('salvo-value'));
   private readonly marker = el('mech-marker');
   private readonly markerText = new Text(el('mech-marker-text'));
+  private readonly zoneStatus = el('zone-status');
+  private readonly zoneName = new Text(el('zone-name'));
+  private readonly zoneWho = new Text(el('zone-who'));
+  private readonly zoneTime = new Text(el('zone-time'));
+  private readonly zoneMarker = el('zone-marker');
+  private readonly zoneMarkerText = new Text(el('zone-marker-text'));
   private readonly prompt = el('prompt');
   private readonly promptText = new Text(el('prompt'));
   private readonly coach = el('coach');
@@ -256,6 +311,8 @@ export class Hud {
     el('team-ally').textContent = COMBAT.teams[me.team].name;
     el('team-enemy').textContent = COMBAT.teams[1 - me.team].name;
     el('score-limit').textContent = String(m.scoreLimit);
+    el('score-mode').textContent = MODE_NAMES[m.zone ? 'zone' : 'skirmish'].toUpperCase();
+    this.zoneStatus.hidden = m.zone === null;
   }
 
   update(dt: number, m: MatchState, me: Actor, thirdPerson: boolean, scoped: boolean, camera: THREE.PerspectiveCamera, viewYaw: number): void {
@@ -390,6 +447,7 @@ export class Hud {
       this.deathBar.style.transform = `scaleX(${Math.min(1, 1 - me.respawnIn / COMBAT.respawnTime).toFixed(3)})`;
     }
 
+    this.updateZone(m, me);
     this.updateCompass(m, me, viewYaw);
     if (this.calloutLife > 0) {
       this.calloutLife -= dt;
@@ -427,10 +485,22 @@ export class Hud {
     }
   }
 
+  /** Hold the zone, under the score: the zone in play, who holds it, and the time until it moves on. */
+  private updateZone(m: MatchState, me: Actor): void {
+    const z = m.zone;
+    if (!z) return;
+    const holder = holderName(z.holder, me.team);
+    this.zoneStatus.dataset.holder = this.zoneMarker.dataset.holder = this.compassZone.dataset.holder = holder;
+    this.zoneName.set(z.zones[z.index].title.toUpperCase());
+    this.zoneWho.set(HOLDER_TEXT[holder]);
+    const t = Math.ceil(Math.max(0, z.timeLeft));
+    this.zoneTime.set(`MOVES ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
+  }
+
   /**
-   * The compass along the top: the heading under the needle, and the player's
-   * own mech as a diamond on the strip (pinned to the nearer end when it is
-   * behind them).
+   * The compass along the top: the heading under the needle, and on the strip
+   * the player's own mech as a diamond and the zone in play as a ring (each
+   * pinned to the nearer end when it is behind them).
    */
   private updateCompass(m: MatchState, me: Actor, viewYaw: number): void {
     // Yaw turns the view to the left; the compass reads clockwise from north (-z).
@@ -443,14 +513,12 @@ export class Hud {
     }
     const mine = m.mechs[me.id];
     const show = (mine.state === 'dropping' || mine.state === 'idle') && !me.inMech && !m.over;
-    this.compassMech.classList.toggle('on', show);
-    if (!show) return;
-    const bearing = (Math.atan2(mine.pos.x - me.p.pos.x, -(mine.pos.z - me.p.pos.z)) * 180) / Math.PI;
-    const off = ((bearing - heading + 540) % 360) - 180;
-    const clamped = Math.max(-COMPASS_SPAN, Math.min(COMPASS_SPAN, off));
-    this.compassMech.style.transform = `translateX(${(clamped * COMPASS_PX).toFixed(1)}px) rotate(45deg)`;
-    this.compassMech.classList.toggle('edge', clamped !== off);
-    this.compassMech.classList.toggle('inbound', mine.state === 'dropping');
+    if (compassPin(this.compassMech, show, me, mine.pos.x, mine.pos.z, heading, ' rotate(45deg)')) {
+      this.compassMech.classList.toggle('inbound', mine.state === 'dropping');
+    }
+    const z = m.zone;
+    const area = z ? z.zones[z.index] : null;
+    compassPin(this.compassZone, area !== null && !m.over, me, area?.pos[0] ?? 0, area?.pos[2] ?? 0, heading, '');
   }
 
   /**
@@ -662,30 +730,25 @@ export class Hud {
       place(tag, k.pos.x, k.pos.y + F.body.height + (k.state === 'idle' ? 0.4 : 1.4) + (k.id % 4) * 0.55, k.pos.z, this.debug ? 1 : fade);
     }
 
-    // The player's own mech, while they are not in it: a marker that stays on
-    // screen, sliding to the edge when the mech is out of view.
+    // The player's own mech, while they are not in it, and the zone in play:
+    // markers that stay on screen, sliding to the edge when out of view.
     const mine = m.mechs[me.id];
     if ((mine.state === 'dropping' || mine.state === 'idle') && !m.over) {
-      v.set(mine.pos.x, mine.pos.y + frameOf(mine).body.height + 1.2, mine.pos.z).project(camera);
-      const behind = v.z > 1;
-      let sx = behind ? -v.x : v.x;
-      let sy = behind ? -v.y : v.y;
-      if (behind) {
-        const l = Math.hypot(sx, sy) || 1;
-        sx = (sx / l) * 2;
-        sy = (sy / l) * 2;
-      }
-      const over = Math.max(Math.abs(sx) / 0.9, Math.abs(sy) / 0.78, 1);
-      sx /= over;
-      sy /= over;
-      this.marker.classList.toggle('edge', over > 1);
+      pinOnScreen(this.marker, mine.pos.x, mine.pos.y + frameOf(mine).body.height + 1.2, mine.pos.z, camera, w, h);
       this.marker.classList.toggle('inbound', mine.state === 'dropping');
       const dist = Math.hypot(mine.pos.x - me.p.pos.x, mine.pos.z - me.p.pos.z);
       this.markerText.set(mine.state === 'dropping' ? Math.max(0, COMBAT.mech.drop.time - mine.stateTime).toFixed(1) : `${Math.round(dist)} M`);
-      this.marker.style.opacity = '1';
-      this.marker.style.transform = `translate(${((sx * 0.5 + 0.5) * w).toFixed(1)}px, ${((0.5 - sy * 0.5) * h).toFixed(1)}px) translate(-50%, -100%)`;
     } else {
       this.marker.style.opacity = '0';
+    }
+    const z = m.zone;
+    if (z && !m.over && me.alive) {
+      const area = z.zones[z.index];
+      pinOnScreen(this.zoneMarker, area.pos[0], area.pos[1] + area.height + 0.5, area.pos[2], camera, w, h);
+      const dist = Math.hypot(area.pos[0] - me.p.pos.x, area.pos[2] - me.p.pos.z);
+      this.zoneMarkerText.set(inZone(area, me.p.pos) ? 'IN ZONE' : `${Math.round(dist)} M`);
+    } else {
+      this.zoneMarker.style.opacity = '0';
     }
 
     for (const n of this.numbers) {

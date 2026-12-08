@@ -7,6 +7,7 @@ import { rand, randRange, randSigned } from '../sim/rng';
 import { TUNING } from '../sim/tuning';
 import { PROJECTILES, WEAPONS } from '../sim/weapons';
 import type { CollisionWorld } from '../sim/world';
+import { inZone } from '../sim/zone';
 import { Link, PATH_STRIDE, findPath, randomNavPoint, walkableLine, type NavGrid } from './nav';
 
 /** Bot senses and per-role behaviour. Edit /data/bots.json, not this file. */
@@ -101,6 +102,8 @@ export interface BotBrain {
   perch: boolean;
   holdFor: number;
   holdYaw: number;
+  /** Hold the zone: the zone the bot is on its way into, or -1. */
+  zone: number;
 
   aimYaw: number;
   aimPitch: number;
@@ -155,6 +158,7 @@ export function createBrain(role: string, id: number): BotBrain {
     perch: false,
     holdFor: 0,
     holdYaw: 0,
+    zone: -1,
     aimYaw: 0,
     aimPitch: 0,
     errYaw: 0,
@@ -243,6 +247,16 @@ function pickPatrolGoal(m: MatchState, a: Actor): void {
   const b = a.brain!;
   const nav = navOf(m, a);
   b.perch = false;
+  b.zone = -1;
+  // In Hold the zone most patrols go to the zone (a mech as near as it gets).
+  const z = m.zone;
+  if (z && rand(m.rng) < BOTS.zoneChance) {
+    const nodes = a.inMech ? z.mechNodes[z.index] : z.nodes[z.index];
+    if (randomNavPoint(nav, m.rng, point, nodes) && setGoal(m, a, point.x, point.y, point.z)) {
+      b.zone = z.index;
+      return;
+    }
+  }
   if (rand(m.rng) < roleOf(m, a).perchChance && nearbyPerch(m, a, nav) && setGoal(m, a, point.x, point.y, point.z)) {
     b.perch = true;
     return;
@@ -270,8 +284,8 @@ function nearbyPerch(m: MatchState, a: Actor, nav: NavGrid): boolean {
   return bestD < Infinity;
 }
 
-/** Arrived on a perch: stay a while, looking toward the enemy's side. */
-function holdPerch(m: MatchState, a: Actor): void {
+/** Arrived on a perch or in the zone: stay a while (`hold`: seconds, least and most), looking toward the enemy's side. */
+function holdSpot(m: MatchState, a: Actor, hold: readonly number[]): void {
   const b = a.brain!;
   let x = 0, z = 0, k = 0;
   for (const s of m.spawns) {
@@ -281,7 +295,7 @@ function holdPerch(m: MatchState, a: Actor): void {
     k++;
   }
   b.perch = false;
-  b.holdFor = randRange(m.rng, BOTS.perchHold[0], BOTS.perchHold[1]);
+  b.holdFor = randRange(m.rng, hold[0], hold[1]);
   b.holdYaw = k > 0 ? Math.atan2(-(x / k - a.p.pos.x), -(z / k - a.p.pos.z)) : a.p.yaw;
 }
 
@@ -369,9 +383,9 @@ function think(m: MatchState, a: Actor, world: CollisionWorld): void {
         enter(m, a, 'notice');
         break;
       }
-      // Being shot, or hearing gunfire nearby, sends the bot to look.
+      // Being shot, or hearing gunfire nearby, sends the bot to look. In Hold the zone only being shot does.
       let source = alert && alert.alive ? alert : null;
-      if (!source && b.state === 'patrol') {
+      if (!source && b.state === 'patrol' && !m.zone) {
         for (const e of m.actors) {
           if (e.team === a.team || !e.alive || m.time - e.lastShotTime > 0.3) continue;
           if (distH(a, e) < BOTS.hearRange) source = e;
@@ -389,6 +403,12 @@ function think(m: MatchState, a: Actor, world: CollisionWorld): void {
         if (!b.hasGoal || Math.hypot(b.goalX - mine.pos.x, b.goalZ - mine.pos.z) > 1 || b.stuck > 1.5) setGoal(m, a, mine.pos.x, mine.pos.y, mine.pos.z);
         break;
       }
+      // The zone moved on: leave the old one for the new one.
+      if (m.zone && b.zone >= 0 && b.zone !== m.zone.index && b.state === 'patrol') {
+        b.holdFor = 0;
+        pickPatrolGoal(m, a);
+        break;
+      }
       if (b.holdFor > 0) break;
       const there = Math.hypot(pos.x - b.goalX, pos.z - b.goalZ) < 2.5 && Math.abs(pos.y - b.goalY) < 1.5;
       const arrived = !b.hasGoal || there;
@@ -396,7 +416,11 @@ function think(m: MatchState, a: Actor, world: CollisionWorld): void {
         if (arrived || b.stateTime > BOTS.searchTime) enter(m, a, 'patrol');
         else if (b.stuck > 1.5) setGoal(m, a, b.goalX, b.goalY, b.goalZ);
       } else if (there && b.perch) {
-        holdPerch(m, a);
+        holdSpot(m, a, BOTS.perchHold);
+      } else if (there && b.zone >= 0) {
+        // In the zone: stand a moment, then take another spot (mostly in it again).
+        holdSpot(m, a, BOTS.zoneHold);
+        b.zone = -1;
       } else if (arrived || b.stuck > 4) {
         pickPatrolGoal(m, a);
         b.stuck = 0;
@@ -534,6 +558,11 @@ function engageMove(m: MatchState, a: Actor, tgt: Actor, dist: number, dt: numbe
   }
   // A marksman stands still while lining up a shot.
   if (b.charge > 0) return null;
+  // Hold the zone: a fight on the way does not stop the walk in. A rusher still goes for its target.
+  if (!role.rush) {
+    const step = zoneMove(m, a);
+    if (step) return step;
+  }
 
   // Out of sight, out of range, or for a rusher on another floor: go after it.
   if (!b.visible || dist > role.max || (role.rush && Math.abs(tgt.p.pos.y - pos.y) > 2)) {
@@ -541,6 +570,7 @@ function engageMove(m: MatchState, a: Actor, tgt: Actor, dist: number, dt: numbe
     if (b.repathIn <= 0 || !b.hasGoal) {
       b.repathIn = 0.5;
       setGoal(m, a, b.lastSeen.x, b.lastSeen.y, b.lastSeen.z);
+      b.zone = -1;
     }
     return follow(a);
   }
@@ -563,6 +593,23 @@ function engageMove(m: MatchState, a: Actor, tgt: Actor, dist: number, dt: numbe
     b.strafe = -b.strafe;
   }
   return null;
+}
+
+/**
+ * Hold the zone: the next step into the zone in play, or null when the bot is
+ * in it, has got as near as it can (a mech at an indoor zone), or has no way
+ * there: then it fights where it stands. One way is planned per zone.
+ */
+function zoneMove(m: MatchState, a: Actor): { x: number; z: number } | null {
+  const z = m.zone;
+  if (!z || inZone(z.zones[z.index], a.p.pos)) return null;
+  const b = a.brain!;
+  if (b.zone !== z.index) {
+    b.zone = z.index;
+    const nodes = a.inMech ? z.mechNodes[z.index] : z.nodes[z.index];
+    if (!randomNavPoint(navOf(m, a), m.rng, point, nodes) || !setGoal(m, a, point.x, point.y, point.z)) return null;
+  }
+  return follow(a);
 }
 
 /** One tick of a bot: think when due, then steer, aim and work the trigger. */

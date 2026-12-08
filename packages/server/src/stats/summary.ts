@@ -47,8 +47,9 @@ export interface Summary {
   players: { total: number; week: number; returning: number; newThisWeek: number };
   visits: { count: number; minutes: number; playMinutes: number; played: number };
   days: DayRow[];
-  online: { matches: number; minutes: number; humans: number; corpsWins: number; margin: number; stints: number; quit: number; stintMinutes: number; reconnects: number };
-  offline: { matches: number; finished: number; won: number; minutes: number };
+  /** `zone`: matches played as Hold the zone. */
+  online: { matches: number; zone: number; minutes: number; humans: number; corpsWins: number; margin: number; stints: number; quit: number; stintMinutes: number; reconnects: number };
+  offline: { matches: number; zone: number; finished: number; won: number; minutes: number };
   fight: { kills: number; deaths: number; botKills: number; botDeaths: number; falls: number; heads: number; bestStreak: number };
   weapons: WeaponRow[];
   frames: FrameRow[];
@@ -239,6 +240,7 @@ export function summarize(all: AllRecords, now = Date.now()): Summary {
     days,
     online: {
       matches: online.length,
+      zone: online.filter((m) => m.game === 'zone').length,
       minutes: avg(online.reduce((n, m) => n + m.seconds, 0), online.length) / 60,
       humans: avg(online.reduce((n, m) => n + m.humans, 0), online.length),
       corpsWins: online.filter((m) => m.winner === 0).length,
@@ -250,6 +252,7 @@ export function summarize(all: AllRecords, now = Date.now()): Summary {
     },
     offline: {
       matches: offline.length,
+      zone: offline.filter((m) => m.game === 'zone').length,
       finished: finishedOffline.length,
       won: finishedOffline.filter((m) => m.winner === m.players[0]?.team).length,
       minutes: avg(offline.reduce((n, m) => n + m.seconds, 0), offline.length) / 60,

@@ -25,6 +25,11 @@
     6,
     12
   ],
+  "zoneChance": 0.9,
+  "zoneHold": [
+    1.5,
+    4
+  ],
   "roles": {
     "rifle": {
       "weapon": "carbine",

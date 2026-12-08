@@ -8,6 +8,7 @@ import {
   rand,
   type CollisionWorld,
   type InputCmd,
+  type GameMode,
   type MapData,
   type MatchEvent,
   type Rng,
@@ -208,9 +209,10 @@ export class Sim {
     readonly world: CollisionWorld,
     readonly map: MapData,
     seed = 1,
+    mode: GameMode = 'skirmish',
   ) {
     this.rng = createRng(seed * 7919);
-    this.room = new Room(world, map, { seed, log: (line) => this.log.push(line) });
+    this.room = new Room(world, map, { seed, mode, log: (line) => this.log.push(line) });
   }
 
   join(opts: PlayerOptions = {}): Player {
