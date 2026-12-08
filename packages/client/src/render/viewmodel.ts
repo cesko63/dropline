@@ -27,21 +27,26 @@ const ARM_YAW = 0.1;
 const ARM_FOV = 58;
 const FRAMED_IN = 79.7;
 const DEG = Math.PI / 180;
+/**
+ * The arm's lens is narrower than the eye's, so it shows the arm larger. The
+ * launcher is shown as the eye would see it: as far again along the view (and
+ * as long again along it) as the lens magnifies.
+ */
+const POD_LENS = Math.tan((FRAMED_IN / 2) * DEG) / Math.tan((ARM_FOV / 2) * DEG);
 /** A case flies in the arm's own view this long at most, then carries on in the world (`onCaseOut`). */
 const CASE_IN_VIEW = 0.8;
 /** The mech's cannon arm, seen from the cockpit. */
 const CANNON_REST = new THREE.Vector3(0.5, -0.37, -0.8);
 /**
- * The shoulder launcher, where the suit holds it: beside the head and a little
- * above it (seen from outside it is 0.3 m right, 0.05 m up and 0.09 m back from
- * the eye). Drawn that close at life size it would fill the corner of the view,
- * so it is drawn smaller, a little further off, with just the front of its
- * tubes showing in the top-right corner. Pulled in a little to aim, and folded
- * away behind the shoulder.
+ * The shoulder launcher, life size, where the suit holds it: beside the head and
+ * a little above it (seen from outside it is 0.3 m right, 0.05 m up and 0.09 m
+ * back from the eye), brought just far enough forward that the front of its
+ * tubes shows at the edge of the view. Pulled in a little to aim, and folded
+ * away behind the shoulder. These are in the eye's own space: `POD_LENS` puts
+ * them in the arm's.
  */
-const POD_SCALE = 0.55;
-const POD_UP = new THREE.Vector3(0.34, 0.17, -0.42);
-const POD_AIM = new THREE.Vector3(0.32, 0.16, -0.44);
+const POD_UP = new THREE.Vector3(0.3, 0.06, -0.06);
+const POD_AIM = new THREE.Vector3(0.29, 0.055, -0.07);
 const POD_AWAY = new THREE.Vector3(0.32, -0.1, 0.3);
 
 /** The mech shield's light, in the team's colour: Corps blue, Z.E.R.O crimson. */
@@ -172,7 +177,7 @@ export class Viewmodel {
       this.pod.add(muzzle);
       this.podMuzzles.push(muzzle);
     }
-    this.pod.scale.setScalar(POD_SCALE);
+    this.pod.scale.set(1, 1, POD_LENS);
     this.pod.visible = false;
     this.scene.add(this.pod);
 
@@ -636,8 +641,9 @@ export class Viewmodel {
     if (!pod.visible) return;
     const p = pod.position;
     p.copy(POD_AWAY).lerp(tmp.copy(POD_UP).lerp(POD_AIM, aim), up);
-    p.x += this.swayX * 0.6;
-    p.y += this.swayY * 0.6 + Math.sin(this.idle * 1.7 + 1) * 0.002 * calm;
+    // Close to the eye, it sways less than the arm does.
+    p.x += this.swayX * 0.25;
+    p.y += this.swayY * 0.25 + Math.sin(this.idle * 1.7 + 1) * 0.002 * calm;
     let tip = 1.0 * (1 - up) - this.swayY;
     let roll = -0.5 * (1 - up);
     if (active) {
@@ -651,6 +657,7 @@ export class Viewmodel {
       p.y += 0.03 * lift;
       roll += 0.12 * lift;
     }
+    p.z *= POD_LENS;
     pod.rotation.set(tip, this.swayX * 1.4, roll);
   }
 
