@@ -20,6 +20,8 @@ export type MountPart = 'boom' | 'ram' | 'rod';
 
 export interface LauncherMount {
   parts: Partial<Record<MountPart, BoneMeshes>>;
+  /** What it is made of, for parts drawn apart from the suit (the first-person view's strut). */
+  look: LauncherLook;
   triangles: number;
 }
 
@@ -139,5 +141,5 @@ export function launcher(f: SuitForge, k: LauncherLook): LauncherMount {
     .add('rod', cyl(0.008, 0.18, 12), k.chrome, [0, 0.09, 0])
     .add('rod', cyl(0.014, 0.022, 12), k.steel, [0, 0.0, 0]);
   const parts = m.build();
-  return { parts, triangles: m.triangles };
+  return { parts, look: k, triangles: m.triangles };
 }
