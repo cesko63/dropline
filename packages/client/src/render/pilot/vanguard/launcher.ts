@@ -20,8 +20,6 @@ export type MountPart = 'boom' | 'ram' | 'rod';
 
 export interface LauncherMount {
   parts: Partial<Record<MountPart, BoneMeshes>>;
-  /** What it is made of, for parts drawn apart from the suit (the first-person view's strut). */
-  look: LauncherLook;
   triangles: number;
 }
 
@@ -41,8 +39,6 @@ export const POD_X = 0.3;
 export const POD_MUZZLE: V3 = [0, 0, -0.16];
 /** Each tube's centre, either side of the launcher's own. */
 export const TUBE_X = 0.045;
-/** The back of each tube, where its end cap is. */
-export const TUBE_BACK = 0.1495;
 
 export interface LauncherLook {
   body: Surface;
@@ -95,7 +91,7 @@ export function launcher(f: SuitForge, k: LauncherLook): LauncherMount {
     .sym('pod', cyl(0.0315, 0.004, 18), k.dark, [TUBE_X, 0, -0.112], { rot: along })
     .sym('pod', cyl(0.018, 0.03, 12, 0.004), k.panel, [TUBE_X, 0, -0.122], { rot: [-HALF_PI, 0, 0] })
     .glowSym('pod', new RingGeometry(0.0225, 0.028, 24), k.glow, [TUBE_X, 0, -0.1145], { rot: [0, Math.PI, 0] })
-    .sym('pod', cyl(0.023, 0.004, 14), k.dark, [TUBE_X, 0, TUBE_BACK - 0.002], { rot: along })
+    .sym('pod', cyl(0.023, 0.004, 14), k.dark, [TUBE_X, 0, 0.1475], { rot: along })
     // The cradle: a keel underneath, a top rail, bands round both tubes.
     .add('pod', rbox(0.1, 0.02, 0.2, 0.007, 2), k.dark, [0, -0.037, 0.004])
     .add('pod', rbox(0.05, 0.024, 0.21, 0.008, 2), k.panel, [0, 0.036, 0])
@@ -141,5 +137,5 @@ export function launcher(f: SuitForge, k: LauncherLook): LauncherMount {
     .add('rod', cyl(0.008, 0.18, 12), k.chrome, [0, 0.09, 0])
     .add('rod', cyl(0.014, 0.022, 12), k.steel, [0, 0.0, 0]);
   const parts = m.build();
-  return { parts, look: k, triangles: m.triangles };
+  return { parts, triangles: m.triangles };
 }

@@ -7,7 +7,7 @@ import { skinLevel, type SkinnedLevel } from './vanguard/skinned';
 import { suitMaterial } from './vanguard/surface';
 import { vanguardZero } from './vanguard/zero';
 
-export { POD_MUZZLE, TUBE_BACK, TUBE_X } from './vanguard/launcher';
+export { POD_MUZZLE, TUBE_X } from './vanguard/launcher';
 export type { SuitBuild, V3 };
 
 /**
@@ -69,9 +69,9 @@ export function suit(team: number): Suit {
   return (suits[t] ??= (() => {
     const built = DETAIL.map((d) => withDetail(d, t === 1 ? vanguardZero : vanguardCorps));
     const skinned = built.map(skinLevel);
-    // The close-up level also keeps its launcher and lift arm, for the first-person view (viewmodel.ts).
+    // The close-up level also keeps its launcher, for the first-person view (viewmodel.ts).
     const levels = built.map((b, i) =>
-      i === MID ? b : i === 0 ? { ...b, bones: { pod: b.bones.pod }, nozzle: {}, cell: {} } : { ...b, bones: {}, mount: { ...b.mount, parts: {} }, nozzle: {}, cell: {} },
+      i === MID ? b : { ...b, bones: i === 0 ? { pod: b.bones.pod } : {}, mount: { ...b.mount, parts: {} }, nozzle: {}, cell: {} },
     );
     return { levels, skinned, halos: HALOS[t], pulse: t === 1 ? 0.22 : 0 };
   })());

@@ -4,10 +4,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { spring, stepSpring } from '../util/spring';
 import { Cockpit } from './mech/cockpit';
 import { KICK_TIME, burn, jetFlame, tickJets } from './pilot/jet';
-import { POD_MUZZLE, TUBE_BACK, TUBE_X, newSuitSkin, suit } from './pilot/suits';
+import { POD_MUZZLE, TUBE_X, newSuitSkin, suit } from './pilot/suits';
 import { decalMaterial } from './pilot/vanguard/decals';
-import { SuitForge, rbox, tube, type BoneMeshes } from './pilot/vanguard/forge';
-import { BOOM, PIVOT, POD_X } from './pilot/vanguard/launcher';
 import { glowMaterial, haloMap } from './pilot/vanguard/surface';
 import { FirstPersonArm } from './weapon/arm';
 import { NearFx, type CaseKind } from './weapon/casings';
@@ -33,25 +31,19 @@ const DEG = Math.PI / 180;
 const CASE_IN_VIEW = 0.8;
 /** The mech's cannon arm, seen from the cockpit. */
 const CANNON_REST = new THREE.Vector3(0.5, -0.37, -0.8);
-/** The shoulder pod: swung up beside the head, pulled in to aim, and folded away behind the shoulder. */
-const POD_UP = new THREE.Vector3(0.5, 0.27, -0.75);
-const POD_AIM = new THREE.Vector3(0.41, 0.245, -0.78);
-const POD_AWAY = new THREE.Vector3(0.66, 0.56, -0.3);
+/**
+ * The shoulder launcher, at life size, where the suit holds it: beside the head
+ * and a little above it (seen from outside it is 0.3 m right, 0.05 m up and
+ * 0.09 m back from the eye). It sits a little further forward here, so the
+ * front of the tubes shows in the corner of the view. Pulled in a little to
+ * aim, and folded away behind the shoulder.
+ */
+const POD_UP = new THREE.Vector3(0.34, 0.11, -0.24);
+const POD_AIM = new THREE.Vector3(0.32, 0.1, -0.26);
+const POD_AWAY = new THREE.Vector3(0.32, -0.1, 0.3);
 
 /** The mech shield's light, in the team's colour: Corps blue, Z.E.R.O crimson. */
 const SHIELD_LIGHT = ['#58d6ff', '#ff2236'];
-/** The shoulder pod is the suit's own launcher, drawn under life size like the arm. */
-const POD_SCALE = 0.7;
-/** Its lift arm, swung back and down toward the shoulder. */
-const POD_BOOM = -0.7;
-/**
- * The strut from the lift arm's pivot to the shoulder, which it always points
- * at: just under and to the right of the eye, out of view, so the launcher is
- * seen held by the pilot wherever it sways. Its length is in the launcher's space.
- */
-const SHOULDER = new THREE.Vector3(0.34, -0.14, -0.02);
-const POD_STRUT = 1.1;
-const DOWN = new THREE.Vector3(0, -1, 0);
 /** How hard the launcher's lights burn, as on the pilots in a match (avatar.ts). */
 const GLOW_IN_MATCH = 0.5;
 
@@ -111,16 +103,12 @@ export class Viewmodel {
   private team = -1;
   private lightGain = 1;
 
-  /** Holds the team's launcher (`launchers`), its two tube mouths and the lamps on their backs. */
+  /** Holds the team's launcher (`launchers`) and its two tube mouths. */
   private readonly pod = new THREE.Group();
   /** Each side's launcher, the one its pilots carry (pilot/vanguard/launcher.ts), built when first worn. */
-  private readonly launchers: (Launcher | null)[] = [null, null];
-  private launcher: Launcher | null = null;
+  private readonly launchers: (THREE.Group | null)[] = [null, null];
+  private launcher: THREE.Group | null = null;
   private readonly podMuzzles: THREE.Object3D[] = [];
-  /** A lamp on the back of each tube, lit in the suit's light while the tube holds a rocket. */
-  private readonly tubeLamps: THREE.MeshBasicMaterial[] = [];
-  private readonly tubeLit = [1, 1];
-  private readonly lampColor = new THREE.Color();
   private tube = 0;
   /** 0 with the pod folded away, 1 with it up and the arm lowered. */
   private deploy = 0;
@@ -175,20 +163,13 @@ export class Viewmodel {
     this.rig.add(this.arm);
     this.muzzle = this.arm;
 
-    // --- The launcher on the right shoulder, the suit's own (`setTeam`). The
-    // player sees it from behind: a lamp on the back of each tube shows it is loaded.
-    const lampGeo = new THREE.CircleGeometry(0.017, 16);
+    // --- The launcher on the right shoulder, the suit's own (`setTeam`).
     for (const x of [-TUBE_X, TUBE_X]) {
       const muzzle = new THREE.Object3D();
       muzzle.position.set(x, POD_MUZZLE[1], POD_MUZZLE[2]);
-      const lamp = new THREE.MeshBasicMaterial({ toneMapped: false });
-      const back = new THREE.Mesh(lampGeo, lamp);
-      back.position.set(x, 0, TUBE_BACK + 0.0005);
-      this.pod.add(muzzle, back);
+      this.pod.add(muzzle);
       this.podMuzzles.push(muzzle);
-      this.tubeLamps.push(lamp);
     }
-    this.pod.scale.setScalar(POD_SCALE);
     this.pod.visible = false;
     this.scene.add(this.pod);
 
@@ -257,10 +238,9 @@ export class Viewmodel {
     const t = team === 1 ? 1 : 0;
     if (t === this.team) return;
     this.team = t;
-    if (this.launcher) this.pod.remove(this.launcher.root);
+    if (this.launcher) this.pod.remove(this.launcher);
     this.launcher = this.launchers[t] ??= launcherModel(t);
-    this.pod.add(this.launcher.root);
-    this.lampColor.set(suit(t).levels[0].glow).multiplyScalar(suit(t).levels[0].glowBoost * GLOW_IN_MATCH);
+    this.pod.add(this.launcher);
     this.shieldMat.color.set(SHIELD_LIGHT[t]);
     this.useArm();
     this.jets.clear();
@@ -589,7 +569,7 @@ export class Viewmodel {
     r.set(damp(r.x, tip, 18, dt), damp(r.y, turn, 14, dt), damp(r.z, roll, 10, dt));
 
     if (!mech) this.updateArm(dt, a, mode === 'arm', reloading, changing > 0);
-    this.updatePod(dt, a, shoulder, up, k, reloading, calm);
+    this.updatePod(shoulder, up, k, reloading, calm);
 
     this.flashT = Math.max(0, this.flashT - dt * 18);
     this.flash.visible = this.flashT > 0;
@@ -647,7 +627,7 @@ export class Viewmodel {
   }
 
   /** The shoulder pod: up beside the head when it is the weapon, folded away otherwise. */
-  private updatePod(dt: number, a: Actor, active: boolean, up: number, aim: number, reloading: number, calm: number): void {
+  private updatePod(active: boolean, up: number, aim: number, reloading: number, calm: number): void {
     const pod = this.pod;
     pod.visible = up > 0.02;
     if (!pod.visible) return;
@@ -661,30 +641,14 @@ export class Viewmodel {
       p.z += this.back.x;
       tip += this.climb.x * 0.6;
     }
-    let loaded = active ? a.ammo[a.weapon] : 2;
     if (active && reloading >= 0) {
       // It tips back to take two new rockets from the suit, one tube at a time.
       const lift = smooth(clamp(reloading / 0.15, 0, 1)) * smooth(clamp((1 - reloading) / 0.12, 0, 1));
       tip += 0.42 * lift;
       p.y += 0.03 * lift;
       roll += 0.12 * lift;
-      loaded = (reloading > 0.45 ? 1 : 0) + (reloading > 0.8 ? 1 : 0);
     }
-    // Turned a little toward the middle of the view, so its side and its lights show.
-    pod.rotation.set(tip, this.swayX * 1.4 + 0.16, roll);
-    if (this.launcher) {
-      // The strut turns at the arm's pivot to keep on the shoulder.
-      const strut = this.launcher.strut;
-      pod.updateMatrixWorld();
-      strut.parent!.worldToLocal(tmp.copy(SHOULDER));
-      strut.quaternion.setFromUnitVectors(DOWN, tmp.normalize());
-    }
-    // A lit tube holds a rocket. The next to fire is the one `fire` will use.
-    for (let i = 0; i < 2; i++) {
-      const full = loaded >= 2 || (loaded === 1 && i === this.tube);
-      this.tubeLit[i] = damp(this.tubeLit[i], full ? 1 : 0.03, 14, dt);
-      this.tubeLamps[i].color.copy(this.lampColor).multiplyScalar(this.tubeLit[i]);
-    }
+    pod.rotation.set(tip, this.swayX * 1.4, roll);
   }
 
   private fall(c: Debris, dt: number): void {
@@ -700,47 +664,22 @@ export class Viewmodel {
 }
 
 /**
- * The launcher the suit carries (pilot/vanguard/launcher.ts), close up, with
- * the lift arm it hangs from, in the launcher's own space.
+ * The launcher the suit carries (pilot/vanguard/launcher.ts), close up, in its
+ * own space. Its lift arm stays below the view.
  * Its materials are its own: the pilots' are lit for the world, this is drawn over it.
  */
-interface Launcher {
-  root: THREE.Group;
-  /** Runs down its own -Y from the lift arm's pivot. */
-  strut: THREE.Object3D;
-}
-
-function launcherModel(team: 0 | 1): Launcher {
+function launcherModel(team: 0 | 1): THREE.Group {
   const near = suit(team).levels[0];
   const skin = newSuitSkin(team);
   const lights = glowMaterial(near.glowBoost * GLOW_IN_MATCH);
   const marks = decalMaterial().clone();
   const group = new THREE.Group();
-  const add = (parts: BoneMeshes | undefined, to: THREE.Object3D): void => {
-    for (const [geo, mat] of [[parts?.body, skin], [parts?.glow, lights], [parts?.decal, marks]] as const) {
-      if (!geo) continue;
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.renderOrder = mat === marks ? 1 : 0;
-      to.add(mesh);
-    }
-  };
-  add(near.bones.pod, group);
-  // The arm turns about its pivot, on the launcher's inner side, and holds the trunnion at its far end.
-  const boom = new THREE.Group();
-  boom.rotation.x = POD_BOOM;
-  boom.position.set(PIVOT[0] - POD_X, 0, 0).sub(tmp.set(0, BOOM, 0).applyEuler(boom.rotation));
-  add(near.mount.parts.boom, boom);
-  // From the pivot to the shoulder: a steel strut clamped to the arm, the feed line along it.
-  const k = near.mount.look;
-  const parts = new SuitForge<'strut'>(0.02);
-  const L = -POD_STRUT;
-  parts
-    .add('strut', tube([[0, 0, 0], [0, L, 0]], 0.02, 12), k.steel)
-    .add('strut', rbox(0.044, 0.06, 0.052, 0.012, 3), k.mount, [0, -0.045, 0])
-    .add('strut', tube([[-0.012, -0.01, -0.03], [-0.02, L * 0.4, -0.026], [-0.016, L, -0.024]], 0.0065, 8), k.hose);
-  const strut = new THREE.Object3D();
-  add(parts.build().strut, strut);
-  boom.add(strut);
-  group.add(boom);
-  return { root: group, strut };
+  const pod = near.bones.pod;
+  for (const [geo, mat] of [[pod?.body, skin], [pod?.glow, lights], [pod?.decal, marks]] as const) {
+    if (!geo) continue;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = mat === marks ? 1 : 0;
+    group.add(mesh);
+  }
+  return group;
 }
