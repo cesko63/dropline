@@ -32,14 +32,16 @@ const CASE_IN_VIEW = 0.8;
 /** The mech's cannon arm, seen from the cockpit. */
 const CANNON_REST = new THREE.Vector3(0.5, -0.37, -0.8);
 /**
- * The shoulder launcher, at life size, where the suit holds it: beside the head
- * and a little above it (seen from outside it is 0.3 m right, 0.05 m up and
- * 0.09 m back from the eye). It sits a little further forward here, so the
- * front of the tubes shows in the corner of the view. Pulled in a little to
- * aim, and folded away behind the shoulder.
+ * The shoulder launcher, where the suit holds it: beside the head and a little
+ * above it (seen from outside it is 0.3 m right, 0.05 m up and 0.09 m back from
+ * the eye). Drawn that close at life size it would fill the corner of the view,
+ * so it is drawn smaller, a little further off, with just the front of its
+ * tubes showing in the top-right corner. Pulled in a little to aim, and folded
+ * away behind the shoulder.
  */
-const POD_UP = new THREE.Vector3(0.34, 0.11, -0.24);
-const POD_AIM = new THREE.Vector3(0.32, 0.1, -0.26);
+const POD_SCALE = 0.55;
+const POD_UP = new THREE.Vector3(0.34, 0.17, -0.42);
+const POD_AIM = new THREE.Vector3(0.32, 0.16, -0.44);
 const POD_AWAY = new THREE.Vector3(0.32, -0.1, 0.3);
 
 /** The mech shield's light, in the team's colour: Corps blue, Z.E.R.O crimson. */
@@ -170,6 +172,7 @@ export class Viewmodel {
       this.pod.add(muzzle);
       this.podMuzzles.push(muzzle);
     }
+    this.pod.scale.setScalar(POD_SCALE);
     this.pod.visible = false;
     this.scene.add(this.pod);
 
