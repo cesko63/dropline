@@ -3,6 +3,7 @@ import {
   BOTS,
   COMBAT,
   FRAME_LIST,
+  MatchTally,
   buildNav,
   findPath,
   nodeX,
@@ -27,6 +28,7 @@ import {
   type MapData,
   type MatchEvent,
   type MatchInfo,
+  type MatchRecord,
   type MatchState,
   type Mech,
   type MechAbility,
@@ -73,6 +75,8 @@ const STAIN_PROBE = new THREE.PlaneGeometry(0.01, 0.01);
 const LOCAL_ROCKETS = 1_000_000;
 /** Points short of the score limit at which a side is close to winning: the HUD says so and the final-moments music starts. */
 const NEAR_WIN = 10;
+/** Seconds a practice match must have been played to be counted on the stats page. */
+const MIN_RECORDED = 5;
 /** Mechs farther off than this are not heard idling: their footfalls and guns carry, their reactors do not. */
 const MECH_HEARD_WITHIN = 30;
 /** Meters within which another pilot's jump in the air throws its blast into the world; past it, a few pixels. */
@@ -150,6 +154,10 @@ export class Game {
   onCrash: (err: unknown) => void = () => {};
   /** The graphics card dropped the picture; it does not come back without a reload. */
   onContextLost: () => void = () => {};
+  /** A practice match that was played ended or was left: what the player did in it, for the stats page. */
+  onRecord: (r: MatchRecord) => void = () => {};
+  /** The practice match's numbers; null online, or once handed on. */
+  private tally: MatchTally | null = null;
   private crashed = false;
   private failFrame: boolean;
   private readonly autoRes = new AutoResolution();
@@ -483,9 +491,36 @@ export class Game {
 
   /** Start a fresh offline match; each one gets the next seed, so no two play out the same. */
   newMatch(): void {
+    this.recordPractice();
     this.conn = null;
     const opts = { seed: this.seed++, startMeter: this.startMeter, humanTeam: this.side };
-    this.show(createMatch(this.map, this.world, opts), firstHumanId(opts));
+    const m = createMatch(this.map, this.world, opts);
+    this.tally = new MatchTally(m.actors.length);
+    this.show(m, firstHumanId(opts));
+  }
+
+  /**
+   * Hand on the practice match's numbers once: when it ends, when the player
+   * leaves it, or when the page closes. A match never played (only shown
+   * behind the start screen) is not counted.
+   */
+  recordPractice(): void {
+    const t = this.tally;
+    const m = this.match;
+    if (!t || this.conn || m.time < MIN_RECORDED) return;
+    this.tally = null;
+    const me = this.me;
+    this.onRecord({
+      kind: 'match',
+      mode: 'offline',
+      at: new Date().toISOString(),
+      map: this.map.name,
+      seconds: Math.round(m.time),
+      score: [...m.score],
+      winner: m.over ? m.winner : -1,
+      humans: 1,
+      players: [{ pid: '', name: me.name, team: me.team, joined: 0, left: Math.round(m.time), stayed: m.over, reconnects: 0, tally: t.take(me.id) }],
+    });
   }
 
   /**
@@ -493,6 +528,8 @@ export class Game {
    * copy of it. Called again when the next match starts or after a reconnect.
    */
   goOnline(conn: Connection): void {
+    this.recordPractice();
+    this.tally = null;
     this.conn = conn;
     this.show(conn.net.match, conn.net.me);
     this.hud.setEndHint('');
@@ -906,9 +943,11 @@ export class Game {
         cmd = this.input.sample();
         this.cmds[me.id] = cmd;
         stepMatch(m, this.world, this.cmds, TICK_DT);
+        this.tally?.step(m, m.events, TICK_DT);
         this.pendingEvents |= me.p.events;
         this.accumulator -= TICK_DT;
         for (const e of m.events) this.onEvent(e, 'sim');
+        if (m.over) this.recordPractice();
       }
     }
     this.updateMusic();

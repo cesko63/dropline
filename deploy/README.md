@@ -40,6 +40,22 @@ sudo bash /opt/dropline/src/deploy/deploy.sh
 
 The game restarts, so a match in progress ends. Nothing else is lost.
 
+## Stats and feedback
+
+The update line ends by printing your private stats link:
+`https://dropline.duckdns.org/stats?key=...`. Bookmark it and keep it to
+yourself. It shows the players' feedback first, then players, matches, weapons,
+mechs, frame rates and errors, all counted by the game on its own.
+
+To see the link again without updating:
+
+```bash
+sudo grep STATS_KEY /etc/dropline.env
+```
+
+The raw records are in `/var/lib/dropline` (`feedback.jsonl`, `matches.jsonl`,
+`sessions.jsonl`). Updates never touch them.
+
 ## Opening it to everyone
 
 ```bash

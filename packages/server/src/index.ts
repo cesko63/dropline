@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { CollisionWorld, DEFAULT_MAP, MAPS, NET, PROTOCOL_VERSION, TICK_RATE } from '@dropline/shared';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Room, type Conn } from './rooms/room';
+import { statsRoutes } from './stats/http';
+import { StatsStore } from './stats/store';
 
 /**
  * The game server: one room, reached over WebSocket on `/ws` (any path works),
@@ -12,6 +14,8 @@ import { Room, type Conn } from './rooms/room';
  *   HOST   address to listen on, for example `127.0.0.1` behind a proxy (default: all)
  *   SEED   seed of the first match (default: the clock)
  *   MAP    map id, for example `gym` (default: the first real map)
+ *   STATS_DIR  folder for the match numbers and feedback (default: `stats` here)
+ *   STATS_KEY  password of the stats page at /stats (default: none, and the page opens on this machine only)
  */
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -35,7 +39,9 @@ async function main(): Promise<void> {
   const port = Number(process.env.PORT) || NET.port;
   const seed = Number(process.env.SEED) || (Date.now() & 0x7fffffff);
   const log = (line: string): void => console.log(`[server] ${line}`);
-  const room = new Room(world, map, { seed, log });
+  const store = new StatsStore(process.env.STATS_DIR || 'stats', log);
+  const stats = statsRoutes(store, { key: process.env.STATS_KEY ?? '', log });
+  const room = new Room(world, map, { seed, log, record: (r) => store.add(r) });
 
   // How evenly the ticks actually run, for /health.
   const timing = { late: 0, worst: 0, tickCost: 0, tickCostMax: 0 };
@@ -48,6 +54,7 @@ async function main(): Promise<void> {
       res.end(JSON.stringify({ ok: true, protocol: PROTOCOL_VERSION, map: map.name, tickRate: TICK_RATE, clients: room.clients.size, ...room.stats, timing }, null, 2));
       return;
     }
+    if (stats(req, res)) return;
     res.statusCode = 404;
     res.end('dropline game server: connect with the game client\n');
   });

@@ -14,7 +14,9 @@ import { Menu } from './ui/menu';
 import { PadNav } from './ui/padNav';
 import { SettingsScreen } from './ui/settingsScreen';
 import { cardOpen, cardSounds, showCard } from './ui/errorCard';
+import { FeedbackForm } from './ui/feedback';
 import { messageOf, note, report, where } from './util/report';
+import { Telemetry, apiBase, describeBrowser, gpuName } from './util/telemetry';
 
 /** The card for a server that could not be joined or was lost; `retry` true when trying again may help. */
 const WHY: Record<Exclude<CloseReason, 'left'>, { title: string; text: string; retry: boolean }> = {
@@ -38,6 +40,7 @@ function webglWorks(): boolean {
 function failedToStart(err: unknown): void {
   console.error(err);
   note(messageOf(err));
+  telemetry.error(`failed to start: ${messageOf(err)}`);
   const gl = webglWorks();
   showCard({
     tag: 'Could not start',
@@ -53,6 +56,7 @@ function failedToStart(err: unknown): void {
 /** Spire Nine draws in high range, which this card or browser cannot: say so, and offer the test map, which draws without. */
 function cannotDraw(): void {
   note('no high-range drawing');
+  telemetry.error('graphics card cannot draw in high range');
   showCard({
     tag: 'Graphics',
     title: 'This graphics card cannot draw Spire Nine',
@@ -88,6 +92,9 @@ function serverUrl(params: URLSearchParams): string {
   if (given) return given;
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:${NET.port}`;
 }
+
+/** The numbers the game sends home on its own, for the stats page (see `util/telemetry.ts`). */
+const telemetry = new Telemetry(apiBase(serverUrl(new URLSearchParams(location.search))));
 
 async function boot(): Promise<void> {
   // `?map=gym` picks the map (online, the server's map wins); `?seed=123`
@@ -136,7 +143,8 @@ async function boot(): Promise<void> {
   const menu = new Menu(params.get('name') ?? '');
   const screen = new SettingsScreen(document.getElementById('settings')!, settings, game.sfx);
   const hangar = new Hangar(document.getElementById('hangar')!, loadout, game.sfx);
-  const nav = new PadNav(document.querySelector('#overlay .panel') as HTMLElement, screen, game.sfx, hangar);
+  const feedback = new FeedbackForm(document.getElementById('feedback')!, game.sfx);
+  const nav = new PadNav(document.querySelector('#overlay .panel') as HTMLElement, screen, game.sfx, hangar, feedback);
   const summary = (): void => menu.setLoadout(`${SIDES[loadout.value.side].short} · ${FRAMES[loadout.value.mech].short}`);
   summary();
   loadout.listen((l) => {
@@ -163,6 +171,7 @@ async function boot(): Promise<void> {
   menu.onSettings = () => {
     game.sfx.unlock();
     game.sfx.uiOpen();
+    telemetry.counts.settings++;
     menu.showSettings();
     screen.open();
   };
@@ -170,10 +179,31 @@ async function boot(): Promise<void> {
   menu.onHangar = () => {
     game.sfx.unlock();
     game.sfx.uiOpen();
+    telemetry.counts.hangar++;
     menu.showHangar();
     hangar.open();
   };
   hangar.onClose = () => menu.hideHangar();
+  menu.onFeedback = () => {
+    game.sfx.unlock();
+    game.sfx.uiOpen();
+    telemetry.counts.feedback++;
+    menu.showFeedback();
+    feedback.open();
+  };
+  feedback.onClose = () => menu.hideFeedback();
+  feedback.onSend = (draft) => {
+    const { browser, os } = describeBrowser(navigator.userAgent);
+    const m = game.match;
+    const context = [
+      game.online ? 'online' : 'practice',
+      map.name,
+      m.time > 0 ? `${Math.round(m.time)} s into a match, ${m.score[game.me.team]}:${m.score[1 - game.me.team]}` : 'before a match',
+      `${browser} on ${os}`,
+      `graphics ${settings.value.graphics}`,
+    ].join(' · ');
+    return telemetry.sendFeedback({ ...draft, name: menu.callsign(), context });
+  };
   game.onMenuFrame = (dt) => {
     // An error card reads the pad itself.
     if (cardOpen()) return;
@@ -213,6 +243,7 @@ async function boot(): Promise<void> {
   const crashed = (err: unknown): void => {
     console.error(err);
     note(messageOf(err));
+    telemetry.error(`error in play: ${messageOf(err)}`);
     if (cardOpen()) return;
     game.pause();
     where.online = game.online;
@@ -236,7 +267,8 @@ async function boot(): Promise<void> {
   };
   game.onCrash = crashed;
   escaped = crashed;
-  game.onContextLost = () =>
+  game.onContextLost = () => {
+    telemetry.error('the graphics card dropped the picture (WebGL context lost)');
     showCard({
       tag: 'Graphics',
       title: 'The picture was lost',
@@ -244,6 +276,7 @@ async function boot(): Promise<void> {
       actions: [{ label: 'Reload', run: () => location.reload() }],
       details: report('WebGL context lost'),
     });
+  };
   // Sound, music and the map's light that failed to download: the game plays on, and says so.
   let sounds = 0;
   let tracks = 0;
@@ -271,7 +304,7 @@ async function boot(): Promise<void> {
     game.sfx.unlock();
     game.sfx.uiSelect();
     menu.showConnecting(url.replace(/^wss?:\/\//, ''));
-    const c = new Connection(url, name, world, map, loadout.value.side);
+    const c = new Connection(url, name, world, map, loadout.value.side, telemetry.pid);
     conn = c;
     // The server plays another map: load it and join again.
     c.onOtherMap = (id) => {
@@ -283,6 +316,7 @@ async function boot(): Promise<void> {
     };
     c.onWelcome = () => {
       const first = !game.online;
+      if (first) telemetry.counts.joins++;
       game.goOnline(c);
       if (!first) return;
       menu.showPlaying();
@@ -302,6 +336,7 @@ async function boot(): Promise<void> {
       if (!reason || reason === 'left') return;
       const why = WHY[reason];
       note(`connection closed: ${reason}`);
+      telemetry.drop(reason);
       showCard({
         tag: 'Connection',
         title: why.title,
@@ -320,6 +355,7 @@ async function boot(): Promise<void> {
   menu.onOffline = () => {
     game.sfx.unlock();
     game.sfx.uiSelect();
+    telemetry.counts.practices++;
     menu.showPlaying();
     game.resume();
   };
@@ -337,12 +373,39 @@ async function boot(): Promise<void> {
   const unlock = (): void => game.sfx.unlock();
   window.addEventListener('pointerdown', unlock, { once: true });
   window.addEventListener('keydown', unlock, { once: true });
+  // The stats page: practice matches, frame rate, ping and what this machine is.
+  game.onRecord = (r) => {
+    r.players[0].pid = telemetry.pid;
+    r.players[0].name = menu.callsign();
+    telemetry.sendMatch(r);
+  };
+  window.addEventListener('pagehide', () => game.recordPractice());
+  telemetry.playingOf = () => game.input.playing && !document.hidden;
+  telemetry.pingOf = () => (conn?.status === 'online' ? conn.net.stats.ping : 0);
+  telemetry.gpu = gpuName(renderer.getContext());
+  const keep = (): void => {
+    telemetry.graphics = settings.value.graphics;
+    telemetry.side = loadout.value.side;
+    telemetry.frame = loadout.value.mech;
+  };
+  keep();
+  settings.listen(keep);
+  loadout.listen(keep);
+  let last = performance.now();
+  const countFrames = (now: number): void => {
+    telemetry.countFrame((now - last) / 1000);
+    last = now;
+    requestAnimationFrame(countFrames);
+  };
+  requestAnimationFrame(countFrames);
+
   game.compile();
   game.start();
   // After the start screen is up: one-time costs paid now rather than in the first fight.
   setTimeout(() => game.warmUp(), 0);
   if (fail === 'async') setTimeout(() => Promise.reject(new Error('an error escaped on purpose (?fail=async)')), 4000);
   if (fail === 'lost') setTimeout(() => renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext(), 4000);
+  telemetry.loadMs = performance.now();
   if (auto) join(menu.callsign());
   else if (params.has('hangar')) menu.onHangar();
   // Handle for the browser console and automated checks during development.
