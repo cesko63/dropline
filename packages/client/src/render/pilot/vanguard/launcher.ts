@@ -37,6 +37,10 @@ export const RAM_AT: V3 = [0, 0.12, 0.03];
 export const POD_X = 0.3;
 /** Where rockets leave the launcher, in its own space: between the two tube mouths. */
 export const POD_MUZZLE: V3 = [0, 0, -0.16];
+/** Each tube's centre, either side of the launcher's own. */
+export const TUBE_X = 0.045;
+/** The back of each tube, where its end cap is. */
+export const TUBE_BACK = 0.1495;
 
 export interface LauncherLook {
   body: Surface;
@@ -85,11 +89,11 @@ export function launcher(f: SuitForge, k: LauncherLook): LauncherMount {
 
   // --- The launcher: two tubes in an armoured cradle, hung by a trunnion on its inner side.
   const inner = px - POD_X;
-  f.sym('pod', lathe([[0.03, -0.14], [0.0395, -0.14], [0.042, -0.132], [0.042, -0.106], [0.037, -0.1], [0.037, 0.1], [0.041, 0.106], [0.041, 0.122], [0.034, 0.13], [0.026, 0.146], [0.0001, 0.146]], 18), k.body, [0.045, 0, 0], { rot: along })
-    .sym('pod', cyl(0.0315, 0.004, 18), k.dark, [0.045, 0, -0.112], { rot: along })
-    .sym('pod', cyl(0.018, 0.03, 12, 0.004), k.panel, [0.045, 0, -0.122], { rot: [-HALF_PI, 0, 0] })
-    .glowSym('pod', new RingGeometry(0.0225, 0.028, 24), k.glow, [0.045, 0, -0.1145], { rot: [0, Math.PI, 0] })
-    .sym('pod', cyl(0.023, 0.004, 14), k.dark, [0.045, 0, 0.1475], { rot: along })
+  f.sym('pod', lathe([[0.03, -0.14], [0.0395, -0.14], [0.042, -0.132], [0.042, -0.106], [0.037, -0.1], [0.037, 0.1], [0.041, 0.106], [0.041, 0.122], [0.034, 0.13], [0.026, 0.146], [0.0001, 0.146]], 18), k.body, [TUBE_X, 0, 0], { rot: along })
+    .sym('pod', cyl(0.0315, 0.004, 18), k.dark, [TUBE_X, 0, -0.112], { rot: along })
+    .sym('pod', cyl(0.018, 0.03, 12, 0.004), k.panel, [TUBE_X, 0, -0.122], { rot: [-HALF_PI, 0, 0] })
+    .glowSym('pod', new RingGeometry(0.0225, 0.028, 24), k.glow, [TUBE_X, 0, -0.1145], { rot: [0, Math.PI, 0] })
+    .sym('pod', cyl(0.023, 0.004, 14), k.dark, [TUBE_X, 0, TUBE_BACK - 0.002], { rot: along })
     // The cradle: a keel underneath, a top rail, bands round both tubes.
     .add('pod', rbox(0.1, 0.02, 0.2, 0.007, 2), k.dark, [0, -0.037, 0.004])
     .add('pod', rbox(0.05, 0.024, 0.21, 0.008, 2), k.panel, [0, 0.036, 0])
