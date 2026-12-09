@@ -34,11 +34,29 @@ If it stops, it says why and changes nothing else. SOLREAPER is never touched.
 
 ## Updating to the newest version
 
+This happens on its own: every 5 minutes the server checks GitHub, and when
+main has something new it updates as soon as nobody is playing (or after 30
+minutes at most, ending the match in progress). Nothing else is lost.
+
+What it did lately:
+
+```bash
+journalctl -u dropline-update -n 20
+```
+
+To update right now instead of waiting:
+
 ```bash
 sudo bash /opt/dropline/src/deploy/deploy.sh
 ```
 
-The game restarts, so a match in progress ends. Nothing else is lost.
+To turn automatic updates off (`=yes` turns them back on):
+
+```bash
+sudo sed -i 's/^AUTO_UPDATE=.*/AUTO_UPDATE=no/' /etc/dropline.env
+```
+
+Then run the update line above.
 
 ## Stats and feedback
 
