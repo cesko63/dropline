@@ -10,6 +10,8 @@
 #   INVITE   the invite code; set it to empty to open the game to everyone
 #   BRANCH   the branch to run (default: main)
 #   STATS_KEY  password of the stats page, https://<DOMAIN>/stats?key=<STATS_KEY>
+#   AUTO_UPDATE  yes: every 5 minutes, update to the newest BRANCH when nobody
+#                plays (see update.sh); no: update only by running this script
 #
 # Match numbers and feedback are kept in /var/lib/dropline, apart from the code,
 # so updates never touch them.
@@ -31,7 +33,7 @@ main() {
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
 
 # ---- Settings --------------------------------------------------------------
-DOMAIN="" INVITE="" BRANCH=main STATS_KEY=""
+DOMAIN="" INVITE="" BRANCH=main STATS_KEY="" AUTO_UPDATE=yes
 [ -f "$SETTINGS" ] && . "$SETTINGS"
 [ -n "${1:-}" ] && DOMAIN="$1"
 [ -n "$DOMAIN" ] || fail "give the web address, for example: sudo bash deploy.sh dropline.duckdns.org"
@@ -40,7 +42,7 @@ if [ ! -f "$SETTINGS" ]; then
 fi
 # Made once, also on a server set up before the stats page existed.
 [ -n "$STATS_KEY" ] || STATS_KEY=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
-printf 'DOMAIN=%s\nINVITE=%s\nBRANCH=%s\nSTATS_KEY=%s\n' "$DOMAIN" "$INVITE" "$BRANCH" "$STATS_KEY" >"$SETTINGS"
+printf 'DOMAIN=%s\nINVITE=%s\nBRANCH=%s\nSTATS_KEY=%s\nAUTO_UPDATE=%s\n' "$DOMAIN" "$INVITE" "$BRANCH" "$STATS_KEY" "$AUTO_UPDATE" >"$SETTINGS"
 chmod 600 "$SETTINGS"
 
 # ---- Checks before changing anything ----------------------------------------
@@ -189,6 +191,34 @@ systemctl reload-or-restart caddy
 if command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then
   ufw allow 80/tcp >/dev/null
   ufw allow 443/tcp >/dev/null
+fi
+
+say "Automatic updates: $AUTO_UPDATE"
+cat >/etc/systemd/system/dropline-update.service <<EOF
+[Unit]
+Description=Dropline update to the newest $BRANCH
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $APP/src/deploy/update.sh
+EOF
+cat >/etc/systemd/system/dropline-update.timer <<EOF
+[Unit]
+Description=Dropline update check every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+if [ "$AUTO_UPDATE" = yes ]; then
+  systemctl enable --quiet --now dropline-update.timer
+else
+  systemctl disable --quiet --now dropline-update.timer 2>/dev/null || true
 fi
 
 # ---- Done ----------------------------------------------------------------------
