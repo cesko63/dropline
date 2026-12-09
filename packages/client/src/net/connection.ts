@@ -59,6 +59,11 @@ export class Connection {
   private pingTimer = 0;
   private readonly writer = new Writer(16);
 
+  /** The match as the server last described it (its mode, the next one, the seats), or null before the welcome. */
+  get info(): MatchInfo | null {
+    return this.roster;
+  }
+
   constructor(
     private readonly url: string,
     private readonly name: string,

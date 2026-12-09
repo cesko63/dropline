@@ -209,10 +209,10 @@ export class Sim {
     readonly world: CollisionWorld,
     readonly map: MapData,
     seed = 1,
-    mode: GameMode = 'skirmish',
+    modes: GameMode[] = ['skirmish'],
   ) {
     this.rng = createRng(seed * 7919);
-    this.room = new Room(world, map, { seed, mode, log: (line) => this.log.push(line) });
+    this.room = new Room(world, map, { seed, modes, log: (line) => this.log.push(line) });
   }
 
   join(opts: PlayerOptions = {}): Player {

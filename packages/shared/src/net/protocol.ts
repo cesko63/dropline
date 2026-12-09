@@ -39,8 +39,9 @@ export interface SeatInfo {
 export interface MatchInfo {
   /** Counts up with every new match on this server. */
   round: number;
-  /** How this match is played (Hold the zone since protocol 4). */
+  /** How this match is played, and the next one (Hold the zone since protocol 4). */
   mode: GameMode;
+  next: GameMode;
   scoreLimit: number;
   seats: SeatInfo[];
 }

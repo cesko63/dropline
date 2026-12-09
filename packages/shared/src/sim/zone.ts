@@ -15,7 +15,7 @@ import { addScore } from './rules';
 export type GameMode = 'skirmish' | 'zone';
 export const GAME_MODES: readonly GameMode[] = ['skirmish', 'zone'];
 
-export const MODE_NAMES: Record<GameMode, string> = { skirmish: 'Skirmish', zone: 'Hold the zone' };
+export const MODE_NAMES: Record<GameMode, string> = { skirmish: 'Team skirmish', zone: 'Hold the zone' };
 
 /** Nobody is in the zone, or both teams are: the values `ZoneState.holder` takes besides a team. */
 export const ZONE_EMPTY = -1;

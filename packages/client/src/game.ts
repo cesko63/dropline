@@ -4,6 +4,7 @@ import {
   COMBAT,
   FRAME_LIST,
   MatchTally,
+  MODE_NAMES,
   buildNav,
   findPath,
   nodeX,
@@ -544,6 +545,9 @@ export class Game {
     this.conn = conn;
     this.show(conn.net.match, conn.net.me);
     this.hud.setEndHint('');
+    // Online the modes take turns: say which one this match is.
+    const mode = conn.info?.mode ?? 'skirmish';
+    this.hud.showCallout(MODE_NAMES[mode].toUpperCase(), mode === 'zone' ? 'Only the zone scores' : 'Kills score', 'good');
     if (this.netDebug) this.hud.showNetDebug();
     this.netDebug = false;
   }
@@ -1100,7 +1104,10 @@ export class Game {
         this.linkUp = up;
         this.sfx.link(up);
       }
-      if (m.over) this.hud.setEndHint(`NEXT MATCH IN ${Math.max(0, Math.ceil(NET.restartSeconds - (performance.now() - this.endedAt) / 1000))}`);
+      if (m.over) {
+        const next = MODE_NAMES[conn.info?.next ?? 'skirmish'].toUpperCase();
+        this.hud.setEndHint(`NEXT: ${next} IN ${Math.max(0, Math.ceil(NET.restartSeconds - (performance.now() - this.endedAt) / 1000))}`);
+      }
     }
     if (this.hud.inDropZone && !paused) this.sfx.zoneWarn();
     this.scoreNews(m, me);

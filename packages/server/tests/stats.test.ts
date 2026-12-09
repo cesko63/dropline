@@ -29,7 +29,7 @@ function playOut(room: Room, seconds = 900): void {
 describe('the room records online matches', () => {
   it('keeps what each player did, who left early, and nothing of bot-only matches', () => {
     const records: MatchRecord[] = [];
-    const room = new Room(world, map, { seed: 7, record: (r) => records.push(r) });
+    const room = new Room(world, map, { seed: 7, modes: ['skirmish'], record: (r) => records.push(r) });
     room.match.scoreLimit = 6;
     playOut(room);
     expect(room.match.over).toBe(true);
@@ -49,7 +49,7 @@ describe('the room records online matches', () => {
 
     expect(records).toHaveLength(1);
     const r = records[0];
-    expect(r).toMatchObject({ kind: 'match', mode: 'online', map: 'gym', humans: 2 });
+    expect(r).toMatchObject({ kind: 'match', mode: 'online', game: 'skirmish', map: 'gym', humans: 2 });
     expect(r.score[r.winner]).toBeGreaterThanOrEqual(6);
     const stayer = r.players.find((p) => p.name === 'Stayer')!;
     const quitter = r.players.find((p) => p.name === 'Quitter')!;
@@ -85,6 +85,8 @@ describe('the stats page', () => {
 
   afterAll(async () => {
     server.close();
+    // Let the last records land before their folder goes.
+    await store.all();
     await rm(dir, { recursive: true, force: true });
   });
 

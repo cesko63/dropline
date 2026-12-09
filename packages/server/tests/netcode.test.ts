@@ -13,6 +13,7 @@ import {
   TICK_RATE,
   WEAPONS,
   Writer,
+  addScore,
   createMatch,
   decodeInput,
   decodeSnapshot,
@@ -32,6 +33,7 @@ import {
   type MatchEvent,
 } from '@dropline/shared';
 import gym from '../../../data/maps/gym.json';
+import { Room } from '../src/rooms/room';
 import { Player, Sim } from './harness';
 
 const map = gym as MapData;
@@ -834,7 +836,7 @@ describe('a full server', () => {
 
 describe('Hold the zone online', () => {
   it('tells the player the mode, and keeps the zone, who holds it and the score in step with the server', () => {
-    const sim = new Sim(world, map, 3, 'zone');
+    const sim = new Sim(world, map, 3, ['zone']);
     const p = sim.join();
     sim.run(0.5);
     expect(p.welcome!.match.mode).toBe('zone');
@@ -856,6 +858,22 @@ describe('Hold the zone online', () => {
 
   it('refuses a map without zones', () => {
     const bare = { ...map, zones: undefined };
-    expect(() => new Sim(world, bare, 1, 'zone')).toThrow(/no zones/);
+    expect(() => new Sim(world, bare, 1, ['zone'])).toThrow(/no zones/);
+    // Left to itself, a server plays every mode the map has room for: skirmishes only on this one.
+    expect(new Room(world, bare).mode).toBe('skirmish');
   });
+
+  it('takes turns between the modes online, one match each, and tells players which comes next', () => {
+    const sim = new Sim(world, map, 4, ['skirmish', 'zone']);
+    const p = sim.join();
+    sim.run(0.5);
+    expect([p.welcome!.match.mode, p.welcome!.match.next]).toEqual(['skirmish', 'zone']);
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      seen.push(`${sim.room.mode} ${p.net.match.zone ? 'zone' : 'skirmish'}`);
+      addScore(sim.room.match, 0, sim.room.match.scoreLimit);
+      sim.run(NET.restartSeconds + 1);
+    }
+    expect(seen).toEqual(['skirmish skirmish', 'zone zone', 'skirmish skirmish']);
+  }, 60_000);
 });

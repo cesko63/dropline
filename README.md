@@ -71,7 +71,7 @@ seats with bots.
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Start the client with hot reload |
-| `pnpm host` | Start the game server on port 8787 (`PORT`, `SEED` and `MAP` change the port, the match and the map, `MODE=zone` plays Hold the zone; `STATS_DIR` and `STATS_KEY` the stats folder and page password) |
+| `pnpm host` | Start the game server on port 8787 (`PORT`, `SEED` and `MAP` change the port, the match and the map, `MODE=zone` or `MODE=skirmish` plays only that mode instead of taking turns; `STATS_DIR` and `STATS_KEY` the stats folder and page password) |
 | `pnpm dev:server` | The same, restarting when the code changes |
 | `pnpm lag` | Start the lag simulator on port 8788, in front of the server (see Multiplayer) |
 | `pnpm test` | Run the headless movement, combat, bot, mech, map, netcode, settings and sound tests |
@@ -169,8 +169,11 @@ the crosshair rests on a visible enemy pilot; it never pulls the aim.
 
 ## Hold the zone
 
-The second way to play, picked with **Mode** beside **Practice offline** on the
-start screen (the pick is kept). Online the server decides: `MODE=zone pnpm host`.
+The second way to play. Offline, pick it with **Mode** beside **Practice offline**
+on the start screen (the pick is kept). Online the two modes take turns, one match
+each: a team skirmish, then Hold the zone, and round again. A callout names the
+mode as each match starts, and the result card says which comes next.
+`MODE=zone pnpm host` (or `skirmish`) plays only that one.
 
 - **One zone at a time**, a ring of light on the floor with a wall that fades
   upward. A team with pilots in it and none of the other's earns **1 point a
@@ -201,7 +204,7 @@ single match often runs away for one side (67 to 7): a side that loses the zone
 comes back from its yard one pilot at a time. Pilots are in the zone 15% of the
 time, and it stands empty a third of it.
 
-Still to do: one mode per server (no switching between matches), the end card
+Still to do: the end card
 counts eliminations rather than time in the zone, the runaway matches above, and
 how it plays between people is untested.
 
