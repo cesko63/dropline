@@ -8,7 +8,8 @@ import { Msg, NAMES, Reader, Writer, nameId } from './protocol';
 /**
  * Snapshots: what the server sends each client many times a second.
  *
- *   header      tick, the last command used, the seat's counters, the score
+ *   header      tick, the last command used, the seat's counters, the score,
+ *               the zone in Hold the zone
  *   own state   everything the client predicts for its own pilot, at full
  *               precision, so replaying from it lands on the same numbers
  *   world       every pilot and mech, rounded to a few bytes each; the client
@@ -112,6 +113,8 @@ export interface Snapshot {
   score: [number, number];
   over: boolean;
   winner: number;
+  /** Hold the zone: the zone in play, who holds it and seconds until it moves; null in a skirmish. */
+  zone: { index: number; holder: number; timeLeft: number } | null;
   /** Commands of this player waiting on the server (for the debug overlay). */
   queued: number;
   /** The own-state block, still packed: `readOwn` unpacks it onto an actor. */
@@ -460,6 +463,8 @@ const Ev = {
   explode: 20,
   matchEnd: 21,
   shieldHit: 22,
+  zoneMoved: 23,
+  zoneHolder: 24,
 } as const;
 
 /** Everyone gets this event. */
@@ -652,6 +657,14 @@ export function writeEvent(w: Writer, e: MatchEvent): void {
       w.u8(Ev.matchEnd);
       w.i8(e.winner);
       break;
+    case 'zoneMoved':
+      w.u8(Ev.zoneMoved);
+      w.u8(e.index);
+      break;
+    case 'zoneHolder':
+      w.u8(Ev.zoneHolder);
+      w.i8(e.holder);
+      break;
     default:
       throw new Error(`event "${e.type}" has no wire format`);
   }
@@ -736,12 +749,19 @@ function readEvent(r: Reader): MatchEvent {
     }
     case Ev.matchEnd:
       return { type: 'matchEnd', winner: r.i8() };
+    case Ev.zoneMoved:
+      return { type: 'zoneMoved', index: r.u8() };
+    case Ev.zoneHolder:
+      return { type: 'zoneHolder', holder: r.i8() };
     default:
       throw new Error(`unknown event type ${type}`);
   }
 }
 
 // ---------------------------------------------------------------- the message
+
+/** The zone byte of a skirmish. */
+const NO_ZONE = 255;
 
 export interface SnapshotHeader {
   tick: number;
@@ -774,6 +794,12 @@ export function encodeSnapshot(
   w.u16(Math.min(65535, m.score[0]));
   w.u16(Math.min(65535, m.score[1]));
   w.i8(m.over ? m.winner : -1);
+  const z = m.zone;
+  w.u8(z ? z.index : NO_ZONE);
+  if (z) {
+    w.i8(z.holder);
+    w.u16(Math.min(65535, Math.max(0, Math.round(z.timeLeft * 10))));
+  }
 
   const sizeAt = w.pos;
   w.u16(0);
@@ -801,6 +827,8 @@ export function decodeSnapshot(data: ArrayBuffer): Snapshot {
   const queued = r.u8();
   const score: [number, number] = [r.u16(), r.u16()];
   const winner = r.i8();
+  const index = r.u8();
+  const zone = index === NO_ZONE ? null : { index, holder: r.i8(), timeLeft: r.u16() / 10 };
 
   const ownSize = r.u16();
   const own = new Uint8Array(data, r.pos, ownSize);
@@ -818,5 +846,5 @@ export function decodeSnapshot(data: ArrayBuffer): Snapshot {
     const at = tick - r.u8();
     events.push({ tick: at, e: readEvent(r) });
   }
-  return { tick, ack, epoch, spawns, score, over: winner >= 0, winner, queued, own, actors, mechs, events, bytes: data.byteLength };
+  return { tick, ack, epoch, spawns, score, over: winner >= 0, winner, zone, queued, own, actors, mechs, events, bytes: data.byteLength };
 }

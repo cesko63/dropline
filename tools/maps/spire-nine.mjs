@@ -616,6 +616,17 @@ const spawns = [];
 for (const [x, z] of spawnSpots) spawns.push({ pos: [x, 0.1, z], yawDeg: 0, team: 0 });
 for (const [x, z] of spawnSpots) spawns.push({ pos: [x, 0.1, -z], yawDeg: 180, team: 1 });
 
+// ---------------------------------------------------------------- zones (Hold the zone)
+
+// All three sit on the line between the halves, so neither side is nearer, and
+// come into play in this order, one per lane: the street under the jib (mechs
+// too), the station concourse and the tower's second floor (pilots only).
+const zones = [
+  { title: 'Avenue', pos: [0, 0, 0], radius: 8, height: 6 },
+  { title: 'Station', pos: [-48, 0, 0], radius: 6, height: 5 },
+  { title: 'Spire', pos: [45.5, 4.5, 0], radius: 4.5, height: 4 },
+];
+
 // ---------------------------------------------------------------- skyline (scenery only)
 
 // Spire Nine above the playable floors: slabs up to 85 m (some bays left open),
@@ -711,6 +722,7 @@ const map = {
     hemiIntensity: 3.1,
   },
   spawns,
+  zones,
   boxes,
   backdrop,
   ambience,

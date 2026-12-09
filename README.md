@@ -5,7 +5,8 @@ mantle, jetpack thrust) and war mechs that pilots call down from the sky.
 Original game: its own name, designs and assets.
 
 Current state: **multiplayer prototype**. A 4-v-4 skirmish on Spire Nine, the
-first real map (the test map is still there), first team to 50 points (1 for a pilot, 3 for a mech). Four weapons built into
+first real map (the test map is still there), first team to 50 points (1 for a pilot, 3 for a mech),
+or **Hold the zone**, where only holding the zone scores. Four weapons built into
 the pilot's suit,
 health that regenerates, respawns, and a mech for every pilot who fills their
 meter. Play it online on a dedicated server, where up to eight players take the
@@ -70,7 +71,7 @@ seats with bots.
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Start the client with hot reload |
-| `pnpm host` | Start the game server on port 8787 (`PORT`, `SEED` and `MAP` change the port, the match and the map; `STATS_DIR` and `STATS_KEY` the stats folder and page password) |
+| `pnpm host` | Start the game server on port 8787 (`PORT`, `SEED` and `MAP` change the port, the match and the map, `MODE=zone` or `MODE=skirmish` plays only that mode instead of taking turns; `STATS_DIR` and `STATS_KEY` the stats folder and page password) |
 | `pnpm dev:server` | The same, restarting when the code changes |
 | `pnpm lag` | Start the lag simulator on port 8788, in front of the server (see Multiplayer) |
 | `pnpm test` | Run the headless movement, combat, bot, mech, map, netcode, settings and sound tests |
@@ -87,7 +88,7 @@ seats with bots.
 Address options: `?map=gym` loads the test map (online, the server's map wins:
 the page reloads with it). Offline: `?seed=123` replays a given match, `?qa=1` shows every
 bot's role, state and attack token over its head, `?meter=1` starts everyone
-with a full mech meter. Online: `?server=ws://host:port` picks the server (the
+with a full mech meter, `?mode=zone` plays Hold the zone for this visit. Online: `?server=ws://host:port` picks the server (the
 default is port 8787 on the page's own host, or `VITE_SERVER_URL` at build
 time), `?name=Ada` sets the callsign, `?net=1` opens the connection details,
 `?online=1` joins without the start screen. `?hangar=1` opens the hangar.
@@ -165,6 +166,47 @@ change the settings or hangar tab; in the hangar the right stick turns the
 preview and the triggers zoom. The pad rumbles on shots, hits, blasts, a mech's
 footfalls and a death. With aim slowdown on, the view turns at 55% speed while
 the crosshair rests on a visible enemy pilot; it never pulls the aim.
+
+## Hold the zone
+
+The second way to play. Offline, pick it with **Mode** beside **Practice offline**
+on the start screen (the pick is kept). Online the two modes take turns, one match
+each: a team skirmish, then Hold the zone, and round again. A callout names the
+mode as each match starts, and the result card says which comes next.
+`MODE=zone pnpm host` (or `skirmish`) plays only that one.
+
+- **One zone at a time**, a ring of light on the floor with a wall that fades
+  upward. A team with pilots in it and none of the other's earns **1 point a
+  second**; with both in it, nobody does. A pilot in a mech counts.
+- **It moves every 60 seconds** to the map's next zone, round and round.
+- **Kills score nothing**; the mech meter fills as in a skirmish. First to **150**.
+- **On Spire Nine** the zones sit on the line between the halves, one per lane:
+  the Avenue under the jib (mechs fit), the Station concourse and the Spire's
+  second floor (pilots only). The gym has three as well.
+- **What the HUD shows:** under the score, the zone's name, who holds it (HELD,
+  ENEMY HOLDS, CONTESTED, EMPTY) and when it moves; a marker over the zone with
+  its distance (IN ZONE once inside), and a ring on the compass. All in the
+  holder's colour: blue yours, red theirs, amber contested (it pulses), white
+  empty. A callout and a radio sound when your side takes it, loses it, when the
+  enemy comes in on yours, and when it moves.
+- **Bots** head for the zone on 9 patrols in 10 and stand in it a few seconds at
+  a time. A fight on the way does not stop them walking in, and only being shot
+  (not distant gunfire) sends them looking. Rushers still rush. A mech goes as
+  near as it fits.
+
+Rules: `shared/src/sim/zone.ts`; numbers under `zone` in `data/combat.json`
+(`scoreLimit`, `pointTime`, `moveTime`) and `zoneChance`, `zoneHold` in
+`data/bots.json`; the zones are `zones` in the map (made by `tools/maps/spire-nine.mjs`).
+`shared/tests/zone.test.ts` checks the rules, that every zone on every map can be
+reached from both sides, and plays bots-only matches. Sixteen of three minutes on
+Spire Nine: the Corps won 10 and took 58% of the points (within chance), but a
+single match often runs away for one side (67 to 7): a side that loses the zone
+comes back from its yard one pilot at a time. Pilots are in the zone 15% of the
+time, and it stands empty a third of it.
+
+Still to do: the end card
+counts eliminations rather than time in the zone, the runaway matches above, and
+how it plays between people is untested.
 
 ## Learning to play
 
@@ -950,8 +992,8 @@ says is taken on trust except which keys are held and where the view points.
 - **The server checks what it is sent**: message size and rate, every field of
   a command, and it runs one command per tick however many arrive, so sending
   more does not move a pilot faster. A client with the wrong protocol version is
-  told to reload (version 3 since mech frames: commands carry the frame, and
-  snapshots the frame, shield and cloak).
+  told to reload (version 4 since Hold the zone: the roster names the mode, and
+  snapshots carry the zone, who holds it and its time left).
 
 Measured with the tests in `packages/server/tests` (real server code, real
 client code, a simulated line) and with two browser tabs against `pnpm host`,
@@ -981,7 +1023,7 @@ others are drawn and every correction.
 ```
 data/                 Engine-neutral game data (plain JSON)
   movement.json         All movement tuning values
-  combat.json           Health, respawn, score limit, hitboxes, teams, mech meter and drop, bodies
+  combat.json           Health, respawn, score limits (skirmish and zone), hitboxes, teams, mech meter and drop, bodies
   bots.json             Bot senses, per-role behaviour, how far bots climb, drop and leap
   net.json              Netcode: rates, waits, rewind cap, interpolation, limits
   weapons/*.json        One file per weapon
@@ -1011,6 +1053,7 @@ packages/
     src/sim/world.ts      Collision queries against the map
     src/map/maps.ts       Every map by id, and the default
     src/ai/nav.ts         Every floor bots can stand on, the moves between them, A* paths
+    src/sim/zone.ts       Hold the zone: who holds it, points, moving on
     src/ai/bot.ts         Bot senses, states, aim and movement
     src/net/protocol.ts   Messages, binary commands, protocol version
     src/net/snapshot.ts   What the server sends: own pilot exact, the rest packed
@@ -1024,6 +1067,7 @@ packages/
     src/camera/           First / third person camera, recoil, zoom, shake
     src/render/           Scene, map, pilots, mechs, first-person weapons, cockpit, effects
     src/render/pipeline.ts, look.ts  The high-range picture and its brightness table (`?look=new`)
+    src/render/zoneView.ts  Hold the zone's ring and wall of light
     src/render/world/     Maps that draw themselves: Spire Nine in the new look
     tools/                The fit check, the sight table's maker, the bake, and the new Spire Nine without a browser
     bake.html             The page the bake opens (`render/world/spireNine/bake/`); not part of the game
@@ -1232,3 +1276,5 @@ packages/
    7. Fair and readable (done)
    8. Switch over (done but for a match online on Spire Nine and your go-ahead)
 7. Deployment
+8. Game modes
+   1. Hold the zone (first version: rules, bots, online, HUD and sound)

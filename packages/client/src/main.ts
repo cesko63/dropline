@@ -1,4 +1,4 @@
-import { CollisionWorld, FRAMES, NET, mapById } from '@dropline/shared';
+import { CollisionWorld, FRAMES, GAME_MODES, MODE_NAMES, NET, mapById, modeFits, type GameMode } from '@dropline/shared';
 import { Game } from './game';
 import { readLayout } from './input/bindings';
 import { Connection, type CloseReason } from './net/connection';
@@ -99,7 +99,8 @@ const telemetry = new Telemetry(apiBase(serverUrl(new URLSearchParams(location.s
 async function boot(): Promise<void> {
   // `?map=gym` picks the map (online, the server's map wins); `?seed=123`
   // replays a given offline match; `?qa=1` shows what every bot is thinking;
-  // `?meter=1` starts everyone with a full mech meter (offline).
+  // `?meter=1` starts everyone with a full mech meter (offline); `?mode=zone` plays Hold the zone offline
+  // this visit (the start screen's practice mode button picks it for good).
   // `?server=ws://host:port` picks the server; `?perf=1` shows frame time and draw calls; `?online=1` joins it straight
   // away without the start screen (automated checks); `?name=` sets the
   // callsign; `?net=1` opens the connection details; `?hangar=1` opens the hangar.
@@ -137,24 +138,38 @@ async function boot(): Promise<void> {
   });
   where.map = map.name;
   where.seed = seed;
-  // Offline you play the side picked in the hangar; the match behind the start screen follows it.
+  // Offline you play the side picked in the hangar and the mode picked on the start screen; the match behind the start screen follows them.
+  const playable = (mode: GameMode): GameMode => (modeFits(map, mode) ? mode : 'skirmish');
+  const asked = params.get('mode') as GameMode | null;
   game.side = loadout.value.side;
-  if (game.side !== 0) game.newMatch();
+  game.mode = playable(asked && GAME_MODES.includes(asked) ? asked : loadout.value.mode);
+  if (game.side !== 0 || game.mode !== 'skirmish') game.newMatch();
   const menu = new Menu(params.get('name') ?? '');
   const screen = new SettingsScreen(document.getElementById('settings')!, settings, game.sfx);
   const hangar = new Hangar(document.getElementById('hangar')!, loadout, game.sfx);
   const feedback = new FeedbackForm(document.getElementById('feedback')!, game.sfx);
   const nav = new PadNav(document.querySelector('#overlay .panel') as HTMLElement, screen, game.sfx, hangar, feedback);
-  const summary = (): void => menu.setLoadout(`${SIDES[loadout.value.side].short} · ${FRAMES[loadout.value.mech].short}`);
+  const summary = (): void => {
+    menu.setLoadout(`${SIDES[loadout.value.side].short} · ${FRAMES[loadout.value.mech].short}`);
+    menu.setMode(MODE_NAMES[game.mode]);
+  };
   summary();
   loadout.listen((l) => {
     summary();
-    // Only reachable before a match, so the waiting offline match can be swapped for one on the new side.
-    if (l.side !== game.side && !game.online) {
+    // Only reachable before a match, so the waiting offline match can be swapped for one on the new side or mode.
+    if ((l.side !== game.side || playable(l.mode) !== game.mode) && !game.online) {
       game.side = l.side;
+      game.mode = playable(l.mode);
       game.newMatch();
     }
+    summary();
   });
+  menu.onMode = () => {
+    game.sfx.unlock();
+    game.sfx.uiSelect();
+    const modes = GAME_MODES.filter((mode) => modeFits(map, mode));
+    loadout.set({ mode: modes[(modes.indexOf(game.mode) + 1) % modes.length] });
+  };
 
   // The controls list and the resume button name the keys of the device in use.
   const controls = (): void => menu.renderControls((a) => game.keyOf(a), game.input.device, settings.value);

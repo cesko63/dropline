@@ -1,6 +1,11 @@
 {
   "name": "gym",
   "units": "meters, Y up. pos = box center, size = full extents, rot = euler XYZ degrees",
+  "zones": [
+    { "title": "Centre", "pos": [0, 0, 0], "radius": 8, "height": 6 },
+    { "title": "West", "pos": [-30, 0, 0], "radius": 7, "height": 6 },
+    { "title": "East", "pos": [30, 0, 0], "radius": 7, "height": 6 }
+  ],
   "spawns": [
     { "pos": [0, 0.1, 46], "yawDeg": 0, "team": 0 },
     { "pos": [-8, 0.1, 60], "yawDeg": 0, "team": 0 },

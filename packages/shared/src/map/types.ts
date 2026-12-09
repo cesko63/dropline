@@ -67,6 +67,20 @@ export interface MapSound {
   exposed?: boolean;
 }
 
+/**
+ * A place to hold in Hold the zone: an upright cylinder. A pilot counts as in
+ * it when they stand within `radius` of `pos` (across) and between 1 m under
+ * `pos` and `height` over it.
+ */
+export interface MapZone {
+  /** Name shown to players. */
+  title: string;
+  /** Centre of its floor, meters. */
+  pos: number[];
+  radius: number;
+  height: number;
+}
+
 export interface MapData {
   /** Id of the map, as the server announces it and `?map=` picks it. */
   name: string;
@@ -82,4 +96,6 @@ export interface MapData {
   env?: MapEnv;
   /** The map's own sound: wind, the city around it, things that creak and fall. */
   ambience?: MapSound[];
+  /** Hold the zone: the zones in the order they come into play. Missing: the mode cannot be played here. */
+  zones?: MapZone[];
 }

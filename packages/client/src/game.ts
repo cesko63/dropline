@@ -4,6 +4,7 @@ import {
   COMBAT,
   FRAME_LIST,
   MatchTally,
+  MODE_NAMES,
   buildNav,
   findPath,
   nodeX,
@@ -14,6 +15,8 @@ import {
   WEAPONS,
   createMatch,
   firstHumanId,
+  ZONE_CONTESTED,
+  ZONE_EMPTY,
   eyeOf,
   frameIndex,
   frameOf,
@@ -24,6 +27,7 @@ import {
   weaponOf,
   type Actor,
   type CollisionWorld,
+  type GameMode,
   type InputCmd,
   type MapData,
   type MatchEvent,
@@ -38,6 +42,7 @@ import {
 import { Ambience } from './audio/ambience';
 import { PilotFoley } from './audio/pilotFoley';
 import { Sfx } from './audio/sfx';
+import { ZoneView } from './render/zoneView';
 import { SurfaceSounds, type Surface } from './audio/surfaces';
 import { CameraRig } from './camera/cameraRig';
 import { ACTIONS, codeLabel, type Action } from './input/bindings';
@@ -212,6 +217,8 @@ export class Game {
   private meId = 0;
   /** The side the player fights for offline (picked in the hangar): 0 the Corps, 1 Z.E.R.O. */
   side = 0;
+  /** How offline matches are played (picked on the start screen). */
+  mode: GameMode = 'skirmish';
   /** Rockets fired from prediction that the server has not announced yet, oldest first. */
   private readonly ownRockets: number[] = [];
   /** Server rocket id to the id it is drawn under, for those that were predicted. */
@@ -226,6 +233,9 @@ export class Game {
   /** The side last ahead on score (-1 before anyone was), and the sides already told they are close to winning. */
   private leader = -1;
   private nearWin = [false, false];
+  /** Hold the zone: who held the zone at the last change, for the callouts. */
+  private zoneHolder = ZONE_EMPTY;
+  private readonly zoneView = new ZoneView();
   /** Whether the line to the server was up last frame, for its sound. */
   private linkUp = true;
   private accumulator = 0;
@@ -290,6 +300,7 @@ export class Game {
       this.scene.add(this.blobs.mesh);
     } else this.scene.add(buildMapMeshes(map, this.renderer));
     this.fx = new Effects(this.scene, this.env, surfaces, place ? 5 : 2);
+    this.scene.add(this.zoneView.root);
     this.viewmodel.useEnvironment(this.renderer);
     // A case the arm threw has left the player's view: it carries on in the world,
     // from the eye's space into the world's, with the player's own speed.
@@ -493,7 +504,7 @@ export class Game {
   newMatch(): void {
     this.recordPractice();
     this.conn = null;
-    const opts = { seed: this.seed++, startMeter: this.startMeter, humanTeam: this.side };
+    const opts = { seed: this.seed++, startMeter: this.startMeter, humanTeam: this.side, mode: this.mode };
     const m = createMatch(this.map, this.world, opts);
     this.tally = new MatchTally(m.actors.length);
     this.show(m, firstHumanId(opts));
@@ -513,6 +524,7 @@ export class Game {
     this.onRecord({
       kind: 'match',
       mode: 'offline',
+      game: m.zone ? 'zone' : 'skirmish',
       at: new Date().toISOString(),
       map: this.map.name,
       seconds: Math.round(m.time),
@@ -533,6 +545,9 @@ export class Game {
     this.conn = conn;
     this.show(conn.net.match, conn.net.me);
     this.hud.setEndHint('');
+    // Online the modes take turns: say which one this match is.
+    const mode = conn.info?.mode ?? 'skirmish';
+    this.hud.showCallout(MODE_NAMES[mode].toUpperCase(), mode === 'zone' ? 'Only the zone scores' : 'Kills score', 'good');
     if (this.netDebug) this.hud.showNetDebug();
     this.netDebug = false;
   }
@@ -603,6 +618,7 @@ export class Game {
     this.musicStage = 'none';
     this.leader = -1;
     this.nearWin = [false, false];
+    this.zoneHolder = ZONE_EMPTY;
     this.input.yaw = me.p.yaw;
     this.input.pitch = 0;
     this.input.weapon = -1;
@@ -1020,6 +1036,8 @@ export class Game {
       else avatar.setLaser(0, false, null);
     }
 
+    this.zoneView.update(m, me.team, m.time);
+
     this.smokeT += dt;
     const puff = this.smokeT > 0.11;
     if (puff) this.smokeT = 0;
@@ -1086,7 +1104,10 @@ export class Game {
         this.linkUp = up;
         this.sfx.link(up);
       }
-      if (m.over) this.hud.setEndHint(`NEXT MATCH IN ${Math.max(0, Math.ceil(NET.restartSeconds - (performance.now() - this.endedAt) / 1000))}`);
+      if (m.over) {
+        const next = MODE_NAMES[conn.info?.next ?? 'skirmish'].toUpperCase();
+        this.hud.setEndHint(`NEXT: ${next} IN ${Math.max(0, Math.ceil(NET.restartSeconds - (performance.now() - this.endedAt) / 1000))}`);
+      }
     }
     if (this.hud.inDropZone && !paused) this.sfx.zoneWarn();
     this.scoreNews(m, me);
@@ -1168,6 +1189,28 @@ export class Game {
     }
     for (const e of net.advance(performance.now(), dt)) this.onEvent(e, 'server');
     return cmd;
+  }
+
+  /**
+   * Hold the zone: say so when the player's side takes the zone, when the
+   * enemy takes it, and when the enemy comes in on a zone the side held.
+   * The zone emptying is not news.
+   */
+  private zoneNews(m: MatchState, me: Actor, holder: number): void {
+    const was = this.zoneHolder;
+    this.zoneHolder = holder;
+    if (m.over || !m.zone) return;
+    const title = m.zone.zones[m.zone.index].title;
+    if (holder === me.team) {
+      this.hud.showCallout('ZONE TAKEN', `${COMBAT.teams[me.team].name} hold ${title}`, 'good');
+      this.sfx.zone('taken');
+    } else if (holder === 1 - me.team) {
+      this.hud.showCallout(was === me.team ? 'ZONE LOST' : 'ENEMY IN THE ZONE', `${COMBAT.teams[holder].name} hold ${title}`, 'bad');
+      this.sfx.zone('lost');
+    } else if (holder === ZONE_CONTESTED && was === me.team) {
+      this.hud.showCallout('ZONE CONTESTED', `Enemy at ${title}`, 'bad');
+      this.sfx.zone('contested');
+    }
   }
 
   /**
@@ -1498,7 +1541,8 @@ export class Game {
         if (tearsApart(e.weapon)) this.fx.gib(body.gib(), victim.team, this.hitDir[victim.id]);
         else this.dropBody(victim, chest);
         if (killer === me) {
-          this.hud.showBanner('ELIMINATED ', victim.name, '', 1);
+          // In Hold the zone a kill scores nothing.
+          this.hud.showBanner('ELIMINATED ', victim.name, '', m.zone ? 0 : 1);
           this.rig.kick(3);
           this.sfx.kill();
         }
@@ -1706,7 +1750,7 @@ export class Game {
         this.shake(this.near(e.pos, 55));
         if (killer) this.hud.addKill(killer, owner, killLabel(e.weapon), me, ` · ${frameOf(m.mechs[e.mech]).short}`);
         if (killer === me) {
-          this.hud.showBanner('MECH DESTROYED ', owner.name, '', COMBAT.mech.destroyScore);
+          this.hud.showBanner('MECH DESTROYED ', owner.name, '', m.zone ? 0 : COMBAT.mech.destroyScore);
           this.rig.kick(6);
           this.sfx.kill();
         }
@@ -1759,6 +1803,15 @@ export class Game {
         this.shake(this.near(e.pos, 24) * (def.mechFuse ? 0.25 : 0.6));
         break;
       }
+
+      case 'zoneMoved':
+        this.hud.showCallout('ZONE MOVED', `Now at ${m.zone!.zones[e.index].title}`, 'good');
+        this.sfx.zone('moved');
+        break;
+
+      case 'zoneHolder':
+        this.zoneNews(m, me, e.holder);
+        break;
 
       case 'matchEnd':
         this.endedAt = performance.now();

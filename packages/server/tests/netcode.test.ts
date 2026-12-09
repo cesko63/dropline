@@ -13,6 +13,7 @@ import {
   TICK_RATE,
   WEAPONS,
   Writer,
+  addScore,
   createMatch,
   decodeInput,
   decodeSnapshot,
@@ -32,6 +33,7 @@ import {
   type MatchEvent,
 } from '@dropline/shared';
 import gym from '../../../data/maps/gym.json';
+import { Room } from '../src/rooms/room';
 import { Player, Sim } from './harness';
 
 const map = gym as MapData;
@@ -162,6 +164,9 @@ describe('wire format', () => {
       { type: 'launch', id: 77, actor: 1, kind: Object.keys(WEAPONS).includes('pike') ? WEAPONS.pike.projectile! : '', pos, dir: up },
       { type: 'explode', id: 77, actor: 1, kind: WEAPONS.pike.projectile!, pos, normal: up },
       { type: 'explode', id: 78, actor: 1, kind: WEAPONS.pike.projectile!, pos, normal: null },
+      { type: 'zoneMoved', index: 2 },
+      { type: 'zoneHolder', holder: -1 },
+      { type: 'zoneHolder', holder: 2 },
       { type: 'matchEnd', winner: 1 },
     ];
     // Rocket kinds are whatever the data calls them.
@@ -825,4 +830,50 @@ describe('a full server', () => {
     expect(players.filter(still).length).toBeGreaterThanOrEqual(6);
     for (const p of players) if (still(p)) expect(gap(p.me.p.pos, p.truth.p.pos)).toBe(0);
   }, 120_000);
+});
+
+// ---------------------------------------------------------------- Hold the zone
+
+describe('Hold the zone online', () => {
+  it('tells the player the mode, and keeps the zone, who holds it and the score in step with the server', () => {
+    const sim = new Sim(world, map, 3, ['zone']);
+    const p = sim.join();
+    sim.run(0.5);
+    expect(p.welcome!.match.mode).toBe('zone');
+    sim.clearBots();
+    const z = map.zones![0];
+    sim.place(p, z.pos[0], z.pos[2], 0);
+    sim.run(5);
+    const server = sim.room.match;
+    const client = p.net.match;
+    const team = p.truth.team;
+    expect(server.zone!.holder).toBe(team);
+    expect(client.zone!.holder).toBe(team);
+    expect(client.zone!.index).toBe(server.zone!.index);
+    expect(Math.abs(client.zone!.timeLeft - server.zone!.timeLeft)).toBeLessThan(0.3);
+    expect(client.score[team]).toBeGreaterThanOrEqual(3);
+    expect(client.scoreLimit).toBe(server.scoreLimit);
+    expect(p.events).toContainEqual({ type: 'zoneHolder', holder: team });
+  });
+
+  it('refuses a map without zones', () => {
+    const bare = { ...map, zones: undefined };
+    expect(() => new Sim(world, bare, 1, ['zone'])).toThrow(/no zones/);
+    // Left to itself, a server plays every mode the map has room for: skirmishes only on this one.
+    expect(new Room(world, bare).mode).toBe('skirmish');
+  });
+
+  it('takes turns between the modes online, one match each, and tells players which comes next', () => {
+    const sim = new Sim(world, map, 4, ['skirmish', 'zone']);
+    const p = sim.join();
+    sim.run(0.5);
+    expect([p.welcome!.match.mode, p.welcome!.match.next]).toEqual(['skirmish', 'zone']);
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      seen.push(`${sim.room.mode} ${p.net.match.zone ? 'zone' : 'skirmish'}`);
+      addScore(sim.room.match, 0, sim.room.match.scoreLimit);
+      sim.run(NET.restartSeconds + 1);
+    }
+    expect(seen).toEqual(['skirmish skirmish', 'zone zone', 'skirmish skirmish']);
+  }, 60_000);
 });

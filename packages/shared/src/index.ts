@@ -19,6 +19,7 @@ export * from './sim/match';
 export * from './sim/lagcomp';
 export * from './sim/predict';
 export * from './sim/tally';
+export * from './sim/zone';
 export * from './net/protocol';
 export * from './net/snapshot';
 export * from './net/client';

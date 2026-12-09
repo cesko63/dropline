@@ -10,6 +10,8 @@ import {
   TO_NONE,
   Writer,
   MatchTally,
+  GAME_MODES,
+  MODE_NAMES,
   cleanId,
   createHistory,
   createMatch,
@@ -17,12 +19,14 @@ import {
   emptyInput,
   encodeSnapshot,
   eventAudience,
+  modeFits,
   seatBot,
   seatHuman,
   stepMatch,
   writeWorld,
   type ClientHello,
   type CollisionWorld,
+  type GameMode,
   type InputCmd,
   type InputMsg,
   type MapData,
@@ -130,6 +134,8 @@ export interface RoomOptions {
   log?: (line: string) => void;
   /** Called when a match that had players in it ends, with what they did. */
   record?: (r: MatchRecord) => void;
+  /** The modes matches here take turns in, one match each. Default: every mode the map has room for. */
+  modes?: GameMode[];
 }
 
 const sanitizeName = (raw: unknown): string =>
@@ -176,6 +182,7 @@ export class Room {
   private readonly writer = new Writer(4096);
   private readonly log: (line: string) => void;
   private readonly record: (r: MatchRecord) => void;
+  private readonly modes: GameMode[];
 
   /** The current match's numbers, the players who have left it, the ones in it by seat, and the most at once. */
   private tally!: MatchTally;
@@ -191,7 +198,21 @@ export class Room {
     this.seed = options.seed ?? 1;
     this.log = options.log ?? (() => {});
     this.record = options.record ?? (() => {});
+    this.modes = options.modes ?? GAME_MODES.filter((mode) => modeFits(map, mode));
+    const misfit = this.modes.find((mode) => !modeFits(map, mode));
+    if (misfit) throw new Error(`map "${map.name}" has no zones: ${MODE_NAMES[misfit]} cannot be played on it`);
+    if (this.modes.length === 0) throw new Error('no modes to play');
     this.newMatch();
+  }
+
+  /** How the match of round `round` is played: the modes take turns. */
+  private modeOf(round: number): GameMode {
+    return this.modes[(round - 1) % this.modes.length];
+  }
+
+  /** How the current match is played. */
+  get mode(): GameMode {
+    return this.modeOf(this.round);
   }
 
   // ---------------------------------------------------------------- matches and seats
@@ -199,6 +220,8 @@ export class Room {
   private info(): MatchInfo {
     return {
       round: this.round,
+      mode: this.mode,
+      next: this.modeOf(this.round + 1),
       scoreLimit: this.match.scoreLimit,
       seats: this.match.actors.map((a) => ({ name: a.name, team: a.team, bot: a.brain ? a.brain.role : null })),
     };
@@ -220,7 +243,7 @@ export class Room {
 
   private newMatch(): void {
     this.round++;
-    const m = createMatch(this.map, this.world, { seed: this.seed++, humans: 0 });
+    const m = createMatch(this.map, this.world, { seed: this.seed++, humans: 0, mode: this.mode });
     m.history = createHistory(m.actors.length);
     this.match = m;
     this.tickBase = this.tick;
@@ -309,6 +332,7 @@ export class Room {
     this.record({
       kind: 'match',
       mode: 'online',
+      game: this.mode,
       at: new Date().toISOString(),
       map: this.map.name,
       seconds: Math.round(m.time),

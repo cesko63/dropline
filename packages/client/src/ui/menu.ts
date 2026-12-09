@@ -35,6 +35,8 @@ export class Menu {
   onLeave: () => void = () => {};
   onSettings: () => void = () => {};
   onHangar: () => void = () => {};
+  /** The practice mode button: show the next mode. */
+  onMode: () => void = () => {};
   onFeedback: () => void = () => {};
 
   private readonly overlay = el('overlay');
@@ -53,6 +55,7 @@ export class Menu {
   private readonly hangarBox = el('hangar');
   private readonly feedbackBox = el('feedback');
   private readonly hangarSummary = el('hangar-summary');
+  private readonly modeSummary = el('mode-summary');
   private readonly start = el<HTMLButtonElement>('start');
   /** Which of the two first screens was up before the settings opened. */
   private before: 'menu' | 'resume' = 'menu';
@@ -77,6 +80,7 @@ export class Menu {
     el('settings-menu').addEventListener('click', () => this.onSettings());
     el('settings-resume').addEventListener('click', () => this.onSettings());
     el('hangar-menu').addEventListener('click', () => this.onHangar());
+    el('mode-menu').addEventListener('click', () => this.onMode());
     el('feedback-menu').addEventListener('click', () => this.onFeedback());
     el('feedback-resume').addEventListener('click', () => this.onFeedback());
     // The page shows these greyed out with "loading" until the game is ready.
@@ -114,6 +118,11 @@ export class Menu {
   hideFeedback(): void {
     this.feedbackBox.hidden = true;
     this.hideSub(this.before === 'menu' ? 'feedback-menu' : 'feedback-resume');
+  }
+
+  /** How practice matches are played, on the mode button. */
+  setMode(text: string): void {
+    this.modeSummary.textContent = text;
   }
 
   /** What the player will deploy with, on the hangar button. */
@@ -275,6 +284,7 @@ export class Menu {
     this.online.disabled = on;
     this.offline.disabled = on;
     el<HTMLButtonElement>('hangar-menu').disabled = on;
+    el<HTMLButtonElement>('mode-menu').disabled = on;
     this.name.disabled = on;
   }
 

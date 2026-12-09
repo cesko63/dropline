@@ -16,6 +16,7 @@ import { damageActor, damageMech, damageShield, killActor } from './rules';
 import { TUNING } from './tuning';
 import { WEAPONS, damageFalloff, type WeaponDef } from './weapons';
 import { viewOrigin } from './view';
+import { createZone, stepZone, type GameMode } from './zone';
 import type { CollisionWorld } from './world';
 
 /**
@@ -38,6 +39,8 @@ export interface MatchOptions {
   scoreLimit?: number;
   /** Mech meter everyone starts with, 0..1. Default 0. */
   startMeter?: number;
+  /** Default a skirmish. Hold the zone needs a map with zones. */
+  mode?: GameMode;
 }
 
 /** Scratch table of where bodies stand, for `pushApart`. Grown to the largest match seen. */
@@ -65,6 +68,9 @@ export function createMatch(map: MapData, world: CollisionWorld, opts: MatchOpti
   const teamSize = opts.teamSize ?? COMBAT.teamSize;
   const humans = opts.humans ?? 1;
   const humanTeam = opts.humanTeam === 1 ? 1 : 0;
+  const zone = opts.mode === 'zone';
+  const nav = buildNav(map, world);
+  const navMech = buildNav(map, world, MECH_BODY);
   const m: MatchState = {
     seed: opts.seed,
     tick: 0,
@@ -75,13 +81,14 @@ export function createMatch(map: MapData, world: CollisionWorld, opts: MatchOpti
     projectiles: [],
     nextProjectile: 0,
     score: [0, 0],
-    scoreLimit: opts.scoreLimit ?? COMBAT.scoreLimit,
+    scoreLimit: opts.scoreLimit ?? (zone ? COMBAT.zone.scoreLimit : COMBAT.scoreLimit),
+    zone: zone ? createZone(map, nav, navMech) : null,
     over: false,
     winner: -1,
     events: [],
     spawns: map.spawns,
-    nav: buildNav(map, world),
-    navMech: buildNav(map, world, MECH_BODY),
+    nav,
+    navMech,
     cmds: [],
     history: null,
     predict: false,
@@ -479,6 +486,7 @@ export function stepMatch(m: MatchState, world: CollisionWorld, cmds: readonly (
     if (m.over) return;
   }
   stepProjectiles(m, world, dt);
+  if (m.zone && !m.over) stepZone(m, m.zone, dt);
   if (m.history) recordHistory(m, m.history);
 }
 

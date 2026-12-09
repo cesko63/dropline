@@ -29,7 +29,7 @@ function playOut(room: Room, seconds = 900): void {
 describe('the room records online matches', () => {
   it('keeps what each player did, who left early, and nothing of bot-only matches', () => {
     const records: MatchRecord[] = [];
-    const room = new Room(world, map, { seed: 7, record: (r) => records.push(r) });
+    const room = new Room(world, map, { seed: 7, modes: ['skirmish'], record: (r) => records.push(r) });
     room.match.scoreLimit = 6;
     playOut(room);
     expect(room.match.over).toBe(true);
@@ -49,7 +49,7 @@ describe('the room records online matches', () => {
 
     expect(records).toHaveLength(1);
     const r = records[0];
-    expect(r).toMatchObject({ kind: 'match', mode: 'online', map: 'gym', humans: 2 });
+    expect(r).toMatchObject({ kind: 'match', mode: 'online', game: 'skirmish', map: 'gym', humans: 2 });
     expect(r.score[r.winner]).toBeGreaterThanOrEqual(6);
     const stayer = r.players.find((p) => p.name === 'Stayer')!;
     const quitter = r.players.find((p) => p.name === 'Quitter')!;
@@ -85,6 +85,8 @@ describe('the stats page', () => {
 
   afterAll(async () => {
     server.close();
+    // Let the last records land before their folder goes.
+    await store.all();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -99,7 +101,7 @@ describe('the stats page', () => {
     expect((await post('/api/session', { pid: 'abcdefgh1234', sid: 'sess00000001', seq: 1, fps: 40, playSeconds: 100, browser: 'Firefox 140', drops: { full: 1 } })).status).toBe(204);
     expect((await post('/api/session', { pid: 'abcdefgh1234', sid: 'sess00000001', seq: 2, fps: 50, playSeconds: 300, browser: 'Firefox 140', drops: { full: 1 } })).status).toBe(204);
     const tally = { ...emptyTally(), kills: 9, botKills: 9, deaths: 3, botDeaths: 3, weapons: { carbine: { shots: 100, hits: 40, kills: 9, heads: 2 } } };
-    expect((await post('/api/match', { map: 'gym', seconds: 300, score: [50, 20], winner: 0, players: [{ pid: 'abcdefgh1234', name: 'Kite', team: 0, left: 300, stayed: true, tally }] })).status).toBe(204);
+    expect((await post('/api/match', { map: 'gym', game: 'zone', seconds: 300, score: [50, 20], winner: 0, players: [{ pid: 'abcdefgh1234', name: 'Kite', team: 0, left: 300, stayed: true, tally }] })).status).toBe(204);
     expect((await fetch(`${base}/api/feedback`)).status).toBe(405);
     const lines = (await readFile(join(dir, 'feedback.jsonl'), 'utf8')).trim().split('\n');
     expect(lines).toHaveLength(1);
@@ -118,7 +120,7 @@ describe('the stats page', () => {
     expect(s.tech.fps).toBe(50);
     expect(s.tech.drops).toEqual({ full: 1 });
     expect(s.players.total).toBe(1);
-    expect(s.offline).toMatchObject({ matches: 1, finished: 1, won: 1 });
+    expect(s.offline).toMatchObject({ matches: 1, zone: 1, finished: 1, won: 1 });
     expect(s.weapons[0]).toMatchObject({ id: 'carbine', kills: 9, shots: 100, hits: 40 });
     expect(s.fun).toEqual({ average: 4, count: 1 });
   });

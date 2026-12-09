@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { CollisionWorld, DEFAULT_MAP, MAPS, NET, PROTOCOL_VERSION, TICK_RATE } from '@dropline/shared';
+import { CollisionWorld, DEFAULT_MAP, GAME_MODES, MAPS, NET, PROTOCOL_VERSION, TICK_RATE, type GameMode } from '@dropline/shared';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Room, type Conn } from './rooms/room';
 import { statsRoutes } from './stats/http';
@@ -14,6 +14,7 @@ import { StatsStore } from './stats/store';
  *   HOST   address to listen on, for example `127.0.0.1` behind a proxy (default: all)
  *   SEED   seed of the first match (default: the clock)
  *   MAP    map id, for example `gym` (default: the first real map)
+ *   MODE   play only this mode: `skirmish` or `zone` (Hold the zone) (default: the modes take turns, one match each)
  *   STATS_DIR  folder for the match numbers and feedback (default: `stats` here)
  *   STATS_KEY  password of the stats page at /stats (default: none, and the page opens on this machine only)
  */
@@ -35,13 +36,16 @@ async function main(): Promise<void> {
   const mapId = process.env.MAP || DEFAULT_MAP;
   const map = MAPS[mapId];
   if (!map) throw new Error(`No map called "${mapId}". Maps: ${Object.keys(MAPS).join(', ')}`);
+  const only = process.env.MODE as GameMode | undefined;
+  if (only && !GAME_MODES.includes(only)) throw new Error(`No mode called "${only}". Modes: ${GAME_MODES.join(', ')}`);
+  const modes = only ? [only] : undefined;
   const world = await CollisionWorld.create(map);
   const port = Number(process.env.PORT) || NET.port;
   const seed = Number(process.env.SEED) || (Date.now() & 0x7fffffff);
   const log = (line: string): void => console.log(`[server] ${line}`);
   const store = new StatsStore(process.env.STATS_DIR || 'stats', log);
   const stats = statsRoutes(store, { key: process.env.STATS_KEY ?? '', log });
-  const room = new Room(world, map, { seed, log, record: (r) => store.add(r) });
+  const room = new Room(world, map, { seed, log, modes, record: (r) => store.add(r) });
 
   // How evenly the ticks actually run, for /health.
   const timing = { late: 0, worst: 0, tickCost: 0, tickCostMax: 0 };
@@ -51,7 +55,7 @@ async function main(): Promise<void> {
     res.setHeader('Access-Control-Allow-Origin', '*');
     if (req.url === '/health') {
       res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ ok: true, protocol: PROTOCOL_VERSION, map: map.name, tickRate: TICK_RATE, clients: room.clients.size, ...room.stats, timing }, null, 2));
+      res.end(JSON.stringify({ ok: true, protocol: PROTOCOL_VERSION, map: map.name, mode: room.mode, tickRate: TICK_RATE, clients: room.clients.size, ...room.stats, timing }, null, 2));
       return;
     }
     if (stats(req, res)) return;
@@ -109,7 +113,7 @@ async function main(): Promise<void> {
   };
 
   http.listen(port, process.env.HOST || undefined, () => {
-    log(`map "${map.name}", ${TICK_RATE} ticks and ${TICK_RATE / NET.snapshotEvery} snapshots a second, protocol ${PROTOCOL_VERSION}, seed ${seed}`);
+    log(`map "${map.name}", modes ${only ?? GAME_MODES.join(' then ')}, ${TICK_RATE} ticks and ${TICK_RATE / NET.snapshotEvery} snapshots a second, protocol ${PROTOCOL_VERSION}, seed ${seed}`);
     log(`listening on ws://localhost:${port}  (health: http://localhost:${port}/health), timers step ${grain.toFixed(1)} ms`);
     loop();
   });

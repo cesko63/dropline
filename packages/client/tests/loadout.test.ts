@@ -19,14 +19,14 @@ class Memory implements KeyValue {
 
 describe('loadout', () => {
   it('starts on the Corps with the first frame', () => {
-    expect(defaultLoadout()).toEqual({ side: 0, mech: FRAME_IDS[0] });
+    expect(defaultLoadout()).toEqual({ side: 0, mech: FRAME_IDS[0], mode: 'skirmish' });
     expect(new LoadoutStore(new Memory()).value).toEqual(defaultLoadout());
   });
 
   it('keeps the pick across a reload, as versioned plain data', () => {
     const mem = new Memory();
     new LoadoutStore(mem).set({ side: 1 });
-    expect(JSON.parse(mem.data.get(LOADOUT_KEY)!)).toEqual({ v: LOADOUT_VERSION, side: 1, mech: FRAME_IDS[0] });
+    expect(JSON.parse(mem.data.get(LOADOUT_KEY)!)).toEqual({ v: LOADOUT_VERSION, side: 1, mech: FRAME_IDS[0], mode: 'skirmish' });
     expect(new LoadoutStore(mem).value.side).toBe(1);
   });
 
@@ -34,7 +34,9 @@ describe('loadout', () => {
     expect(parseLoadout('{not json')).toEqual(defaultLoadout());
     expect(parseLoadout('null')).toEqual(defaultLoadout());
     expect(parseLoadout('{"side":3,"mech":"warhammer"}')).toEqual(defaultLoadout());
-    expect(parseLoadout('{"side":1,"mech":"warhammer"}')).toEqual({ side: 1, mech: FRAME_IDS[0] });
+    expect(parseLoadout('{"side":1,"mech":"warhammer"}')).toEqual({ side: 1, mech: FRAME_IDS[0], mode: 'skirmish' });
+    expect(parseLoadout('{"mode":"zone"}').mode).toBe('zone');
+    expect(parseLoadout('{"mode":"capture"}').mode).toBe('skirmish');
   });
 
   it('holds the pick for the visit when storage is full or blocked', () => {
