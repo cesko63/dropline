@@ -7,10 +7,12 @@ edit those, not this.
 
 Processing: cut from the source at the given time (reversed: from its end,
 played backwards), silence below -50 dBFS dropped from the front, the end faded
-out (loops: end cross-faded into the start), peak normalised to -1 dBFS, mono 44.1 kHz MP3 at 64 kb/s. Bytes are the
-whole source file (original) and the shipped take (runtime).
+out (loops: end cross-faded into the start), peak normalised to -1 dBFS, mono 44.1 kHz MP3 at 64 kb/s.
+Guns and blasts are levelled by loudness instead (rumble below 35 Hz removed, a
+soft limiter keeping the peak under -3 dBFS), and the guns keep both channels at
+96 kb/s. Bytes are the whole source file (original) and the shipped take (runtime).
 
-260 files, 1790 KB in all.
+260 files, 2011 KB in all.
 
 ## Sources
 
@@ -58,31 +60,31 @@ whole source file (original) and the shipped take (runtime).
 
 | File | Source | Author | Taken from | Original bytes | Runtime bytes |
 | --- | --- | --- | --- | --- | --- |
-| carbine-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AR-15/D_32P.wav @ 0.69 s | 5889684 | 3178 |
-| carbine-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AR-15/D_32P.wav @ 5.645 s | 5889684 | 3178 |
-| carbine-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AK-47/C_28P.wav @ 0.595 s | 7188780 | 3178 |
-| carbine-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AK-47/C_28P.wav @ 3.245 s | 7188780 | 3178 |
-| carbine-far-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AR-15/D_24P.wav @ 0.535 s | 3739958 | 7776 |
-| carbine-far-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AR-15/D_24P.wav @ 3.9 s | 3739958 | 7776 |
-| carbine-far-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AK-47/C_31P.wav @ 0.32 s | 5059512 | 7776 |
-| scattergun-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mossberg/N_30P.wav @ 1.685 s | 4940968 | 4641 |
-| scattergun-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mossberg/N_30P.wav @ 4.955 s | 4940968 | 4641 |
-| scattergun-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Nova/O_21P.wav @ 0.415 s | 3931936 | 4641 |
-| scattergun-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Nova/O_21P.wav @ 3.455 s | 3931936 | 4641 |
-| scattergun-far-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mossberg/N_26P.wav @ 0.77 s | 6606084 | 9448 |
-| scattergun-far-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mossberg/N_26P.wav @ 4.57 s | 6606084 | 9448 |
-| scattergun-far-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Nova/O_17P.wav @ 0.68 s | 3799488 | 9448 |
-| longshot-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Savage 10 .300 Blackout/T_27P.wav @ 0.935 s | 4153180 | 5268 |
-| longshot-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Savage 10 .300 Blackout/T_27P.wav @ 4.965 s | 4153180 | 5268 |
-| longshot-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mosin Nagant/M_21P.wav @ 1.02 s | 9864044 | 5268 |
-| longshot-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mosin Nagant/M_21P.wav @ 5.015 s | 9864044 | 5268 |
-| longshot-far-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Savage 10 .300 Blackout/T_17P.wav @ 0.845 s | 4399758 | 9448 |
-| longshot-far-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Savage 10 .300 Blackout/T_17P.wav @ 4.25 s | 4399758 | 9448 |
-| longshot-far-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mosin Nagant/M_26P.wav @ 1.125 s | 8863514 | 9448 |
-| gun-body-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Tikka/W_29P.wav @ 0.56 s | 5593406 | 5268 |
-| gun-body-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Tikka/W_29P.wav @ 5.66 s | 5593406 | 5268 |
-| gun-body-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Arisaka/E_25P.wav @ 0.51 s | 3862686 | 5268 |
-| gun-body-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Arisaka/E_25P.wav @ 4.02 s | 3862686 | 5268 |
+| carbine-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AR-15/D_32P.wav @ 0.69 s | 5889684 | 7568 |
+| carbine-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AR-15/D_32P.wav @ 5.645 s | 5889684 | 7568 |
+| carbine-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AK-47/C_28P.wav @ 0.595 s | 7188780 | 7568 |
+| carbine-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AK-47/C_28P.wav @ 3.245 s | 7188780 | 7568 |
+| carbine-far-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AR-15/D_24P.wav @ 0.535 s | 3739958 | 15091 |
+| carbine-far-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AR-15/D_24P.wav @ 3.9 s | 3739958 | 15091 |
+| carbine-far-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/AK-47/C_31P.wav @ 0.32 s | 5059512 | 15091 |
+| scattergun-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mossberg/N_30P.wav @ 1.685 s | 4940968 | 10389 |
+| scattergun-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mossberg/N_30P.wav @ 4.955 s | 4940968 | 10389 |
+| scattergun-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Nova/O_21P.wav @ 0.415 s | 3931936 | 10389 |
+| scattergun-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Nova/O_21P.wav @ 3.455 s | 3931936 | 10389 |
+| scattergun-far-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mossberg/N_26P.wav @ 0.77 s | 6606084 | 17599 |
+| scattergun-far-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mossberg/N_26P.wav @ 4.57 s | 6606084 | 17599 |
+| scattergun-far-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Nova/O_17P.wav @ 0.68 s | 3799488 | 17599 |
+| longshot-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Savage 10 .300 Blackout/T_27P.wav @ 0.935 s | 4153180 | 11643 |
+| longshot-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Savage 10 .300 Blackout/T_27P.wav @ 4.965 s | 4153180 | 11643 |
+| longshot-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mosin Nagant/M_21P.wav @ 1.02 s | 9864044 | 11643 |
+| longshot-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mosin Nagant/M_21P.wav @ 5.015 s | 9864044 | 11643 |
+| longshot-far-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Savage 10 .300 Blackout/T_17P.wav @ 0.845 s | 4399758 | 17599 |
+| longshot-far-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Savage 10 .300 Blackout/T_17P.wav @ 4.25 s | 4399758 | 17599 |
+| longshot-far-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Mosin Nagant/M_26P.wav @ 1.125 s | 8863514 | 17599 |
+| gun-body-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Tikka/W_29P.wav @ 0.56 s | 5593406 | 9135 |
+| gun-body-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Tikka/W_29P.wav @ 5.66 s | 5593406 | 9135 |
+| gun-body-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Arisaka/E_25P.wav @ 0.51 s | 3862686 | 9135 |
+| gun-body-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Arisaka/E_25P.wav @ 4.02 s | 3862686 | 9135 |
 | rocket-launch-1.mp3 | 25 CC0 bang / firework SFX | rubberduck | cannon_01.ogg | 54484 | 6940 |
 | rocket-launch-2.mp3 | 25 CC0 bang / firework SFX | rubberduck | cannon_02.ogg | 69097 | 6940 |
 | rocket-launch-3.mp3 | 25 CC0 bang / firework SFX | rubberduck | cannon_04.ogg | 39071 | 6940 |
@@ -199,19 +201,19 @@ whole source file (original) and the shipped take (runtime).
 | debris-3.mp3 | 75 CC0 breaking / falling / hit sfx | rubberduck | bfh1_rock_falling_09.ogg | 30700 | 6104 |
 | debris-4.mp3 | 75 CC0 breaking / falling / hit sfx | rubberduck | bfh1_falling_01.ogg | 48286 | 6940 |
 | debris-5.mp3 | 75 CC0 breaking / falling / hit sfx | rubberduck | bfh1_falling_04.ogg | 49591 | 6940 |
-| autocannon-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/SKS/U_14P.wav @ 3.55 s | 12482484 | 4223 |
-| autocannon-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/SKS/U_14P.wav @ 6.73 s | 12482484 | 4223 |
-| autocannon-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Marlin 336/I_22P.wav @ 0.72 s | 7031522 | 4223 |
-| autocannon-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Marlin 336/I_22P.wav @ 6.98 s | 7031522 | 4223 |
-| autocannon-5.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 1894/L_23P.wav @ 0.55 s | 4051538 | 4223 |
-| autocannon-6.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 1894/L_23P.wav @ 4.1 s | 4051538 | 4223 |
-| autocannon-far-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/1917/B_16P.wav @ 0.59 s | 5669872 | 8612 |
-| autocannon-far-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Marlin 336/I_17P.wav @ 0.57 s | 6427510 | 8612 |
-| autocannon-far-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 1894/L_17P.wav @ 0.58 s | 4560614 | 8612 |
-| breaker-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/CD/H_21P.wav @ 0.44 s | 3473324 | 5268 |
-| breaker-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/CD/H_21P.wav @ 3.05 s | 3473324 | 5268 |
-| breaker-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 12/K_22P.wav @ 0.82 s | 6141774 | 5268 |
-| breaker-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 12/K_22P.wav @ 7.42 s | 6141774 | 5268 |
+| autocannon-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/SKS/U_14P.wav @ 3.55 s | 12482484 | 9135 |
+| autocannon-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/SKS/U_14P.wav @ 6.73 s | 12482484 | 9135 |
+| autocannon-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Marlin 336/I_22P.wav @ 0.72 s | 7031522 | 9135 |
+| autocannon-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Marlin 336/I_22P.wav @ 6.98 s | 7031522 | 9135 |
+| autocannon-5.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 1894/L_23P.wav @ 0.55 s | 4051538 | 9135 |
+| autocannon-6.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 1894/L_23P.wav @ 4.1 s | 4051538 | 9135 |
+| autocannon-far-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/1917/B_16P.wav @ 0.59 s | 5669872 | 15091 |
+| autocannon-far-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Marlin 336/I_17P.wav @ 0.57 s | 6427510 | 15091 |
+| autocannon-far-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 1894/L_17P.wav @ 0.58 s | 4560614 | 15091 |
+| breaker-1.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/CD/H_21P.wav @ 0.44 s | 3473324 | 11643 |
+| breaker-2.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/CD/H_21P.wav @ 3.05 s | 3473324 | 11643 |
+| breaker-3.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 12/K_22P.wav @ 0.82 s | 6141774 | 11643 |
+| breaker-4.mp3 | The Free Firearm Sound Library | bart | Prepared SFX Library/Model 12/K_22P.wav @ 7.42 s | 6141774 | 11643 |
 | breaker-boom-1.mp3 | Cannon fire | Thimras | cannon_fire_0.ogg | 179939 | 10075 |
 | breaker-boom-2.mp3 | 50 CC0 Sci-Fi SFX | rubberduck | explosion_01.ogg | 71619 | 10075 |
 | breaker-boom-3.mp3 | 25 CC0 bang / firework SFX | rubberduck | cannon_02.ogg | 69097 | 10075 |

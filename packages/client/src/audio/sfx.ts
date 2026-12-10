@@ -457,7 +457,8 @@ export class Sfx {
 
   /** A short sub-bass thump under a shot or a blast: the weight a small recording leaves out. */
   private thump(b: AudioNode, gain: number, f0 = 110): void {
-    this.tone(b, { type: 'sine', f0, f1: 38, dur: 0.16, gain });
+    // Starts high enough for a laptop speaker to play, and falls to the depth only big speakers reach.
+    this.tone(b, { type: 'sine', f0: f0 * 1.5, f1: 50, dur: 0.16, gain });
   }
 
   private burst(dest: AudioNode, o: BurstOpts): void {

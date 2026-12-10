@@ -12,7 +12,12 @@
 //
 // Processing per take: cut from `start` (seconds) for at most `length`, drop
 // silence below -50 dBFS at the front, fade the end out, normalise the peak to
-// -1 dBFS. A sound marked `reverse` is cut from the end of its source and
+// -1 dBFS. A sound marked `weapon` (guns, blasts) is instead levelled by
+// loudness, so a crack that is all peak still hits as hard as everything else:
+// rumble below 35 Hz is filtered out, the first 0.25 s is brought to
+// WEAPON_LEVEL, a soft limiter rounds off what would pass -3 dBFS, and the
+// tail fades out slowly. One marked `stereo` keeps both channels and ships at
+// 96 kb/s. A sound marked `reverse` is cut from the end of its source and
 // played backwards (a power-down becomes a power-up). A loop instead has its end cross-faded into its start, so it repeats
 // without a seam, and carries PAD seconds of its own wrap on each side: the
 // game loops the middle, so the gap an MP3 decoder may add at either end never
@@ -46,6 +51,12 @@ const MUSIC_CROSSFADE = 0.5;
 const MUSIC_LEVEL = 10 ** (-16 / 20);
 const SILENCE = 10 ** (-50 / 20);
 const PEAK = 10 ** (-1 / 20);
+/** RMS of the first 0.25 s of a `weapon` take, in dBFS. */
+const WEAPON_LEVEL = 10 ** (-18 / 20);
+/** The soft limiter's ceiling (-3 dBFS: MP3 coding overshoots a limited crack by a couple of dB). */
+const CEILING = 10 ** (-3 / 20);
+/** Below this a `weapon` take passes through the limiter untouched. */
+const KNEE = 0.4;
 
 const spec = JSON.parse(readFileSync(join(ROOT, 'tools/audio/sounds.json'), 'utf8'));
 
@@ -84,21 +95,45 @@ function fetchPack(id) {
 }
 
 /** Float samples (interleaved when `channels` is 2) of `seconds` of a file from `start`. */
-function decode(file, start, seconds, channels = 1) {
-  const raw = run('ffmpeg', ['-v', 'error', '-i', file, '-ss', String(start), '-t', String(seconds), '-ac', String(channels), '-ar', String(RATE), '-f', 'f32le', '-']);
+function decode(file, start, seconds, channels = 1, filter = null) {
+  const raw = run('ffmpeg', ['-v', 'error', '-i', file, '-ss', String(start), '-t', String(seconds), ...(filter ? ['-af', filter] : []), '-ac', String(channels), '-ar', String(RATE), '-f', 'f32le', '-']);
   return new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
 }
 
-function oneShot(x, length) {
+/** A one-shot cut from float samples (interleaved when `ch` is 2): leading silence dropped, faded in and out. */
+function oneShot(x, length, ch = 1, maxFade = 0.08) {
   let first = 0;
   while (first < x.length && Math.abs(x[first]) < SILENCE) first++;
-  const y = x.slice(first, first + Math.round(length * RATE));
-  if (y.length === 0) throw new Error('nothing above -50 dBFS');
-  // A 3 ms fade in keeps a cut mid-wave from clicking; the end fades over 30% (at most 80 ms).
-  const fadeIn = Math.min(y.length, Math.round(0.003 * RATE));
-  for (let i = 0; i < fadeIn; i++) y[i] *= i / fadeIn;
-  const fadeOut = Math.round(Math.min(0.08, (y.length / RATE) * 0.3) * RATE);
-  for (let i = 0; i < fadeOut; i++) y[y.length - 1 - i] *= i / fadeOut;
+  first -= first % ch;
+  const y = x.slice(first, first + ch * Math.round(length * RATE));
+  const frames = y.length / ch;
+  if (frames === 0) throw new Error('nothing above -50 dBFS');
+  // A 3 ms fade in keeps a cut mid-wave from clicking; the end fades over 30% (at most `maxFade`).
+  const fadeIn = Math.min(frames, Math.round(0.003 * RATE));
+  const fadeOut = Math.round(Math.min(maxFade, (frames / RATE) * 0.3) * RATE);
+  for (let i = 0; i < frames; i++) {
+    const g = Math.min(1, i / fadeIn, (frames - 1 - i) / fadeOut);
+    for (let c = 0; c < ch; c++) y[ch * i + c] *= g;
+  }
+  return y;
+}
+
+/**
+ * Levels a weapon take by the loudness of its first 0.25 s instead of its peak,
+ * then rounds off what would pass CEILING with a soft limiter (a smooth curve
+ * above KNEE, so the crack gets denser instead of harsh).
+ */
+function weaponLevel(y, ch) {
+  const n = Math.min(y.length, Math.round(0.25 * RATE) * ch);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += y[i] * y[i];
+  const gain = WEAPON_LEVEL / Math.sqrt(sum / n + 1e-12);
+  const room = CEILING - KNEE;
+  for (let i = 0; i < y.length; i++) {
+    const v = Math.abs(y[i] * gain);
+    const limited = v <= KNEE ? v : KNEE + room * Math.tanh((v - KNEE) / room);
+    y[i] = Math.sign(y[i]) * limited;
+  }
   return y;
 }
 
@@ -210,15 +245,17 @@ for (const [sound, def] of Object.entries(spec.sounds)) {
     if (!existsSync(source)) throw new Error(`${sound}: ${source} not found`);
     // The game loops every take of a sound over the same span.
     if (def.loop && length !== def.length) throw new Error(`${sound}: a loop's takes cannot have their own length`);
-    const take = def.reverse ? decode(source, start, 3600).reverse() : decode(source, start, length + (def.loop ? CROSSFADE : 0.5));
+    if (def.weapon && (def.loop || def.reverse)) throw new Error(`${sound}: a weapon sound is a plain one-shot`);
+    const ch = def.stereo ? 2 : 1;
+    const take = def.reverse ? decode(source, start, 3600).reverse() : decode(source, start, length + (def.loop ? CROSSFADE : 0.5), ch, def.weapon ? 'highpass=f=35' : null);
     let samples;
     try {
-      samples = normalise(def.loop ? loop(take, length) : oneShot(take, length));
+      samples = def.weapon ? weaponLevel(oneShot(take, length, ch, 0.4), ch) : normalise(def.loop ? loop(take, length) : oneShot(take, length));
     } catch (err) {
       throw new Error(`${sound} take ${i + 1}: ${err.message}`);
     }
     const name = `${sound}-${i + 1}.mp3`;
-    encode(samples, join(OUT, name));
+    encode(samples, join(OUT, name), ch, def.stereo ? '96k' : '64k');
     written.add(name);
     const pack = spec.packs[packId];
     rows.push(`| ${name} | ${pack.title} | ${pack.author} | ${inner || decodeURIComponent(pack.file)}${start ? ` @ ${start} s` : ''}${def.reverse ? ', reversed' : ''} | ${statSync(source).size} | ${statSync(join(OUT, name)).size} |`);
@@ -266,8 +303,10 @@ edit those, not this.
 
 Processing: cut from the source at the given time (reversed: from its end,
 played backwards), silence below -50 dBFS dropped from the front, the end faded
-out (loops: end cross-faded into the start), peak normalised to -1 dBFS, mono 44.1 kHz MP3 at 64 kb/s. Bytes are the
-whole source file (original) and the shipped take (runtime).
+out (loops: end cross-faded into the start), peak normalised to -1 dBFS, mono 44.1 kHz MP3 at 64 kb/s.
+Guns and blasts are levelled by loudness instead (rumble below 35 Hz removed, a
+soft limiter keeping the peak under -3 dBFS), and the guns keep both channels at
+96 kb/s. Bytes are the whole source file (original) and the shipped take (runtime).
 
 ${written.size} files, ${(total / 1024).toFixed(0)} KB in all.
 

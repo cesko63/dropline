@@ -49,52 +49,52 @@
     "defeat": { "from": "darkStinger", "length": 14, "fade": 4 }
   },
   "sounds": {
-    "carbine": { "length": 0.32, "from": [
+    "carbine": { "weapon": true, "stereo": true, "length": 0.55, "from": [
       ["firearms", "Prepared SFX Library/AR-15/D_32P.wav", 0.69],
       ["firearms", "Prepared SFX Library/AR-15/D_32P.wav", 5.645],
       ["firearms", "Prepared SFX Library/AK-47/C_28P.wav", 0.595],
       ["firearms", "Prepared SFX Library/AK-47/C_28P.wav", 3.245]
     ] },
-    "carbine-far": { "length": 0.9, "from": [
+    "carbine-far": { "weapon": true, "stereo": true, "length": 1.2, "from": [
       ["firearms", "Prepared SFX Library/AR-15/D_24P.wav", 0.535],
       ["firearms", "Prepared SFX Library/AR-15/D_24P.wav", 3.9],
       ["firearms", "Prepared SFX Library/AK-47/C_31P.wav", 0.32]
     ] },
-    "scattergun": { "length": 0.5, "from": [
+    "scattergun": { "weapon": true, "stereo": true, "length": 0.8, "from": [
       ["firearms", "Prepared SFX Library/Mossberg/N_30P.wav", 1.685],
       ["firearms", "Prepared SFX Library/Mossberg/N_30P.wav", 4.955],
       ["firearms", "Prepared SFX Library/Nova/O_21P.wav", 0.415],
       ["firearms", "Prepared SFX Library/Nova/O_21P.wav", 3.455]
     ] },
-    "scattergun-far": { "length": 1.1, "from": [
+    "scattergun-far": { "weapon": true, "stereo": true, "length": 1.4, "from": [
       ["firearms", "Prepared SFX Library/Mossberg/N_26P.wav", 0.77],
       ["firearms", "Prepared SFX Library/Mossberg/N_26P.wav", 4.57],
       ["firearms", "Prepared SFX Library/Nova/O_17P.wav", 0.68]
     ] },
-    "longshot": { "length": 0.6, "from": [
+    "longshot": { "weapon": true, "stereo": true, "length": 0.9, "from": [
       ["firearms", "Prepared SFX Library/Savage 10 .300 Blackout/T_27P.wav", 0.935],
       ["firearms", "Prepared SFX Library/Savage 10 .300 Blackout/T_27P.wav", 4.965],
       ["firearms", "Prepared SFX Library/Mosin Nagant/M_21P.wav", 1.02],
       ["firearms", "Prepared SFX Library/Mosin Nagant/M_21P.wav", 5.015]
     ] },
-    "longshot-far": { "length": 1.1, "from": [
+    "longshot-far": { "weapon": true, "stereo": true, "length": 1.4, "from": [
       ["firearms", "Prepared SFX Library/Savage 10 .300 Blackout/T_17P.wav", 0.845],
       ["firearms", "Prepared SFX Library/Savage 10 .300 Blackout/T_17P.wav", 4.25],
       ["firearms", "Prepared SFX Library/Mosin Nagant/M_26P.wav", 1.125]
     ] },
-    "gun-body": { "length": 0.6, "from": [
+    "gun-body": { "weapon": true, "stereo": true, "length": 0.7, "from": [
       ["firearms", "Prepared SFX Library/Tikka/W_29P.wav", 0.56],
       ["firearms", "Prepared SFX Library/Tikka/W_29P.wav", 5.66],
       ["firearms", "Prepared SFX Library/Arisaka/E_25P.wav", 0.51],
       ["firearms", "Prepared SFX Library/Arisaka/E_25P.wav", 4.02]
     ] },
-    "rocket-launch": { "length": 0.8, "from": [
+    "rocket-launch": { "weapon": true, "length": 0.8, "from": [
       ["bangs", "cannon_01.ogg"],
       ["bangs", "cannon_02.ogg"],
       ["bangs", "cannon_04.ogg"]
     ] },
     "rocket-motor": { "length": 1.7, "from": [["scifi", "rocket_01.ogg"]] },
-    "blast": { "length": 0.9, "from": [
+    "blast": { "weapon": true, "length": 0.9, "from": [
       ["bangs", "bang_01.ogg"],
       ["bangs", "bang_06.ogg"],
       ["bangs", "bang_07.ogg"],
@@ -269,7 +269,7 @@
       ["breaking", "bfh1_falling_01.ogg"],
       ["breaking", "bfh1_falling_04.ogg"]
     ] },
-    "autocannon": { "length": 0.45, "from": [
+    "autocannon": { "weapon": true, "stereo": true, "length": 0.7, "from": [
       ["firearms", "Prepared SFX Library/SKS/U_14P.wav", 3.55],
       ["firearms", "Prepared SFX Library/SKS/U_14P.wav", 6.73],
       ["firearms", "Prepared SFX Library/Marlin 336/I_22P.wav", 0.72],
@@ -277,12 +277,12 @@
       ["firearms", "Prepared SFX Library/Model 1894/L_23P.wav", 0.55],
       ["firearms", "Prepared SFX Library/Model 1894/L_23P.wav", 4.1]
     ] },
-    "autocannon-far": { "length": 1, "from": [
+    "autocannon-far": { "weapon": true, "stereo": true, "length": 1.2, "from": [
       ["firearms", "Prepared SFX Library/1917/B_16P.wav", 0.59],
       ["firearms", "Prepared SFX Library/Marlin 336/I_17P.wav", 0.57],
       ["firearms", "Prepared SFX Library/Model 1894/L_17P.wav", 0.58]
     ] },
-    "breaker": { "length": 0.6, "from": [
+    "breaker": { "weapon": true, "stereo": true, "length": 0.9, "from": [
       ["firearms", "Prepared SFX Library/CD/H_21P.wav", 0.44],
       ["firearms", "Prepared SFX Library/CD/H_21P.wav", 3.05],
       ["firearms", "Prepared SFX Library/Model 12/K_22P.wav", 0.82],
@@ -300,7 +300,7 @@
       ["kenneyScifi", "Audio/laserLarge_003.ogg"],
       ["kenneyScifi", "Audio/laserLarge_004.ogg"]
     ] },
-    "flak": { "length": 0.7, "from": [
+    "flak": { "weapon": true, "length": 0.7, "from": [
       ["bangs", "bang_02.ogg"],
       ["bangs", "bang_04.ogg"],
       ["bangs", "bang_05.ogg"],
