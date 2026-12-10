@@ -65,6 +65,8 @@ export class Sfx {
   /** The map's ambience, into the match; its filter closes under a roof. */
   private ambience: BiquadFilterNode | null = null;
   private noise: AudioBuffer | null = null;
+  /** The open ground between the towers: guns and blasts send some of themselves here for their tail. */
+  private reverb: ConvolverNode | null = null;
   readonly bank = new SoundBank();
   private readonly loops = new Map<string, Loop>();
   private readonly spotOut = { level: 0, muffle: 20000, pan: 0 };
@@ -93,10 +95,18 @@ export class Sfx {
       ambience.frequency.value = 20000;
       ambience.connect(game);
       this.ambience = ambience;
+      // A slow attack lets the crack of each shot through before the compressor reacts.
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -10;
-      limiter.ratio.value = 8;
+      limiter.knee.value = 10;
+      limiter.ratio.value = 4;
+      limiter.attack.value = 0.012;
+      limiter.release.value = 0.2;
       master.connect(limiter).connect(ctx.destination);
+      const reverb = ctx.createConvolver();
+      reverb.buffer = this.room(ctx);
+      reverb.connect(game);
+      this.reverb = reverb;
       const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -418,6 +428,38 @@ export class Sfx {
     this.ambience.frequency.setTargetAtTime(20000 * Math.pow(900 / 20000, amount), this.ctx.currentTime, 0.1);
   }
 
+  /** A 1.8 s tail of dark, fading noise, different in each ear: the sound of a big open space. */
+  private room(ctx: AudioContext): AudioBuffer {
+    const length = Math.round(ctx.sampleRate * 1.8);
+    const ir = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const data = ir.getChannelData(c);
+      let dark = 0;
+      for (let i = 0; i < length; i++) {
+        const t = i / length;
+        // Each sample leans on the one before it, which takes the highs out; later parts lean harder.
+        const lean = 0.5 + 0.45 * t;
+        dark = lean * dark + (1 - lean) * (Math.random() * 2 - 1);
+        data[i] = dark * Math.pow(1 - t, 3) * 2.5;
+      }
+    }
+    return ir;
+  }
+
+  /** Sends `amount` of a sound's bus into the reverb, for the tail the short recording lacks. */
+  private echo(b: AudioNode, amount: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.reverb) return;
+    const send = ctx.createGain();
+    send.gain.value = amount;
+    b.connect(send).connect(this.reverb);
+  }
+
+  /** A short sub-bass thump under a shot or a blast: the weight a small recording leaves out. */
+  private thump(b: AudioNode, gain: number, f0 = 110): void {
+    this.tone(b, { type: 'sine', f0, f1: 38, dur: 0.16, gain });
+  }
+
   private burst(dest: AudioNode, o: BurstOpts): void {
     const ctx = this.ctx!;
     const t = ctx.currentTime + (o.at ?? 0);
@@ -477,25 +519,43 @@ export class Sfx {
     const far = pos !== null && this.distance(pos) > FAR_SHOT;
     if (weapon === 'carbine') {
       this.play(b, far ? 'carbine-far' : 'carbine', far ? 0.8 : 0.6);
+      if (!far) this.thump(b, 0.3, 130);
+      this.echo(b, far ? 0.25 : 0.4);
     } else if (weapon === 'scattergun') {
       this.play(b, far ? 'scattergun-far' : 'scattergun', 0.9);
-      if (!far) this.play(b, 'gun-body', 0.55, 0, 0.8);
+      if (!far) {
+        this.play(b, 'gun-body', 0.55, 0, 0.8);
+        this.thump(b, 0.5, 100);
+      }
+      this.echo(b, far ? 0.25 : 0.45);
     } else if (weapon === 'longshot') {
       this.play(b, far ? 'longshot-far' : 'longshot', 0.95);
-      if (!far) this.play(b, 'gun-body', 0.6);
+      if (!far) {
+        this.play(b, 'gun-body', 0.6);
+        this.thump(b, 0.5, 100);
+      }
+      this.echo(b, far ? 0.3 : 0.55);
     } else if (weapon === 'autocannon') {
       // Slower and far heavier than a carbine: a thump under every round.
       this.play(b, far ? 'autocannon-far' : 'autocannon', 0.85, 0, 0.72);
-      if (!far) this.play(b, 'gun-body', 0.7, 0, 0.6);
+      if (!far) {
+        this.play(b, 'gun-body', 0.7, 0, 0.6);
+        this.thump(b, 0.55, 80);
+      }
+      this.echo(b, far ? 0.25 : 0.35);
     } else if (weapon === 'breaker') {
       // Flak: a deep, hollow cough as the shell leaves the tube.
       if (far) this.play(b, 'scattergun-far', 0.5, 0, 0.6);
       else this.play(b, 'breaker', 0.7, 0, 0.62);
       this.play(b, 'breaker-boom', 0.9);
+      this.thump(b, 0.6, 70);
+      this.echo(b, 0.5);
     } else if (weapon === 'lance') {
-      // Rail: the coils discharging, and the slug's crack.
-      this.play(b, 'lance', 0.85);
-      this.play(b, far ? 'longshot-far' : 'longshot', 0.6, 0, 0.8);
+      // Rail: a deep discharge under the slug's crack; the laser whine is only an edge on it.
+      this.play(b, 'lance', 0.4, 0, 0.7);
+      this.play(b, far ? 'longshot-far' : 'longshot', 0.9, 0, 0.8);
+      this.thump(b, 0.5, 90);
+      this.echo(b, 0.5);
     } else if (weapon === 'pike') {
       this.rocket(b);
     }
@@ -508,22 +568,21 @@ export class Sfx {
     if (b) this.play(b, surface === 'metal' ? 'impact-metal' : 'impact-hard', 0.45, 0, 1 + Math.random() * 0.3);
   }
 
-  /** The player's round landing on an enemy: a crisp tick, with a ping on the head. */
+  /** The player's round landing on an enemy: a dull thud, a harder knock on the head. */
   hit(head: boolean): void {
     if (!this.allow('hit', 0.03)) return;
     const b = this.bus(null, 0.7);
     if (!b) return;
-    this.play(b, 'hit-tick', 0.8);
-    if (head) this.play(b, 'hit-head', 0.5, 0.01);
+    this.play(b, 'hurt', 0.4, 0, 1.15);
+    if (head) this.play(b, 'lock-light', 0.45, 0, 0.7);
   }
 
-  /** The player's shot finished someone: a heavier tick on a metal thunk, and a low ping. */
+  /** The player's shot finished someone: a heavy thud and a hard metal knock, no chime. */
   kill(): void {
     const b = this.bus(null, 0.8);
     if (!b) return;
-    this.play(b, 'hit-tick', 0.9, 0, 0.8);
-    this.play(b, 'lock-light', 0.5, 0.01, 0.9);
-    this.play(b, 'hit-head', 0.45, 0.04, 0.6);
+    this.play(b, 'hurt', 0.7, 0, 0.8);
+    this.play(b, 'lock-heavy', 0.5, 0.01, 0.9);
   }
 
   /** The player taking damage: a blow on the armour, and a grunt when it hurts (not on every graze). */
@@ -565,8 +624,7 @@ export class Sfx {
     const b = this.bus(null, 0.6);
     if (!b) return;
     this.play(b, 'slide-in', 0.5);
-    this.play(b, 'click', 0.7, 0.06);
-    this.play(b, 'servo-up', 0.12, 0.05);
+    this.play(b, 'click', 0.5, 0.06, 0.8);
   }
 
   /** The shoulder pod tips back and takes two rockets, one after the other, within `duration`. */
@@ -593,7 +651,6 @@ export class Sfx {
     const b = this.bus(null, 0.6);
     if (!b) return;
     this.play(b, 'belt-out', 0.6);
-    this.play(b, 'mech-servo', 0.2, 0.05, 0.8);
   }
 
   /** A fresh belt box locks in and the feed cycles. */
@@ -609,7 +666,7 @@ export class Sfx {
     const b = this.bus(null, 0.5);
     if (!b) return;
     this.play(b, 'dry-click', 0.7);
-    if (overheat) this.play(b, 'servo-down', 0.25, 0.02, 0.8);
+    if (overheat) this.play(b, 'vent-hiss', 0.3, 0.02);
   }
 
   /**
@@ -627,23 +684,25 @@ export class Sfx {
       const d = Math.max(0.25, duration);
       const printAt = d * 0.3;
       const lockAt = d;
-      this.play(b, 'servo-down', 0.2);
-      this.play(b, 'lock-light', 0.35, printAt - 0.02);
-      this.play(b, 'printer', 0.3, printAt);
+      this.play(b, 'swing', 0.3, 0, 1.3);
+      this.play(b, 'step-gear', 0.45, 0.02);
+      this.play(b, 'lock-light', 0.35, printAt - 0.02, 0.8);
+      this.play(b, 'slide-in', 0.3, printAt, 1.1);
       if (weapon === 'scattergun') {
         this.play(b, 'lock-heavy', 0.6, lockAt - 0.07);
         this.play(b, 'lock-heavy', 0.75, lockAt, 0.85);
       } else if (weapon === 'longshot') {
-        this.play(b, 'servo-up', 0.18, d * 0.55, 0.8);
+        this.play(b, 'slide-in', 0.3, d * 0.55, 0.8);
         this.play(b, 'lock-heavy', 0.8, lockAt, 0.75);
       } else {
-        for (const at of [lockAt - 0.06, lockAt - 0.03, lockAt]) this.play(b, 'click', 0.45, at, 1.2);
+        for (const at of [lockAt - 0.06, lockAt]) this.play(b, 'click', 0.3, at, 0.7);
+        this.play(b, 'lock-light', 0.4, lockAt, 0.9);
       }
     } else if (mount === 'shoulder') {
       this.play(b, 'swing', 0.45);
       this.play(b, 'lock-heavy', 0.6, 0.3);
     } else {
-      this.play(b, 'mech-servo', 0.35);
+      this.play(b, 'slide-in', 0.35, 0, 0.7);
       this.play(b, 'lock-heavy', 0.6, 0.25, 0.8);
     }
   }
@@ -722,25 +781,27 @@ export class Sfx {
     if (b) this.play(b, 'jet-ignite', 0.45);
   }
 
-  /** An enemy bot spotting the player. */
+  /** An enemy bot spotting the player: a burst of radio and a gear rattle, not a beep. */
   notice(pos: Vec3): void {
     if (!this.allow('notice', 0.15)) return;
     const b = this.bus(pos, 1.6);
     if (!b) return;
-    this.tone(b, { type: 'triangle', f0: 1100, dur: 0.06, gain: 0.3 });
-    this.tone(b, { type: 'triangle', f0: 1480, dur: 0.09, gain: 0.3, at: 0.07 });
+    this.play(b, 'radio', 0.5);
+    this.play(b, 'step-gear', 0.4, 0.05);
   }
 
-  /** A marksman lining up a shot: a whine that rises for exactly as long as the wind-up. */
+  /** A marksman lining up a shot: a low whine that rises for exactly as long as the wind-up. */
   charge(pos: Vec3, duration: number, atMe: boolean): void {
     const b = this.bus(pos, atMe ? 2.2 : 1);
-    if (b) this.tone(b, { type: 'sawtooth', f0: 260, f1: 1500, dur: duration, gain: 0.16, swell: true });
+    if (b) this.tone(b, { type: 'sawtooth', f0: 120, f1: 700, dur: duration, gain: 0.07, swell: true });
   }
 
   /** A rocket leaving its tube: a thump, then the motor catching. */
   private rocket(b: AudioNode): void {
     this.play(b, 'rocket-launch', 0.9);
     this.play(b, 'rocket-motor', 0.5, 0.03);
+    this.thump(b, 0.4, 90);
+    this.echo(b, 0.35);
   }
 
   /** One rocket of a mech's salvo. `pos` null is the player's own mech. */
@@ -760,6 +821,7 @@ export class Sfx {
     this.play(b, 'blast', 0.35 + 0.5 * near);
     this.play(b, 'blast-body', 0.7, 0, big ? 0.8 : 1);
     this.play(b, 'blast-low', big ? 1 : 0.8, 0, big ? 0.85 : 1);
+    this.echo(b, big ? 0.6 : 0.45);
   }
 
   /** A flak shell bursting: a sharp crack with little body, far smaller than a rocket. */
@@ -769,6 +831,7 @@ export class Sfx {
     if (!b) return;
     this.play(b, 'flak', 0.9);
     this.play(b, 'blast-body', 0.3, 0, 1.2);
+    this.echo(b, 0.4);
   }
 
   /** The mech frame for the next call changed: a switch, higher for each frame in the list. */
@@ -795,6 +858,7 @@ export class Sfx {
     this.play(b, 'blast-low', 0.9);
     this.play(b, 'slam', 0.6, 0, 0.7);
     this.play(b, 'debris', 0.6, 0.12);
+    this.echo(b, 0.4);
   }
 
   /** The shield coming up (a field ringing out over the emitters' servos) or going down. */
@@ -803,8 +867,8 @@ export class Sfx {
     const b = this.bus(pos, pos ? 2 : 0.7);
     if (!b) return;
     if (up) {
-      this.play(b, 'shield-up', 0.6);
-      this.play(b, 'mech-servo', 0.25, 0, 1.2);
+      this.play(b, 'shield-up', 0.5, 0, 0.85);
+      this.play(b, 'mech-servo', 0.1, 0, 0.8);
     } else {
       this.play(b, 'shield-down', 0.5, 0, 0.8);
     }
@@ -814,7 +878,9 @@ export class Sfx {
   shieldHit(pos: Vec3 | null, broken: boolean): void {
     if (!broken && !this.allow(`shieldHit-${pos ? 'far' : 'own'}`, 0.05)) return;
     const b = this.bus(pos, pos ? 1.6 : 0.5);
-    if (b) this.play(b, 'shield-hit', 0.55, 0, 0.9 + Math.random() * 0.2);
+    if (!b) return;
+    this.play(b, 'shield-hit', 0.3, 0, 0.65 + Math.random() * 0.15);
+    this.play(b, 'armor-hit', 0.3, 0, 1.2);
   }
 
   /** The shield gives out: a glassy shatter and the generator winding down. */
@@ -835,7 +901,7 @@ export class Sfx {
   /** The mech meter is full: a rising run of chimes. */
   meterReady(): void {
     const b = this.bus(null, 0.8);
-    if (b) this.play(b, 'streak-ready', 0.6);
+    if (b) this.play(b, 'streak-ready', 0.35, 0, 0.8);
   }
 
   /** The call went out: a squelch of radio and a confirming tone. */
@@ -843,7 +909,7 @@ export class Sfx {
     const b = this.bus(null, 0.8);
     if (!b) return;
     this.play(b, 'radio', 0.4);
-    this.play(b, 'ui-confirm', 0.5, 0.1);
+    this.play(b, 'ui-confirm', 0.25, 0.1, 0.8);
     this.play(b, 'radio', 0.3, 0.36);
   }
 
@@ -869,6 +935,7 @@ export class Sfx {
     this.play(b, 'mech-step', 1, 0, 0.6);
     this.play(b, 'slam', 0.7, 0.02, 0.7);
     this.play(b, 'debris', 0.7, 0.15);
+    this.echo(b, 0.6);
   }
 
   /** Climbing in: the hatch closes and seals, and the reactor starts to spool. */
@@ -887,7 +954,7 @@ export class Sfx {
     if (!b) return;
     this.play(b, 'click', 0.6);
     this.play(b, 'lock-light', 0.5, 0.05);
-    this.play(b, 'mech-servo', 0.3, 0.1);
+    this.play(b, 'mech-servo', 0.12, 0.1, 0.8);
   }
 
   /** Out through the hatch; thrown clear on a rocket seat when the mech is lost. */
@@ -915,7 +982,7 @@ export class Sfx {
     const rate = STRIDE_PITCH[frame] ?? 1;
     this.play(b, 'mech-step', heavy ? 1 : 0.75, 0, rate * (heavy ? 0.85 : 1));
     if (heavy) this.play(b, 'slam', 0.4, 0, 0.7 * rate);
-    if (this.hears(pos, 25)) this.play(b, 'mech-servo', 0.18, 0.08, rate);
+    if (this.hears(pos, 25)) this.play(b, 'mech-servo', 0.07, 0.08, rate * 0.8);
   }
 
   /** A mech's dash thrusters. */
@@ -941,7 +1008,7 @@ export class Sfx {
     const b = this.bus(null, 0.7);
     if (!b) return;
     this.play(b, 'armor-hit', 0.6, 0, 1 + Math.random() * 0.2);
-    if (crit) this.play(b, 'impact-metal', 0.5, 0, 1.6);
+    if (crit) this.play(b, 'impact-metal', 0.4, 0, 1);
   }
 
   /** The player's own mech taking a hit, heard from inside: the hull booming around them. */
@@ -953,20 +1020,20 @@ export class Sfx {
     this.play(b, 'lock-heavy', 0.4, 0, 0.6);
   }
 
-  /** Hull nearly gone: two falling beeps, repeated by the caller while it lasts. */
+  /** Hull nearly gone: a low, quiet double warning, repeated by the caller while it lasts. */
   hullAlarm(): void {
     if (!this.allow('alarm', 1.1)) return;
     const b = this.bus(null, 0.6);
     if (!b) return;
-    this.play(b, 'alarm', 0.4);
-    this.play(b, 'alarm', 0.4, 0.2, 0.75);
+    this.play(b, 'alarm', 0.18, 0, 0.6);
+    this.play(b, 'alarm', 0.18, 0.22, 0.45);
   }
 
-  /** Standing where an enemy mech is about to land: a fast, bright beep. */
+  /** Standing where an enemy mech is about to land: a quiet, low beep. */
   zoneWarn(): void {
     if (!this.allow('zone', 0.3)) return;
     const b = this.bus(null, 0.7);
-    if (b) this.play(b, 'zone-beep', 0.5);
+    if (b) this.play(b, 'zone-beep', 0.2, 0, 0.6);
   }
 
   /** A mech blowing apart, and pieces of it coming down. */
@@ -979,6 +1046,7 @@ export class Sfx {
     this.play(b, 'debris', 0.5, 0.2);
     this.play(b, 'wreck-debris', 0.6, 0.3);
     this.play(b, 'wreck-debris', 0.4, 0.7, 0.85);
+    this.echo(b, 0.6);
   }
 
   /** Something in a burning wreck cooking off: a muffled pop and a short crackle. */
@@ -1009,8 +1077,8 @@ export class Sfx {
     if (!this.allow('callout', 0.5)) return;
     const b = this.bus(null, 0.6);
     if (!b) return;
-    this.play(b, 'radio', 0.25);
-    this.play(b, 'callout', 0.6, 0.06);
+    this.play(b, 'radio', 0.3);
+    this.play(b, 'callout', 0.3, 0.06, 0.8);
   }
 
   /** Hold the zone news: taken by the player's side, lost to the enemy, contested, or moved on. */
@@ -1018,11 +1086,11 @@ export class Sfx {
     if (!this.allow('zone-news', 0.4)) return;
     const b = this.bus(null, 0.7);
     if (!b) return;
-    this.play(b, 'radio', 0.25);
-    if (what === 'taken') this.play(b, 'ui-confirm', 0.6, 0.06);
-    else if (what === 'lost') this.play(b, 'ui-error', 0.6, 0.06);
-    else if (what === 'moved') this.play(b, 'callout', 0.6, 0.06);
-    else for (const at of [0.06, 0.2]) this.play(b, 'zone-beep', 0.5, at);
+    this.play(b, 'radio', 0.3);
+    if (what === 'taken') this.play(b, 'ui-confirm', 0.3, 0.06, 0.8);
+    else if (what === 'lost') this.play(b, 'ui-error', 0.4, 0.06);
+    else if (what === 'moved') this.play(b, 'callout', 0.3, 0.06, 0.8);
+    else for (const at of [0.06, 0.2]) this.play(b, 'zone-beep', 0.2, at, 0.6);
   }
 
   /** The line to the server dropped: a burst of static; or it came back. */
